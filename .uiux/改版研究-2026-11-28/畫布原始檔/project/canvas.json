@@ -1,0 +1,260 @@
+{
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-11-28T08:00:00Z"
+ },
+ "title": "薯記改版原型",
+ "launch": {
+  "view": "canvas"
+ },
+ "pages": [],
+ "boards": {
+  "Before-Today.dc.html": {
+   "x": 0,
+   "y": 260,
+   "w": 402,
+   "h": 874,
+   "title": "現況・今天頁（還沒記）",
+   "radius": 55
+  },
+  "Main.dc.html": {
+   "x": 482,
+   "y": 260,
+   "w": 402,
+   "h": 874,
+   "title": "今天・還沒記（兩個習慣，改版）",
+   "radius": 55
+  },
+  "Today-Menu.dc.html": {
+   "x": 964,
+   "y": 260,
+   "w": 402,
+   "h": 874,
+   "title": "今天・切換選單打開（改版）",
+   "radius": 55
+  },
+  "Today-Done.dc.html": {
+   "x": 1446,
+   "y": 260,
+   "w": 402,
+   "h": 874,
+   "title": "今天・記好（一個習慣，改版）",
+   "radius": 55
+  },
+  "Today-Empty.dc.html": {
+   "x": 1928,
+   "y": 260,
+   "w": 402,
+   "h": 874,
+   "title": "今天・收起最後一個習慣之後（改版）",
+   "radius": 55
+  },
+  "Today-Back-A.dc.html": {
+   "x": 2410,
+   "y": 260,
+   "w": 402,
+   "h": 874,
+   "title": "回來卡 A：記好之後才問（改版 A）",
+   "radius": 55
+  },
+  "Today-Back-B.dc.html": {
+   "x": 2892,
+   "y": 260,
+   "w": 402,
+   "h": 874,
+   "title": "回來卡 B：今天頁裡的一列（改版 B）",
+   "radius": 55
+  },
+  "Today-LetGo-Dark.dc.html": {
+   "x": 3374,
+   "y": 260,
+   "w": 402,
+   "h": 874,
+   "title": "今天・放手中（深色，改版）",
+   "radius": 55
+  },
+  "Before-Talk.dc.html": {
+   "x": 0,
+   "y": 1514,
+   "w": 402,
+   "h": 874,
+   "title": "現況・對答第 1 步",
+   "radius": 55
+  },
+  "Talk-1.dc.html": {
+   "x": 482,
+   "y": 1514,
+   "w": 402,
+   "h": 874,
+   "title": "首次設定第 1 步・沒有 AI、正在打字（改版）",
+   "radius": 55
+  },
+  "Talk-Wait.dc.html": {
+   "x": 964,
+   "y": 1514,
+   "w": 402,
+   "h": 874,
+   "title": "加一個習慣・第 4 步等 AI（改版）",
+   "radius": 55
+  },
+  "Before-Sheet.dc.html": {
+   "x": 0,
+   "y": 2768,
+   "w": 402,
+   "h": 874,
+   "title": "現況・跳過單",
+   "radius": 55
+  },
+  "Sheet-Review.dc.html": {
+   "x": 482,
+   "y": 2768,
+   "w": 402,
+   "h": 874,
+   "title": "開始四問・整頁（改版）",
+   "radius": 55
+  },
+  "Sheet-Skip-Dark.dc.html": {
+   "x": 964,
+   "y": 2768,
+   "w": 402,
+   "h": 874,
+   "title": "跳過單（深色，改版）",
+   "radius": 55
+  },
+  "Before-Field.dc.html": {
+   "x": 0,
+   "y": 4022,
+   "w": 402,
+   "h": 874,
+   "title": "現況・田月曆",
+   "radius": 55
+  },
+  "Field-Calendar.dc.html": {
+   "x": 482,
+   "y": 4022,
+   "w": 402,
+   "h": 874,
+   "title": "田・月曆（改版）",
+   "radius": 55
+  },
+  "Field-Analysis.dc.html": {
+   "x": 964,
+   "y": 4022,
+   "w": 402,
+   "h": 874,
+   "title": "田・分析＋這週的田入口（改版）",
+   "radius": 55
+  },
+  "Before-Settings.dc.html": {
+   "x": 0,
+   "y": 5276,
+   "w": 402,
+   "h": 874,
+   "title": "現況・設定",
+   "radius": 55
+  },
+  "Settings-Main.dc.html": {
+   "x": 482,
+   "y": 5276,
+   "w": 402,
+   "h": 874,
+   "title": "設定（改版）",
+   "radius": 55
+  }
+ },
+ "order": [
+  "Before-Today.dc.html",
+  "Main.dc.html",
+  "Today-Menu.dc.html",
+  "Today-Done.dc.html",
+  "Today-Empty.dc.html",
+  "Today-Back-A.dc.html",
+  "Today-Back-B.dc.html",
+  "Today-LetGo-Dark.dc.html",
+  "Before-Talk.dc.html",
+  "Talk-1.dc.html",
+  "Talk-Wait.dc.html",
+  "Before-Sheet.dc.html",
+  "Sheet-Review.dc.html",
+  "Sheet-Skip-Dark.dc.html",
+  "Before-Field.dc.html",
+  "Field-Calendar.dc.html",
+  "Field-Analysis.dc.html",
+  "Before-Settings.dc.html",
+  "Settings-Main.dc.html"
+ ],
+ "notes": {
+  "t1": {
+   "x": 0,
+   "y": 20,
+   "text": "今天頁：現況 → 改版",
+   "kind": "title1",
+   "maxW": 4216
+  },
+  "s1": {
+   "x": 3856,
+   "y": 260,
+   "w": 360,
+   "text": "主要差異\n・兩個習慣才出切換列，選單每列寫今天記了沒\n・收起習慣不跳確認框，提示條帶「復原」\n・收起最後一個也留著三個分頁，今天頁寫「現在沒有在種的」\n・回來卡改到記好之後才問（A），或變成今天頁一列（B）\n・地瓜後面加一圈鬆土，深色地瓜加描邊",
+   "fill": "purple"
+  },
+  "t2": {
+   "x": 0,
+   "y": 1274,
+   "text": "對答：現況 → 改版",
+   "kind": "title1",
+   "maxW": 1806
+  },
+  "s2": {
+   "x": 1446,
+   "y": 1514,
+   "w": 360,
+   "text": "主要差異\n・沒有 AI 時第 1 步就看得到「自己填」，打過的字帶過去\n・進度改成一點一步，現在這步是實心膠囊\n・等 AI 時先放三個淡色空框，不另寫一行字\n・「自己填」釘在底部，等的時候也按得到\n・偏題只退回那一步",
+   "fill": "purple"
+  },
+  "t3": {
+   "x": 0,
+   "y": 2528,
+   "text": "彈出卡：現況 → 改版",
+   "kind": "title1",
+   "maxW": 1806
+  },
+  "s3": {
+   "x": 1446,
+   "y": 2768,
+   "w": 360,
+   "text": "主要差異\n・只留兩種高度：照內容高、整頁\n・拿掉把手，整頁的右上加關閉鈕\n・標題一種寫法，置中\n・「有做」固定在右邊\n・深色卡底改 #1C1C1E，四問七格拿掉數字",
+   "fill": "purple"
+  },
+  "t4": {
+   "x": 0,
+   "y": 3782,
+   "text": "田：現況 → 改版",
+   "kind": "title1",
+   "maxW": 1806
+  },
+  "s4": {
+   "x": 1446,
+   "y": 4022,
+   "w": 360,
+   "text": "主要差異\n・頂端改成系統分段控制「月曆｜分析」\n・月格：記了是葉、回來加花、跳過是空心圈、漏掉留白\n・點一天改成月格下面一張矮卡\n・分析面上方加週卡，關掉的這週的田找得回來\n・竹籃寫字，兩個習慣時大標下寫名稱",
+   "fill": "purple"
+  },
+  "t5": {
+   "x": 0,
+   "y": 5036,
+   "text": "設定：現況 → 改版",
+   "kind": "title1",
+   "maxW": 1324
+  },
+  "s5": {
+   "x": 964,
+   "y": 5276,
+   "w": 360,
+   "text": "主要差異\n・「我的習慣」右邊寫現在的習慣名稱\n・加一個、收起這個固定放在我的習慣最底\n・每天提醒先開，被拒才彈回關\n・列與按鈕可點範圍補到 44",
+   "fill": "purple"
+  }
+ },
+ "designSystems": []
+}
