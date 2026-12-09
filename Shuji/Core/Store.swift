@@ -1,5 +1,8 @@
 import Foundation
 import Observation
+#if canImport(UIKit)
+import UIKit
+#endif
 
 /// 設定頁裡要被「卡住了」那幾列捲到的欄位
 enum SettingsTarget: Hashable {
@@ -35,7 +38,17 @@ final class Store {
     }
     /// 推進去的頁。換分頁就清掉
     var route: [Route] = []
+    /// 提示條那一句（過去式短句）。左邊的圖示、右邊的文字鈕在下面兩欄（03 第 1 項改法 1）
     var toast: String? = nil
+    /// 提示條左邊的 SF Symbol，交代剛做了什麼；nil 不放
+    private(set) var toastIcon: String? = nil
+    /// 提示條右邊那顆文字鈕的字（復原、還原、打開設定）；nil 沒有按鈕
+    private(set) var toastAction: String? = nil
+    /// 每出一次提示條加一（換一條時的動畫、讀屏念都看這個）
+    private(set) var toastSerial = 0
+    @ObservationIgnored private var toastPerform: (() -> Void)? = nil
+    /// 讀屏開著：提示條念出來、不自動收（測試換掉）
+    @ObservationIgnored var screenReaderOn: @MainActor () -> Bool = { Store.voiceOverRunning() }
     /// 剛記了一節，下次畫藤要播長出來的動畫
     var vineGrow = false
     /// 正在跑的那個 Store（給 App Intent 用，讓捷徑記的那一節畫面馬上看得到）
@@ -181,7 +194,9 @@ final class Store {
               let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               obj["logs"] != nil || obj["records"] != nil,
               let s = try? JSONDecoder().decode(AppState.self, from: data) else { return false }
-        if state.habit != nil || !state.records.isEmpty { writeBackup(tag: "還原前") }
+        let hadData = state.habit != nil || !state.records.isEmpty
+        let previous = state
+        let backup = hadData ? writeBackup(tag: "還原前") : nil
         state = s
         state.migrateFields()
         #if !DEBUG
@@ -189,8 +204,31 @@ final class Store {
         #endif
         endTravel()
         save()
-        show("還原好了。")
+        if hadData {
+            // 蓋掉之前有東西：提示條給「復原」，讀那份還原前的備份回來（4-05）
+            beforeImport = (backup, previous)
+            show("還原好了", icon: "square.and.arrow.down", action: "復原") { [weak self] in self?.undoImport() }
+        } else {
+            show("還原好了")
+        }
         return true
+    }
+
+    /// 匯入之前的那份：備份檔寫到哪（寫不出來是 nil）、還有記憶體裡的一份
+    @ObservationIgnored private var beforeImport: (url: URL?, state: AppState)? = nil
+
+    /// 匯入之後按「復原」：讀還原前的備份檔；讀不到就用記憶體裡那份
+    func undoImport() {
+        guard let b = beforeImport else { return }
+        beforeImport = nil
+        var back = b.state
+        if let url = b.url, let data = try? Data(contentsOf: url),
+           let s = try? JSONDecoder().decode(AppState.self, from: data) {
+            back = s
+        }
+        state = back
+        state.migrateFields()
+        save()
     }
 
     // MARK: 種
@@ -234,10 +272,11 @@ final class Store {
 
     // MARK: 記
 
-    private func addRecord(_ kind: LogKind, day: DayKey, source: RecordSource, reason: String? = nil) {
-        guard let h = state.habit else { return }
+    /// 加一筆。habit 不給就是現在看的那個（Siri 可以記別的在養的）
+    private func addRecord(_ kind: LogKind, day: DayKey, source: RecordSource, reason: String? = nil, habit: String? = nil) {
+        guard let id = habit ?? state.habit?.id else { return }
         let st = stamp()
-        state.records.append(DayRecord(id: makeID("rec"), habit: h.id, kind: kind, day: day,
+        state.records.append(DayRecord(id: makeID("rec"), habit: id, kind: kind, day: day,
                                        at: st.at, tz: st.tz, source: source, reason: reason))
     }
 
@@ -303,15 +342,41 @@ final class Store {
         strike(day)
     }
 
-    func undoToday() { strike(today) }
+    /// 今天頁右上「復原」。撤掉的是記好的一節，提示條給「還原」，還原用原本的時間（3-08）
+    func undoToday() {
+        let struck = strike(today)
+        guard struck.contains(where: { $0.kind == .done }) else { return }
+        show("撤掉這一節了", icon: "arrow.uturn.backward", action: "還原") { [weak self] in self?.restore(struck) }
+    }
 
-    /// 標記，不刪（原則 3）
-    private func strike(_ day: DayKey) {
-        guard let h = state.habit else { return }
+    /// 標記，不刪（原則 3）。回傳撤掉的那幾筆（撤掉之前的樣子）
+    @discardableResult
+    private func strike(_ day: DayKey) -> [DayRecord] {
+        guard let h = state.habit else { return [] }
         let at = stamp().at
+        var struck: [DayRecord] = []
         for i in state.records.indices where state.records[i].habit == h.id && state.records[i].day == day && state.records[i].isActive {
+            struck.append(state.records[i])
             state.records[i].deletedAt = at
         }
+        save()
+        return struck
+    }
+
+    /// 提示條「還原」：撤掉的那幾筆照原本的時間、來源再加回去（撤銷的那筆留著，原則 3）。
+    /// 那天已經又記了就不動
+    func restore(_ records: [DayRecord]) {
+        var changed = false
+        for r in records {
+            guard !state.records.contains(where: { $0.habit == r.habit && $0.day == r.day && $0.isActive }) else { continue }
+            var copy = r
+            copy.id = makeID("rec")
+            copy.deletedAt = nil
+            state.records.append(copy)
+            changed = true
+        }
+        guard changed else { return }
+        vineGrow = false
         save()
     }
 
@@ -322,18 +387,39 @@ final class Store {
         return r
     }
 
-    /// 捷徑「記一節」回給 Siri 的那一句（跟畫面上的狀態機同一個順序）
-    func shortcutLog() -> String {
-        let s = state
+    /// 今天還能記的：在養、今天還沒記也沒跳過、沒在放手、不是剛挖出來那個（照種下去的先後）
+    var loggableHabits: [Habit] { state.loggable(today: today) }
+
+    /// 捷徑「記一節」回給 Siri 的那一句（跟畫面上的狀態機同一個順序）。
+    /// habitID 不給：現在看的那個還沒記就記它，不然記還沒記的那一個（兩個以上由 LogNodeIntent 先問，5-01）；
+    /// 都記了就照現在看的那個回。記別的習慣不會換掉今天頁在看的那個
+    func shortcutLog(habitID: String? = nil) -> String {
         let t = today
-        guard let h = s.habit else { return "還沒種東西。先打開薯記種一個。" }
-        if s.justDug != nil { return "剛挖出來了。先打開薯記種下一個。" }
-        if s.letgo != nil { return "放手測試中，照常做就好，不用記。" }
-        if let log = s.log(on: t) {
+        let open = state.loggable(today: t)
+        let current = state.habit?.id
+        let picked: String?
+        if let habitID {
+            picked = habitID
+        } else if let c = current, open.contains(where: { $0.id == c }) {
+            picked = c
+        } else {
+            picked = open.first?.id ?? current
+        }
+        guard let id = picked, let h = state.growing.first(where: { $0.id == id }) else {
+            return "還沒種東西。先打開薯記種一個。"
+        }
+        let v = state.viewing(id)
+        if v.justDug != nil { return "剛挖出來了。先打開薯記種下一個。" }
+        if v.letgo != nil { return "放手測試中，照常做就好，不用記。" }
+        if let log = v.log(on: t) {
             return log.t == .leave ? "今天跳過了。" : "今天已經記過了。"
         }
-        let isReturn = logToday(source: .shortcut)
-        let n = state.stats(today: t).nodes
+        addRecord(.done, day: t, source: .shortcut, habit: id)
+        let after = state.viewing(id)
+        let isReturn = after.isReturn(t)
+        if id == current { vineGrow = true }
+        save()
+        let n = after.stats(today: t).nodes
         return GlanceCopy.t(isReturn ? .siriReturn : .siriDone, ["floor": h.floor, "n": "\(n)"])
     }
 
@@ -411,6 +497,27 @@ final class Store {
         UserDefaults.standard.set(today.string, forKey: key)
     }
 
+    // MARK: 自動問的時機（03 第 3 項）
+
+    /// 這次打開已經跳過一張了：每次打開最多一張，其他排到下次（順序照 autoAsks）
+    @ObservationIgnored private(set) var askedThisOpen = false
+    /// 今天頁記好、烤好剝開播完就加一；RootView 看到變了才問，不擋地瓜
+    private(set) var askSignal = 0
+
+    /// 今天頁：記好的動畫播完了，可以問了
+    func readyToAsk() { askSignal &+= 1 }
+
+    /// 這次打開要跳哪一張。今天記好了才問；跳了就記下問過，這次打開不再跳
+    func takeAsk() -> AutoAsk? {
+        guard !askedThisOpen, state.log(on: today)?.t == .done, let a = nextAsk() else { return nil }
+        askedThisOpen = true
+        markAsked(a)
+        return a
+    }
+
+    /// 進背景：下次打開重新算「這次打開」
+    func endOpen() { askedThisOpen = false }
+
     // MARK: 不順的時候
 
     private static func backupKey(_ habit: String) -> String { "shuji.ask.backup.\(habit)" }
@@ -487,35 +594,81 @@ final class Store {
         }
     }
 
-    /// 挖出來那頁按「種下一個」：還有別的在養就換到那個，沒有才回到種新的
+    /// 挖出來之後沒有別的在養：今天頁直接打開整頁對答種一個（取消就停在今天頁的空狀態）
+    var plantRequested = false
+
+    /// 挖出來那頁按「種下一個」：還有別的在養就換到那個，沒有就打開種一個
     func plantNext() {
         state.justDug = nil
         state.habit = state.others.isEmpty ? nil : state.others.removeFirst()
+        if state.habit == nil { plantRequested = true }
         save()
     }
 
     // MARK: 同時養好幾個
 
-    /// 切換選單：換成看另一個。兩個交換位置，紀錄、藤、田都跟著習慣編號走
+    /// 切換選單：換成看另一個。兩個交換位置，紀錄、藤、田都跟著習慣編號走。
+    /// 剛挖出來那頁切走：挖出來的那個已經在竹籃，不放回去（跟「種下一個」一樣，只是挑哪一個）
     func switchHabit(to id: String) {
         guard let i = state.others.firstIndex(where: { $0.id == id }) else { return }
         let next = state.others.remove(at: i)
-        if let current = state.habit { state.others.insert(current, at: i) }
+        if state.justDug != nil {
+            state.justDug = nil
+        } else if let current = state.habit {
+            state.others.insert(current, at: i)
+        }
         state.habit = next
         vineGrow = false
         save()
     }
 
-    /// 收起現在這個：跟換習慣一樣收進 pastHabits（竹籃「種到一半的」找得到，可以種回來），換到下一個
+    /// 剛收起的那一個（提示條「復原」用）
+    private struct ShelveUndo {
+        var habit: Habit
+        /// 這次才放進 pastHabits 的
+        var addedToPast: Bool
+        /// 放手中收起補的那一筆結束
+        var markID: String?
+        /// 跟著停掉的試兩週
+        var trials: [String]
+    }
+    @ObservationIgnored private var lastShelve: ShelveUndo? = nil
+
+    /// 收起現在這個：不問、直接收（可以復原，03 第 1 項）。跟換習慣一樣收進 pastHabits
+    /// （竹籃「種到一半的」找得到，可以種回來），換到下一個；最後一個收起來今天頁是空狀態
     func shelveHabit() {
         guard let h = state.habit else { return }
-        if let lg = state.letgo { addMark(.letgoEnd, habit: h.id, prior: lg.prior) }
+        var markID: String? = nil
+        if let lg = state.letgo {
+            addMark(.letgoEnd, habit: h.id, prior: lg.prior)
+            markID = state.marks.last?.id
+        }
+        let trials = state.trials.filter { $0.habit == h.id && $0.status == .running }.map(\.id)
         stopTrials(of: h.id)
-        if !state.pastHabits.contains(where: { $0.id == h.id }) { state.pastHabits.append(h) }
+        let added = !state.pastHabits.contains(where: { $0.id == h.id })
+        if added { state.pastHabits.append(h) }
         state.habit = state.others.isEmpty ? nil : state.others.removeFirst()
         vineGrow = false
+        lastShelve = ShelveUndo(habit: h, addedToPast: added, markID: markID, trials: trials)
         save()
-        show("收起來了，竹籃裡找得到。")
+        show("收進竹籃了", icon: "tray.and.arrow.down", action: "復原") { [weak self] in self?.undoShelve() }
+    }
+
+    /// 提示條「復原」：剛收起的那個回到現在看的，換上來的那個放回一起養的最前面
+    func undoShelve() {
+        guard let u = lastShelve else { return }
+        lastShelve = nil
+        guard !state.growing.contains(where: { $0.id == u.habit.id }) else { return }
+        if let current = state.habit { state.others.insert(current, at: 0) }
+        state.habit = u.habit
+        if u.addedToPast { state.pastHabits.removeAll { $0.id == u.habit.id } }
+        if let m = u.markID { state.marks.removeAll { $0.id == m } }
+        for i in state.trials.indices where u.trials.contains(state.trials[i].id) {
+            state.trials[i].status = .running
+        }
+        plantRequested = false
+        vineGrow = false
+        save()
     }
 
     // MARK: 排隊
@@ -731,14 +884,54 @@ final class Store {
 
     // MARK: 提示
 
-    func show(_ message: String) {
+    /// 提示條：一句過去式，可以帶一個圖示和一顆文字鈕（按了做 perform）。
+    /// 舊的 show("…") 照樣能用。讀屏開著時不自動收，由 RootView 念出來。
+    func show(_ message: String, icon: String? = nil, action: String? = nil, perform: (() -> Void)? = nil) {
+        let act = perform == nil ? nil : action
         toast = message
+        toastIcon = icon
+        toastAction = act
+        toastPerform = act == nil ? nil : perform
+        toastSerial &+= 1
         toastTask?.cancel()
+        toastTask = nil
+        guard !screenReaderOn() else { return }
+        let seconds = Store.toastSeconds(message, hasAction: act != nil)
         toastTask = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(2))
+            try? await Task.sleep(for: .seconds(seconds))
             guard !Task.isCancelled else { return }
-            self?.toast = nil
+            self?.dismissToast()
         }
+    }
+
+    static func voiceOverRunning() -> Bool {
+        #if canImport(UIKit)
+        return UIAccessibility.isVoiceOverRunning
+        #else
+        return false
+        #endif
+    }
+
+    /// 停多久：照字數算，一個字 0.2 秒，最少 2 秒、最多 8 秒；帶按鈕的至少 4 秒（數字上真機再定）
+    nonisolated static func toastSeconds(_ text: String, hasAction: Bool) -> Double {
+        let s = min(8, max(2, 1 + Double(text.count) * 0.2))
+        return hasAction ? max(4, s) : s
+    }
+
+    /// 按了提示條上的文字鈕：先收掉再做（做的事可以再出一條新的）
+    func tapToastAction() {
+        let p = toastPerform
+        dismissToast()
+        p?()
+    }
+
+    func dismissToast() {
+        toastTask?.cancel()
+        toastTask = nil
+        toast = nil
+        toastIcon = nil
+        toastAction = nil
+        toastPerform = nil
     }
 }
 

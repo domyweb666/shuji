@@ -204,7 +204,8 @@ final class LogicTests: XCTestCase {
         XCTAssertEqual(d.autoAsk(today: T), .review)
         // 這一段不看停了多久：補一筆最近的紀錄
         for i in 0...5 { d.put(T.adding(i).string, .done) }
-        XCTAssertEqual(d.autoAsk(today: T.adding(5)), .review, "過了三天也照樣問")
+        XCTAssertEqual(d.autoAsk(today: T.adding(3)), .review, "回顧日起三天內照樣問")
+        XCTAssertNotEqual(d.autoAsk(today: T.adding(5)), .review, "過了三天就等下一個回顧日（改版 1209，1-04）")
 
         func weeks(_ v: Double) -> [WeeklyReview] {
             (0..<6).map { WeeklyReview(date: T.adding(-7 * (5 - $0)), scores: [v, v, v, v]) }

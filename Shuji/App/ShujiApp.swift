@@ -26,6 +26,8 @@ struct ShujiApp: App {
             } else if phase == .background {
                 // 存檔在背景佇列寫，進背景前等它寫完，被系統收掉也不掉資料
                 Store.flush()
+                // 下次打開重新算「這次打開最多跳一張」
+                store.endOpen()
             }
         }
     }

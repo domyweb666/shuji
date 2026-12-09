@@ -3,7 +3,11 @@ import Foundation
 extension WidgetSnapshot {
     /// 把狀態縮成給小工具看的快照。照主畫面狀態機的順序：挖出來了 → 放手測試 → 今天做了 → 今天請假 → 還沒做
     /// 節數用跟今天頁同一個算法（M2），四處同一個數字。
-    static func make(state: AppState, today t: DayKey, full: Bool = false, now: Date = Date()) -> WidgetSnapshot {
+    /// 好幾個在養時（5-01）：現在看的那個今天還沒記就是它，不然挑今天還沒記的那一個，全記了就現在這個。
+    static func make(state all: AppState, today t: DayKey, full: Bool = false, now: Date = Date()) -> WidgetSnapshot {
+        let open = all.loggable(today: t)
+        let pick = open.contains(where: { $0.id == all.habit?.id }) ? all.habit?.id : open.first?.id
+        let state = pick.map { all.viewing($0) } ?? all
         guard let h = state.habit else {
             return WidgetSnapshot(trigger: "", floor: "", nodes: 0, status: .empty, day: t.string, updated: now, full: full)
         }

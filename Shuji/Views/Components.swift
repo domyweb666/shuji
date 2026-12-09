@@ -2,15 +2,16 @@ import SwiftUI
 
 // 薯記自己的小零件，全部用 Domy 代號組（Theme、Sp、Ty、Sz、Rd）。
 
-/// 白卡：圓角 20，列之間用 RowSep 分開
+/// 白卡：圓角 20，列之間用 RowSep 分開。放在彈出卡裡時改用卡內格子色（深色 #2C2C2E）
 struct Card<Content: View>: View {
     @ViewBuilder var content: Content
+    @Environment(\.domyInSheet) private var inSheet
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: Rd.xl, style: .continuous)
         VStack(spacing: 0) { content }
             .frame(maxWidth: .infinity)
-            .background(Theme.surface, in: shape)
+            .background(inSheet ? Theme.sheetInner : Theme.surface, in: shape)
             .clipShape(shape)
     }
 }
@@ -84,7 +85,8 @@ struct RowButton: View {
     var action: () -> Void
 
     private var color: Color {
-        if disabled { return Theme.disabled }
+        // 停用的字用 fg2，讀得清楚（disabled 灰對白只有 3.26:1）
+        if disabled { return Theme.fg2 }
         switch tone {
         case .normal: return Theme.fg
         case .action: return Theme.strong
@@ -104,10 +106,11 @@ struct RowButton: View {
                 if let value {
                     Text(value)
                         .domyType(Ty.body)
-                        .foregroundStyle(disabled ? Theme.disabled : Theme.fg2)
+                        .foregroundStyle(Theme.fg2)
                         .monospacedDigit()
                 }
                 if chevron {
+                    // fg3 只留給列尾箭頭這種裝飾
                     Image(systemName: "chevron.right")
                         .font(Ty.footnote.font.weight(.semibold))
                         .foregroundStyle(Theme.fg3)
@@ -186,7 +189,7 @@ struct SignalDot: View {
 
     var body: some View {
         ZStack {
-            Circle().strokeBorder(ok ? Theme.accent : Theme.fg3, lineWidth: Sz.hairline * 1.5)
+            Circle().strokeBorder(ok ? Theme.accent : Theme.fg2, lineWidth: Sz.hairline * 1.5)
             if ok {
                 Circle().fill(Theme.accent)
                 Image(systemName: "checkmark")
@@ -246,14 +249,18 @@ struct SwitchCard: View {
 }
 
 /// 一排可換行的小籤。accent：產品色（AI 候選、排隊中），否則中性灰
+/// 籤看起來 34 高，可點補到 44；左右隔 8，上下兩列的籤看起來隔 12
 struct ChipFlow: View {
     var items: [String]
     var accent: Bool = false
     var selected: String? = nil
     var pick: (String) -> Void
 
+    /// 每列可點範圍 44、籤 34，上下各多 5；列距再給 2，兩列的籤看起來就隔 12
+    static let rowSpacing = Sp.s3 - (Sz.touch - Sz.pickerHeight)
+
     var body: some View {
-        FlowLayout(spacing: Sp.s2) {
+        FlowLayout(spacing: Sp.s2, rowSpacing: ChipFlow.rowSpacing) {
             ForEach(items, id: \.self) { item in
                 let on = item == selected
                 Button { pick(item) } label: {
@@ -264,7 +271,8 @@ struct ChipFlow: View {
                         .padding(.horizontal, Sp.s3)
                         .frame(minHeight: Sz.pickerHeight)
                         .background(on ? Theme.accent : (accent ? Theme.soft : Theme.surfaceMuted), in: Capsule())
-                        .contentShape(Capsule())
+                        .frame(minHeight: Sz.touch)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(DomyPressStyle())
                 .accessibilityAddTraits(on ? [.isSelected] : [])
@@ -274,7 +282,12 @@ struct ChipFlow: View {
 }
 
 struct FlowLayout: Layout {
+    /// 同一列左右的間距
     var spacing: CGFloat = Sp.s2
+    /// 列與列的間距；不給就跟 spacing 一樣
+    var rowSpacing: CGFloat? = nil
+
+    private var lineGap: CGFloat { rowSpacing ?? spacing }
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let maxWidth = proposal.width ?? .infinity
@@ -286,7 +299,7 @@ struct FlowLayout: Layout {
             let size = s.sizeThatFits(.unspecified)
             if x > 0 && x + size.width > maxWidth {
                 x = 0
-                y += rowHeight + spacing
+                y += rowHeight + lineGap
                 rowHeight = 0
             }
             x += size.width + spacing
@@ -304,7 +317,7 @@ struct FlowLayout: Layout {
             let size = s.sizeThatFits(.unspecified)
             if x > bounds.minX && x + size.width > bounds.maxX {
                 x = bounds.minX
-                y += rowHeight + spacing
+                y += rowHeight + lineGap
                 rowHeight = 0
             }
             s.place(at: CGPoint(x: x, y: y), proposal: .unspecified)
@@ -321,8 +334,9 @@ struct PotatoView: View {
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
-        PotatoArt(open: false, fill: Theme.accent, rim: Theme.potatoRing(scheme),
-                  mud: Theme.garden(scheme).soilDeep, written: false, scale: nil)
+        let garden = Theme.garden(scheme)
+        PotatoArt(open: false, fill: garden.potatoSkin, rim: garden.potatoRoot,
+                  mud: garden.soilDeep, written: false, scale: nil)
             .frame(width: width, height: width * 0.9)
             .accessibilityHidden(true)
     }
@@ -349,31 +363,70 @@ struct SproutBadge: View {
     }
 }
 
+/// 提示條（03 第 1 項改法 1）：跟懸浮分頁列一樣寬、高 44 的白膠囊。
+/// 左邊圖示交代剛做了什麼，中間一句過去式，右邊最多一顆文字鈕（可點 44×44）。
+/// 擺在哪由 RootView 管（底邊離分頁列 8）；停多久、讀屏念不念由 Store 管。
 struct ToastView: View {
     var text: String
+    var icon: String? = nil
+    var action: String? = nil
+    var perform: () -> Void = {}
+    /// 讀屏的「關掉」手勢（讀屏開著時提示條不會自己收）
+    var close: () -> Void = {}
 
     var body: some View {
-        Text(text)
-            .domyType(Ty.subheadline)
-            .foregroundStyle(Theme.fg)
-            .multilineTextAlignment(.center)
-            .padding(.horizontal, Sp.s5)
-            .padding(.vertical, Sp.s3)
-            .background(Theme.surface, in: Capsule())
-            .domyShadow(DomyTokens.Elevation.level2)
-            .padding(.horizontal, Sz.screenMargin)
-            .allowsHitTesting(false)
+        HStack(spacing: Sp.s2) {
+            if let icon {
+                Image(systemName: icon)
+                    .font(Ty.title3.font)
+                    .foregroundStyle(Theme.strong)
+                    .accessibilityHidden(true)
+            }
+            Text(text)
+                .domyType(Ty.subheadline)
+                .foregroundStyle(Theme.fg)
+                .lineLimit(2)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            if let action {
+                Button(action: perform) {
+                    Text(action)
+                        .domyType(Ty.callout)
+                        .foregroundStyle(Theme.strong)
+                        .lineLimit(1)
+                        .padding(.horizontal, Sp.s3)
+                        .frame(minWidth: Sz.touch, minHeight: Sz.touch)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(.leading, Sp.s4)
+        .padding(.trailing, action == nil ? Sp.s4 : Sp.s1)
+        .frame(width: Sz.tabBarWidth)
+        .frame(minHeight: Sz.touch)
+        .background(Theme.surface, in: Capsule())
+        .domyShadow(DomyTokens.Elevation.level2)
+        // 沒有按鈕的不擋手指（底下可能是地瓜）
+        .allowsHitTesting(action != nil)
+        .accessibilityElement(children: .contain)
+        .accessibilityAction(.escape) { close() }
     }
 }
 
 /// 0 到 14 天＋「記不清楚」，一排可換行的圓鈕。沒有預設值，點了才算數（判斷題不預選）。
 /// selection：nil 還沒選、-1 記不清楚、其他是天數
+/// 寬度加總：一顆至少 44（兩位數約 44 到 46），左右隔 12。十五顆＝15×44＋14×12＝828，
+/// 375 寬扣左右 20 剩 335，一列最多 6 顆（6×44＋5×12＝324），所以一定換行，排成 6／6／3＋記不清楚。
 struct DayCountPicker: View {
     @Binding var selection: Int?
     var unsure: String
 
+    /// 每顆可點 44、圓鈕 36，上下各多 4；列距再給 4，兩列的圓鈕看起來就隔 12
+    static let rowSpacing = Sp.s3 - (Sz.touch - Sz.buttonCompact)
+
     var body: some View {
-        FlowLayout(spacing: Sp.s2) {
+        FlowLayout(spacing: Sp.s3, rowSpacing: DayCountPicker.rowSpacing) {
             ForEach(0...14, id: \.self) { n in
                 pill("\(n)", on: selection == n) { selection = n }
                     .accessibilityLabel("\(n) 天")

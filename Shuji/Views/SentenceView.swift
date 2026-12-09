@@ -59,6 +59,8 @@ struct SentenceView: View {
                         RowButton(text: Copy.t(.d9stop), chevron: false) { store.stopTrial(trial.id) }
                     }
                 }
+                // 最底一區：加一個習慣、收起這個習慣（改版 1209 第 5 項，C 加的一行，元件在 SettingsView.swift）
+                HabitManageSection()
             }
             .task {
                 // 從「卡住了」那幾列過來：等推進的動畫停了，捲到那一格、叫出鍵盤

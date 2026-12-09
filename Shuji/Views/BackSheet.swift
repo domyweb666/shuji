@@ -1,9 +1,11 @@
 import SwiftUI
 
-/// 回來卡：打開 app 發現有空的日子，只跳一張。
-/// 只有昨天：先問有沒有做。兩天以上：你回來了，那幾天是？
-/// 收掉就當作不說，同一段不再問。
-/// 說了理由、還沒想過不順的時候怎麼辦，就接著問要不要幫忙想（QC-0011）。
+/// 回來卡（03 第 3 項 A 版）：今天記好、烤好剝開播完才問，每次打開最多一張。
+/// 只有昨天：先問有沒有做（〔沒做〕左、〔有做〕右）。兩天以上：那幾天是？
+/// 收掉就當作不說，同一段不再問。卡照內容高，標題 title2 置中。
+/// 說了理由、還沒想過不順的時候怎麼辦，就接著問要不要幫忙想（QC-0011）；
+/// 按「幫我想」同一張卡換成不順的時候的內容，不疊卡。
+/// 卡上不寫「你回來了」：記好的地瓜肉心上已經寫了（同一刻出現，改這一處最保守）。
 struct BackSheet: View {
     @Environment(Store.self) private var store
     @Environment(\.dismiss) private var dismiss
@@ -23,20 +25,24 @@ struct BackSheet: View {
     }
 
     var body: some View {
-        SheetFrame(fit: true) {
-            VStack(spacing: Sp.s5) {
-                if let reason {
-                    nextTime(reason)
-                } else if asking {
-                    question
-                } else {
-                    reasons
+        Group {
+            if thinking {
+                // 同一張卡換內容（ObstacleSheet 自己帶外框）
+                ObstacleSheet(interruption: reason ?? "")
+            } else {
+                SheetFrame(fit: true) {
+                    VStack(spacing: Sp.s6) {
+                        if let reason {
+                            nextTime(reason)
+                        } else if asking {
+                            question
+                        } else {
+                            reasons
+                        }
+                    }
+                    .frame(maxWidth: .infinity)
                 }
             }
-            .frame(maxWidth: .infinity)
-        }
-        .sheet(isPresented: $thinking, onDismiss: { dismiss() }) {
-            ObstacleSheet(interruption: reason ?? "")
         }
         .onDisappear {
             if !answered { store.closeGap(gap, reason: "") }
@@ -46,7 +52,6 @@ struct BackSheet: View {
     @ViewBuilder
     private var question: some View {
         title("昨天有做嗎？")
-            .padding(.top, Sp.s3)
         HStack(spacing: Sp.s3) {
             DomyButton("沒做", variant: .secondary) {
                 withAnimation(Feel.transition) { asking = false }
@@ -63,8 +68,6 @@ struct BackSheet: View {
     @ViewBuilder
     private var reasons: some View {
         TalkPotato(width: BackSheet.potato)
-            .padding(.top, Sp.s3)
-        if !gap.onlyYesterday { title("你回來了") }
         SkipPicker(title: gap.onlyYesterday ? "昨天是？" : "那幾天是？", quiet: "不說") { picked in
             answered = true
             Haptic.select()
@@ -81,20 +84,20 @@ struct BackSheet: View {
     @ViewBuilder
     private func nextTime(_ reason: String) -> some View {
         TalkPotato(width: BackSheet.potato)
-            .padding(.top, Sp.s3)
         title("下次遇到「\(reason)」，怎麼辦？")
             .fixedSize(horizontal: false, vertical: true)
         HStack(spacing: Sp.s3) {
             DomyButton("先不用", variant: .secondary) { dismiss() }
-            DomyButton("幫我想") { thinking = true }
+            DomyButton("幫我想") { withAnimation(Feel.transition) { thinking = true } }
         }
     }
 
     private func title(_ text: String) -> some View {
         Text(text)
-            .domyType(Ty.title1)
+            .domyType(Ty.title2)
             .foregroundStyle(Theme.fg)
             .multilineTextAlignment(.center)
+            .frame(maxWidth: .infinity)
             .accessibilityAddTraits(.isHeader)
     }
 }

@@ -1,15 +1,16 @@
 import SwiftUI
+import UIKit
 import VeggieKit
 
-/// 三頁：田｜今天｜設定。下面一條懸浮膠囊分頁列，手指也照樣可以左右滑。還沒種的時候只有首次設定這一頁。
+/// 三頁：田｜今天｜設定。下面一條懸浮膠囊分頁列，手指也照樣可以左右滑。
+/// 從沒種過（第一次用）才是整頁的首次設定；收起最後一個之後三頁照舊在，今天頁換成空狀態（03 第 1 項）。
 struct RootView: View {
     @Environment(Store.self) private var store
     @State private var bottomSafe: CGFloat = 0
     /// 畫面上停在哪一頁，跟 store.page 互相同步
     @State private var shown: Int? = 1
-    /// 打開 app 自動跳出來的那一張
+    /// 自動跳出來的那一張
     @State private var ask: AutoAsk? = nil
-    @State private var lastAsk: AutoAsk? = nil
     @Environment(\.scenePhase) private var scenePhase
     private static let minute = Timer.publish(every: 60, on: .main, in: .common).autoconnect()
 
@@ -18,6 +19,9 @@ struct RootView: View {
         .init(title: "今天", icon: "sun.max"),
         .init(title: "設定", icon: "gearshape"),
     ]
+
+    /// 分頁列在不在：第一次用（首次設定）和推進第二層時不在
+    private var tabBarShown: Bool { !store.state.isFirstRun && store.route.isEmpty }
 
     var body: some View {
         @Bindable var store = store
@@ -32,44 +36,52 @@ struct RootView: View {
         }
         .overlay(alignment: .bottom) {
             if let text = store.toast {
-                ToastView(text: text)
-                    .padding(.bottom, store.state.habit == nil || !store.route.isEmpty ? Sp.s8 : Theme.tabBarClearance)
+                ToastView(text: text, icon: store.toastIcon, action: store.toastAction,
+                          perform: { store.tapToastAction() }, close: { store.dismissToast() })
+                    .id(store.toastSerial)
+                    // 左右對齊懸浮分頁列，底邊離分頁列 8
+                    .padding(.bottom, tabBarShown ? Sz.tabBarBottom + Sz.tabBar + Sp.s2 : Sp.s8)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
         .tint(Theme.accent)
         .veggieStyle(.shuji)
-        .animation(Feel.transition, value: store.toast)
-        .animation(Feel.transition, value: store.state.habit == nil)
+        .animation(Feel.transition, value: store.toastSerial)
+        .animation(Feel.transition, value: store.toast == nil)
+        .animation(Feel.transition, value: store.state.isFirstRun)
+        .onChange(of: store.toastSerial) { _, _ in announceToast() }
         .onReceive(RootView.minute) { _ in store.refreshToday() }
         .onAppear { Appearance.stored.apply() }
+        // 自動問的卡：記好、烤好剝開播完才跳（今天頁記好之後 store.readyToAsk()），每次打開最多一張（03 第 3 項）
+        .onChange(of: store.askSignal) { _, _ in presentAsk() }
         .task(id: scenePhase) {
-            // 先讓今天頁畫好再問；放手測試結束、換日回來也會再看一次
+            // 今天已經記好了才打開：沒有地瓜要按，等今天頁畫好就可以問
             guard scenePhase == .active else { return }
             try? await Task.sleep(for: .seconds(0.8))
-            guard !Task.isCancelled, ask == nil, store.page == 1, store.route.isEmpty else { return }
-            ask = store.nextAsk()
+            guard !Task.isCancelled, store.state.log(on: store.today)?.t == .done else { return }
+            presentAsk()
         }
-        .sheet(item: $ask, onDismiss: afterAsk) { which in
+        .sheet(item: $ask) { which in
             AskSheet(ask: which)
-                .onAppear {
-                    lastAsk = which
-                    store.markAsked(which)
-                }
         }
     }
 
-    /// 四問答完、壓力週答完，剛好長好了就接著問要不要挖；其他的等下次打開
-    private func afterAsk() {
-        guard let next = store.nextAsk() else { return }
-        if next == .dig || (lastAsk == .review && next.followsReview) { ask = next }
-        lastAsk = nil
+    /// 停在今天頁、沒推進第二層才問。這次打開問過了就排下次（Store.takeAsk）
+    private func presentAsk() {
+        guard ask == nil, store.page == 1, store.route.isEmpty else { return }
+        ask = store.takeAsk()
+    }
+
+    /// 讀屏開著：提示條念出來（Store 那邊不會自動收）
+    private func announceToast() {
+        guard UIAccessibility.isVoiceOverRunning, let text = store.toast else { return }
+        UIAccessibility.post(notification: .announcement, argument: text)
     }
 
     private func tabs(page: Binding<Int>) -> some View {
         ZStack(alignment: .top) {
             Theme.canvas.ignoresSafeArea()
-            if store.state.habit == nil {
+            if store.state.isFirstRun {
                 OnboardingView()
                     .transition(.opacity)
             } else {
@@ -88,7 +100,7 @@ struct RootView: View {
             .ignoresSafeArea(.keyboard)
         }
         .overlay(alignment: .bottom) {
-            if store.state.habit != nil {
+            if !store.state.isFirstRun {
                 DomyTabBar(items: RootView.tabs, selection: page)
                     .padding(.bottom, Sz.tabBarBottom)
                     .ignoresSafeArea(.keyboard)

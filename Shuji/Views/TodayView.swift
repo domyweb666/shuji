@@ -11,7 +11,7 @@ struct TodayView: View {
     @State private var sheet: TodaySheet? = nil
     @State private var adding = false
     @State private var paywall = false
-    @State private var confirmShelve = false
+    @Environment(\.colorScheme) private var scheme
 
     /// 土面以上：一片葉子加捲鬚的高度
     private static let vineAbove: CGFloat = 60 // domy-ignore: 插畫畫布高度
@@ -33,9 +33,11 @@ struct TodayView: View {
     var body: some View {
         Group {
             if store.state.justDug != nil {
-                DugView()
+                DugView(onAdd: addHabit)
+            } else if store.state.habit == nil {
+                emptyState
             } else if store.showLetGoEnd {
-                LetGoEndView()
+                LetGoEndView(onAdd: addHabit)
             } else {
                 content
             }
@@ -51,12 +53,9 @@ struct TodayView: View {
         }
         .fullScreenCover(isPresented: $adding) { AddHabitView() }
         .sheet(isPresented: $paywall) { PaywallSheet() }
-        .alert("收起這個習慣？", isPresented: $confirmShelve) {
-            Button("取消", role: .cancel) {}
-            Button("收起來", role: .destructive) { store.shelveHabit() }
-        } message: {
-            Text("紀錄都留著，竹籃「種到一半的」找得到，隨時可以種回來。")
-        }
+        // 挖出來之後沒有別的在養：直接打開種一個（取消就停在空狀態）
+        .onAppear { takePlantRequest() }
+        .onChange(of: store.plantRequested) { _, _ in takePlantRequest() }
         // 聲音引擎先在背景開好，第一次按住就不會頓（效能審查 2026-11-26 第 1 列）
         .onAppear { warmSound() }
         .onChange(of: store.page) { _, page in
@@ -75,13 +74,42 @@ struct TodayView: View {
 
     private var t: DayKey { store.today }
 
+    /// 切換選單、設定的「加一個習慣」：還有位子開整頁對答，滿了又沒買開付費單
+    private func addHabit() {
+        if store.canAddHabit { adding = true } else if !Purchases.shared.isFull { paywall = true }
+    }
+
+    private func takePlantRequest() {
+        guard store.plantRequested else { return }
+        store.plantRequested = false
+        adding = true
+    }
+
+    // MARK: 空狀態（收起最後一個之後，03 第 1 項改法 3）
+
+    private var emptyState: some View {
+        VStack(alignment: .leading, spacing: Sp.s3) {
+            Text("現在沒有在種的")
+                .domyType(Ty.title2)
+                .foregroundStyle(Theme.fg)
+                .accessibilityAddTraits(.isHeader)
+            DomyButton("種一個") { adding = true }
+        }
+        .padding(.horizontal, Sz.screenMargin)
+        .padding(.top, Theme.pageTop)
+        .frame(maxWidth: Theme.contentMaxWidth, alignment: .leading)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .background(Theme.canvas)
+    }
+
     private var content: some View {
         GeometryReader { geo in
             ScrollView {
                 VStack(spacing: 0) {
-                    VStack(alignment: .leading, spacing: Sp.s5) {
+                    VStack(alignment: .leading, spacing: Sp.s6) {
                         VStack(alignment: .leading, spacing: Sp.s2) {
-                            if store.state.habit != nil { switcher }
+                            // 兩個以上才出切換列（5 改法 1）
+                            if store.state.growing.count > 1 { HabitSwitcher(onAdd: addHabit) }
                             header
                         }
                         words
@@ -116,70 +144,8 @@ struct TodayView: View {
         .frame(minHeight: Sz.iconButton)
     }
 
-    // MARK: 切換選單
-
-    /// 習慣名稱加一個向下箭頭：點開換看哪一個、加一個、收起這個（多米 2026-11-26）
-    private var switcher: some View {
-        let all = store.state.growing
-        let current = store.state.habit?.id
-        return Menu {
-            Section {
-                ForEach(all, id: \.id) { h in
-                    Button {
-                        Haptic.select()
-                        store.switchHabit(to: h.id)
-                    } label: {
-                        if h.id == current {
-                            Label(TodayView.title(h), systemImage: "checkmark")
-                        } else if store.state.didLog(h.id, on: t) {
-                            Text("\(TodayView.title(h))（今天記好了）")
-                        } else {
-                            Text(TodayView.title(h))
-                        }
-                    }
-                }
-            }
-            Section {
-                Button {
-                    if store.canAddHabit { adding = true } else if !Purchases.shared.isFull { paywall = true }
-                } label: {
-                    Label(addLabel, systemImage: "plus")
-                }
-                .disabled(!store.canAddHabit && Purchases.shared.isFull)
-                Button(role: .destructive) { confirmShelve = true } label: {
-                    Label("收起這個習慣", systemImage: "tray.and.arrow.down")
-                }
-            }
-        } label: {
-            HStack(spacing: Sp.s1) {
-                Text(store.state.habit.map(TodayView.title) ?? "")
-                    .domyType(Ty.headline)
-                    .lineLimit(1)
-                Image(systemName: "chevron.down")
-                    .font(Ty.caption.font)
-                    .fontWeight(.semibold)
-                if all.count > 1 {
-                    // 還有別的沒記：一個小點提醒
-                    let waiting = all.contains { $0.id != current && !store.state.didLog($0.id, on: t) }
-                    if waiting {
-                        Circle().fill(Theme.accent).frame(width: Sp.s2, height: Sp.s2)
-                    }
-                }
-            }
-            .foregroundStyle(Theme.strong)
-            .frame(minHeight: Sz.touch)
-            .contentShape(Rectangle())
-        }
-        .accessibilityLabel("現在看的習慣：\(store.state.habit.map(TodayView.title) ?? "")，共 \(all.count) 個，點兩下切換")
-    }
-
-    /// 選單上的名字：規劃時打的那句；自己填、舊的習慣用最小一步
-    static func title(_ h: Habit) -> String { h.name.isEmpty ? h.floor : h.name }
-
-    private var addLabel: String {
-        if store.canAddHabit { return "加一個習慣" }
-        return Purchases.shared.isFull ? "最多同時養 \(Store.fullHabits) 個" : "加一個習慣（完整版可以養到 \(Store.fullHabits) 個）"
-    }
+    /// 選單上的名字（舊呼叫留著）：規劃時打的那句；自己填、舊的習慣用最小一步
+    static func title(_ h: Habit) -> String { h.title }
 
     /// 還沒記是「跳過」，記了或跳過了是「復原」
     @ViewBuilder
@@ -200,9 +166,17 @@ struct TodayView: View {
     private var words: some View {
         if let h = store.state.habit {
             let floor = store.state.activeFloor
-            if let left = store.state.letgoDaysLeft(today: t) {
+            if store.state.letgoDaysLeft(today: t) != nil {
                 Sentence(trigger: h.trigger, floor: floor)
-                note("放手測試中，照常做就好，不用記。還有 \(left) 天。")
+                // 拆兩行：重點字不折到第二行（2-17）
+                VStack(alignment: .leading, spacing: Sp.s1) {
+                    note("放手測試中，照常做就好，不用記。")
+                    if let end = store.state.letgoEndText {
+                        Text(end)
+                            .domyType(Ty.subheadline)
+                            .foregroundStyle(Theme.fg2)
+                    }
+                }
                 // 這兩週沒事做，快長好了：先想下一個
                 if store.state.queue.isEmpty, AIClient.shared.isAvailable {
                     textLink("先想下一個要種什麼") { sheet = .next }
@@ -296,12 +270,23 @@ struct TodayView: View {
                      covered: sheet != nil)
                 .overlay(alignment: .top) {
                     potato
+                        .background {
+                            if looseSoil {
+                                LooseSoil(color: Theme.garden(scheme).looseSoil)
+                                    .transition(.opacity)
+                            }
+                        }
                         .padding(.top, top)
                         .animation(Feel.transition, value: store.state.log(on: t)?.t)
                 }
         }
         .frame(minHeight: fixed + TodayView.rootGapMin, maxHeight: fixed + TodayView.rootGap)
         .layoutPriority(1)
+    }
+
+    /// 鬆土只在能按的時候畫（10 第 1 項 A 版）：記好、跳過、放手中不畫；深色不畫
+    private var looseSoil: Bool {
+        scheme == .light && store.state.letgoDaysLeft(today: t) == nil && store.state.log(on: t) == nil
     }
 
     /// 今天記好了，地瓜烤好剝開
@@ -334,7 +319,15 @@ struct TodayView: View {
                 SoundPlayer.shared.ping()
             }
         }
+        // 剝開、炸開、回來開花都播完，才讓 RootView 跳自動問的卡（03 第 3 項）
+        let s = store
+        DispatchQueue.main.asyncAfter(deadline: .now() + max(TodayView.askDelay, HoldFX.burstDuration)) {
+            s.readyToAsk()
+        }
     }
+
+    /// 記好之後等多久才問：剝開（bouncy 約 0.5 秒）、回來開花（0.8 秒起）播完
+    private static let askDelay: TimeInterval = 1.6
 
     private func goSentence(_ target: SettingsTarget?) {
         withAnimation(Feel.transition) { store.openSentence(target) }
@@ -382,9 +375,10 @@ struct Sentence: View {
 /// 挖出來了
 struct DugView: View {
     @Environment(Store.self) private var store
+    var onAdd: () -> Void = {}
 
     var body: some View {
-        DomyScreen(title: "挖出來了", sub: store.today.long) {
+        SwitcherScreen(title: "挖出來了", sub: store.today.long, canShelve: false, onAdd: onAdd) {
             if let p = store.state.justDug {
                 VStack(spacing: Sp.s3) {
                     PotatoView(width: 140) // domy-ignore: 插畫尺寸
@@ -412,11 +406,12 @@ struct DugView: View {
 /// 放手兩週到了，憑感覺回想做了幾天。沒有預設天數（原本停在 12，幾乎一定過關，審查 P0-4）
 struct LetGoEndView: View {
     @Environment(Store.self) private var store
+    var onAdd: () -> Void = {}
     /// nil 還沒選；-1 是「記不清楚」
     @State private var days: Int? = nil
 
     var body: some View {
-        DomyScreen(title: "放手兩週到了", sub: "不用翻紀錄，憑感覺回想就好。") {
+        SwitcherScreen(title: "放手兩週到了", sub: "不用翻紀錄，憑感覺回想就好。", onAdd: onAdd) {
             Card {
                 CardBody(spacing: Sp.s3) {
                     Text(Copy.t(.p3, ["floor": store.state.habit?.floor ?? ""]))
@@ -431,5 +426,118 @@ struct LetGoEndView: View {
                 store.finishLetGo(days: d < 0 ? nil : d)
             }
         }
+    }
+}
+
+/// 整頁換掉今天頁的那兩頁（挖出來了、放手兩週到了）：兩個以上習慣時頂上留切換列（1-06）
+struct SwitcherScreen<Content: View>: View {
+    @Environment(Store.self) private var store
+    var title: String
+    var sub: String?
+    var canShelve = true
+    var onAdd: () -> Void
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        if store.state.growing.count > 1 {
+            DomyScreen {
+                VStack(alignment: .leading, spacing: Sp.s2) {
+                    HabitSwitcher(canShelve: canShelve, onAdd: onAdd)
+                    DomyHeader(title: title, sub: sub) { EmptyView() }
+                }
+                // 沒給 DomyScreen 標題時它頂上只留 8，補到跟分頁頁一樣的 40
+                .padding(.top, Theme.pageTop - Sp.s2)
+                content
+            }
+        } else {
+            DomyScreen(title: title, sub: sub) { content }
+        }
+    }
+}
+
+// MARK: 切換選單
+
+/// 習慣名稱加一個向下箭頭（多米 2026-11-26；5 改法 1–3）。兩個以上習慣才出。
+/// 每列兩行：名稱＋「今天記好了／今天還沒記」，現在看的那個打勾；分隔後「加一個習慣」，最後一段紅字「收起這個習慣」
+struct HabitSwitcher: View {
+    @Environment(Store.self) private var store
+    /// 剛挖出來那頁不給收起（挖出來的那個已經在竹籃）
+    var canShelve = true
+    var onAdd: () -> Void
+
+    var body: some View {
+        let all = store.state.growing
+        let current = store.state.habit?.id
+        let t = store.today
+        let waiting = store.state.loggable(today: t).count
+        Menu {
+            Section {
+                ForEach(all, id: \.id) { h in
+                    // iOS 17–26：兩個 Text，第二個是副標
+                    Toggle(isOn: Binding(get: { h.id == current }, set: { on in
+                        guard on, h.id != current else { return }
+                        Haptic.select()
+                        store.switchHabit(to: h.id)
+                    })) {
+                        Text(h.title)
+                        Text(store.state.didLog(h.id, on: t) ? "今天記好了" : "今天還沒記")
+                    }
+                }
+            }
+            Section {
+                Button(action: onAdd) {
+                    Text(HabitSwitcher.addTitle(canAdd: store.canAddHabit, full: Purchases.shared.isFull))
+                    if let sub = HabitSwitcher.addSub(canAdd: store.canAddHabit, full: Purchases.shared.isFull) {
+                        Text(sub)
+                    }
+                }
+                .disabled(!store.canAddHabit && Purchases.shared.isFull)
+            }
+            if canShelve {
+                Section {
+                    Button(role: .destructive) { store.shelveHabit() } label: {
+                        Text("收起這個習慣")
+                    }
+                }
+            }
+        } label: {
+            HStack(spacing: Sp.s1) {
+                Text(store.state.habit?.title ?? "")
+                    .domyType(Ty.headline)
+                    .lineLimit(1)
+                Image(systemName: "chevron.down")
+                    .font(Ty.caption.font)
+                    .fontWeight(.semibold)
+            }
+            .foregroundStyle(Theme.strong)
+            .frame(minHeight: Sz.touch)
+            .contentShape(Rectangle())
+        }
+        .accessibilityLabel(waiting > 0 ? "切換習慣，還有 \(waiting) 個今天沒記" : "切換習慣")
+        .accessibilityValue(store.state.habit?.title ?? "")
+    }
+
+    /// 「加一個習慣」的字：滿了又買了完整版是「最多同時養 5 個」（不能按）
+    static func addTitle(canAdd: Bool, full: Bool) -> String {
+        !canAdd && full ? "最多同時養 \(Store.fullHabits) 個" : "加一個習慣"
+    }
+
+    /// 灰色副字：免費滿了才有（字句照舊，只改排法；付費相關閘門 4 前不動）
+    static func addSub(canAdd: Bool, full: Bool) -> String? {
+        !canAdd && !full ? "完整版可以養到 \(Store.fullHabits) 個" : nil
+    }
+}
+
+/// 地瓜位子後面一塊鬆土（10 第 1 項 A 版）：約 300×170 的橢圓，邊緣 24 羽化回原土色
+struct LooseSoil: View {
+    var color: Color
+
+    var body: some View {
+        Ellipse()
+            .fill(EllipticalGradient(stops: [.init(color: color, location: 0.8),
+                                             .init(color: color.opacity(0), location: 1)]))
+            .frame(width: 324, height: 194) // domy-ignore: 插畫尺寸（300×170 再加一圈羽化）
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
     }
 }

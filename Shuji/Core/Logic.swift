@@ -18,6 +18,31 @@ extension AppState {
         records.last(where: { $0.habit == id && $0.isActive && $0.day == k })?.kind == .done
     }
 
+    /// 從沒種過：只有這時候整個畫面是首次設定。收起最後一個之後不算，今天頁是空狀態（03 第 1 項）
+    var isFirstRun: Bool {
+        habit == nil && others.isEmpty && pastHabits.isEmpty && basket.isEmpty && records.isEmpty && justDug == nil
+    }
+
+    /// 換成看某個在養的習慣的樣子（不存）。提醒、小工具、Siri 一個一個算用（5-01）。
+    /// 換到別的那個時剛挖出來的標記不跟過去（那是現在這個的）
+    func viewing(_ id: String) -> AppState {
+        guard habit?.id != id, let i = others.firstIndex(where: { $0.id == id }) else { return self }
+        var s = self
+        let h = s.others.remove(at: i)
+        if let current = s.habit { s.others.insert(current, at: i) }
+        s.habit = h
+        s.justDug = nil
+        return s
+    }
+
+    /// 今天還能記一節的：在養、今天沒記也沒跳過、沒在放手、不是剛挖出來那個。照種下去的先後
+    func loggable(today t: DayKey) -> [Habit] {
+        growing.filter { h in
+            let v = viewing(h.id)
+            return v.justDug == nil && v.letgo == nil && v.log(on: t) == nil
+        }
+    }
+
     /// 目前習慣、沒撤銷的每天紀錄
     var activeRecords: [DayRecord] {
         guard let id = habitID else { return [] }
@@ -249,7 +274,8 @@ extension AppState {
         guard let h = habit, justDug == nil, letgo == nil, !longAbsence(today: t) else { return [] }
         if pendingGap(today: t) != nil { return [.back] }
         guard DayKey.days(from: h.planted, to: t) >= 7 else { return [] }
-        if !reviewedThisWeek(today: t) { return [.review] }
+        // 四問只在回顧日起三天內問（.analytics/06；1-04）。過了就等下一個回顧日
+        if reviewPending(today: t) { return [.review] }
         var out: [AutoAsk] = []
         let sg = signals(today: t)
         if sg.grown {
@@ -268,7 +294,8 @@ extension AppState {
     }
 
     /// 種到一半就換掉的習慣，最近換掉的排前面（QC-0011）。從 pastHabits 和紀錄讀出來，不另外存。
-    /// 挖出來的在竹籃；一天都沒記過的不算；跟現在種的同一句（種回來了）也不列。
+    /// 挖出來的在竹籃；跟現在種的同一句（種回來了）也不列。
+    /// 一天都沒記過的也收（多米 2026-12-09 定）：做了 0 天，換掉那天照下一個種下去那天，沒有就是種下那天。
     var unfinished: [UnfinishedHabit] {
         let dug = Set(basket.compactMap(\.habit))
         // 還在養的（切換選單裡那幾個）不算種到一半
@@ -279,7 +306,7 @@ extension AppState {
         for (i, h) in pastHabits.enumerated() where !dug.contains(h.id) && h.id != habit?.id && h.floor != habit?.floor
             && !growingIDs.contains(h.id) && !growingFloors.contains(h.floor) {
             let days = Set(records.filter { $0.habit == h.id && $0.isActive && $0.kind == .done }.map(\.day))
-            guard let last = days.max() else { continue }
+            let last = days.max() ?? h.planted
             // 下一個種下去那天就是換掉的那天
             let next = i + 1 < line.count ? line[i + 1].planted : last
             out.append(UnfinishedHabit(habit: h, done: days.count, end: max(last, next)))
@@ -315,6 +342,12 @@ extension AppState {
         guard let lg = letgo else { return nil }
         return 14 - DayKey.days(from: lg.start, to: t)
     }
+
+    /// 放手測試哪天結束（開始那天加 14 天，跟 letgoDaysLeft 同一個算法）
+    var letgoEndDay: DayKey? { letgo.map { $0.start.adding(14) } }
+
+    /// 今天頁放手中第二行：「12月8日結束」（10 第 2 項）
+    var letgoEndText: String? { letgoEndDay.map { "\($0.month)月\($0.day)日結束" } }
 
     /// 收工檢查要不要排（08 安靜規則 6、7）：放手中、剛挖出來不排；連漏 3 天以上先不排，
     /// 今天記了（停的那段就結束了）馬上恢復，排明天那一則
@@ -510,4 +543,9 @@ struct Ledger {
         if isLeave(d) || isLetGo(d) || isTimezoneSkip(d) || inPause(d) { return false }
         return true
     }
+}
+
+extension Habit {
+    /// 選單、設定、Siri 上的名字：規劃時打的那句；自己填、舊的習慣沒有，用最小一步
+    var title: String { name.isEmpty ? floor : name }
 }

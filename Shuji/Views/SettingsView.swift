@@ -10,7 +10,6 @@ struct SettingsView: View {
     @Environment(\.openURL) private var openURL
     @State private var sheet: SettingsSheet? = nil
     @State private var confirmWipe = false
-    @State private var confirmReplan = false
     @State private var replanning = false
     @State private var restoring = false
     @AppStorage(Appearance.storageKey) private var appearanceCode = Appearance.system.rawValue
@@ -48,12 +47,7 @@ struct SettingsView: View {
                     .ignoresSafeArea()
             }
         }
-        .alert("重新規劃習慣？", isPresented: $confirmReplan) {
-            Button("取消", role: .cancel) {}
-            Button("重新規劃") { replanning = true }
-        } message: {
-            Text("現在這個會收起來，紀錄留著。")
-        }
+        // 「重新規劃習慣？」確認框拿掉：舊的等對答「種下去」那一刻才收（Store.plant），中途取消什麼都沒動
         .fullScreenCover(isPresented: $replanning) { ReplanView() }
         .confirmationDialog("全部清除？", isPresented: $confirmWipe, titleVisibility: .visible) {
             Button("清除全部，不可復原", role: .destructive) {
@@ -97,20 +91,24 @@ struct SettingsView: View {
 
     // MARK: 這個習慣
 
+    /// 沒有習慣時只留「跳過的理由」「AI」（03 第 1 項改法 4）
     private var habitSection: some View {
         DomySection {
-            pushRow("text.quote", "我的習慣") { store.route = [.sentence] }
-                .disabled(habit == nil)
-            RowSep()
-            pushRow("arrow.triangle.2.circlepath", "重新規劃習慣") { confirmReplan = true }
-                .disabled(habit == nil)
-            RowSep()
-            pushRow("forward", "跳過的理由", value: "\(store.state.settings.skipReasons.count) 個") { store.route = [.skipReasons] }
-            RowSep()
-            toggleRow("alarm", "每天提醒", isOn: Binding(get: { store.state.settings.check }, set: { setCheck($0) }))
-            if store.state.settings.check {
+            if let habit {
+                // 右邊寫現在的習慣名，看得出在改哪一個（1-10）
+                pushRow("text.quote", "我的習慣", value: habit.title) { store.route = [.sentence] }
                 RowSep()
-                timeRow
+                pushRow("arrow.triangle.2.circlepath", "重新規劃習慣") { replanning = true }
+                RowSep()
+            }
+            pushRow("forward", "跳過的理由", value: "\(store.state.settings.skipReasons.count) 個") { store.route = [.skipReasons] }
+            if habit != nil {
+                RowSep()
+                toggleRow("alarm", "每天提醒", isOn: Binding(get: { store.state.settings.check }, set: { setCheck($0) }))
+                if store.state.settings.check {
+                    RowSep()
+                    timeRow
+                }
             }
             RowSep()
             pushRow("sparkles", "AI", value: AIClient.shared.bridge == nil ? Credits.shared.balanceText : "已連電腦") { store.route = [.ai] }
@@ -119,7 +117,11 @@ struct SettingsView: View {
 
     private var timeRow: some View {
         row {
-            HStack {
+            HStack(spacing: Sp.s3) {
+                // 空的 24 圖示欄，字跟上面幾列對齊在 52（9 改法 7）
+                Color.clear
+                    .frame(width: Sp.s6, height: Sp.s6)
+                    .accessibilityHidden(true)
                 Text("時間").domyType(Ty.body).foregroundStyle(Theme.fg)
                 Spacer()
                 DatePicker("時間", selection: checkTimeBinding, displayedComponents: .hourAndMinute)
@@ -147,18 +149,20 @@ struct SettingsView: View {
         )
     }
 
+    /// 每天提醒（3-03）：開關先停在開、跳系統詢問，被拒才彈回關，提示條給「打開設定」
     private func setCheck(_ on: Bool) {
         if !on {
             store.setReminder(false)
             return
         }
+        store.setReminder(true)
+        let s = store
         Task {
             let ok = await CheckNotification.requestAuthorization()
-            if ok {
-                store.setReminder(true)
-            } else {
-                store.setReminder(false)
-                store.show("通知沒有開。到 iPhone 的「設定」裡打開薯記的通知。")
+            guard !ok else { return }
+            s.setReminder(false)
+            s.show("通知沒有開", icon: "bell.slash", action: "打開設定") {
+                if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
             }
         }
     }
@@ -301,3 +305,31 @@ struct SettingsView: View {
     #endif
 }
 
+/// 設定 → 我的習慣最底一區：「加一個習慣」「收起這個習慣」。不管養幾個都在這裡（5 改法 1）；
+/// 兩個以上時今天頁切換選單多一份捷徑。收起不問、直接收，提示條給「復原」（1 改法 2）
+struct HabitManageSection: View {
+    @Environment(Store.self) private var store
+    @State private var adding = false
+    @State private var paywall = false
+
+    var body: some View {
+        DomySection {
+            RowButton(text: HabitSwitcher.addTitle(canAdd: store.canAddHabit, full: Purchases.shared.isFull),
+                      value: HabitSwitcher.addSub(canAdd: store.canAddHabit, full: Purchases.shared.isFull),
+                      chevron: false, tone: .action,
+                      disabled: !store.canAddHabit && Purchases.shared.isFull) {
+                if store.canAddHabit { adding = true } else if !Purchases.shared.isFull { paywall = true }
+            }
+            if store.state.habit != nil {
+                RowSep()
+                RowButton(text: "收起這個習慣", chevron: false, tone: .danger) {
+                    // 收起之後這一頁沒有對象了：先回設定
+                    store.route = []
+                    store.shelveHabit()
+                }
+            }
+        }
+        .fullScreenCover(isPresented: $adding) { AddHabitView() }
+        .sheet(isPresented: $paywall) { PaywallSheet() }
+    }
+}

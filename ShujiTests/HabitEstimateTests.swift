@@ -272,7 +272,7 @@ final class ReplanTests: XCTestCase {
         XCTAssertEqual(s.state.unfinished.first?.end, s.today)
     }
 
-    /// 長好挖出來的在竹籃，一天都沒記過的不算
+    /// 長好挖出來的在竹籃；一天都沒記過的也收進種到一半的（改版 1209 多米定）
     func testUnfinishedSkipsDugAndEmpty() {
         let s = makeStore()
         s.state = AppState.demo(today: s.today)
@@ -281,7 +281,8 @@ final class ReplanTests: XCTestCase {
         s.plant(floor: "讀一頁書", trigger: "刷完牙")
         s.plant(floor: "喝一口水", trigger: "刷完牙")
         XCTAssertEqual(s.state.pastHabits.count, 2)
-        XCTAssertEqual(s.state.unfinished, [])
+        XCTAssertEqual(s.state.unfinished.map(\.habit.floor), ["讀一頁書"], "挖出來的不列；沒記過的也收")
+        XCTAssertEqual(s.state.unfinished.first?.done, 0)
     }
 
     /// 種到一半的排進排隊：排最前面、不重複排
@@ -338,17 +339,17 @@ final class ReplanTests: XCTestCase {
         XCTAssertTrue(TalkModel.dueLine(today: DayKey("2026-11-26")!, days: 90).contains("2027 年 2 月 24 日"))
     }
 
-    /// 進度條：答完一題才走一格（共七步）
+    /// 進度一點一步（改版 1209 第 6 項）：第 1 題亮 1 個，種下去那頁全亮。細的在 TalkFlowTests
     @MainActor
-    func testProgressCountsAnswered() {
+    func testProgressCountsSteps() {
         let m = TalkModel()
-        XCTAssertEqual(m.answered, 0)
+        XCTAssertEqual(m.position, 1)
         m.arrived(PlanOutput(type: "options", lead: "", options: ["坐到鋪墊上"]), at: .floor)
-        XCTAssertEqual(m.answered, 1)
+        XCTAssertEqual(m.position, 2)
         m.arrived(PlanOutput(type: "options", lead: "", options: ["洗完臉"]), at: .trigger)
-        XCTAssertEqual(m.answered, 2)
+        XCTAssertEqual(m.position, 3)
         m.arrived(PlanOutput(type: "estimate", difficulty: .hard), at: .plan)
-        XCTAssertEqual(m.answered, 6, "中間還有對手、擋對手、犒賞三步")
+        XCTAssertEqual(m.position, m.total, "種下去那頁全亮")
     }
 
     func testReplanWhileJustDug() {
