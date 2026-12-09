@@ -12,7 +12,8 @@ enum HoldFX {
     static let rx = Double(PotatoBody<EmptyView>.ringSize.width / 2)
     static let ry = Double(PotatoBody<EmptyView>.ringSize.height / 2)
     /// 特效畫布：比地瓜的位子大，光束和碎屑才飛得出去。只有按著和炸開的時候才存在
-    static let canvasSize = CGSize(width: 440, height: 720)
+    /// 高度要夠：全開的光束往上飛得遠，畫布太矮會被切出一條線
+    static let canvasSize = CGSize(width: 440, height: 1100)
 
     /// 強度。三組數字對原型的 TUNE，名字也一樣
     struct Tune {
@@ -38,7 +39,7 @@ enum HoldFX {
         /// 碎屑幾片、飛多遠的倍數
         var chips: Int
         var chipGo: Double
-        /// 整塊畫布閃白多濃（0 是不閃）
+        /// 以地瓜為中心閃一團白，中心多濃（0 是不閃）
         var flash: Double
         /// 炸開幾秒收完
         var burst: Double
@@ -57,10 +58,12 @@ enum HoldFX {
                                chips: 40, chipGo: 1.9, flash: 0.35, burst: 0.8)
     }
 
-    /// app 現在用的強度
-    static let tune = Tune.bold
+    /// app 現在用的強度（多米 2026-12-09 選全開）
+    static let tune = Tune.wild
     /// 炸開多久收完
     static var burstDuration: TimeInterval { tune.burst }
+    /// 閃白那一團的半徑
+    static let flashRadius: Double = 340
 
     struct Palette {
         let ring: Color
@@ -171,10 +174,12 @@ enum HoldFX {
             g.stroke(Path(ellipseIn: ellipse(rx + 8, ry + 8)), with: .color(c.ring.opacity(alpha)), lineWidth: 6)
             return
         }
-        // 整塊畫布閃一下白（只有全開有）
+        // 以地瓜為中心閃一團白，往外淡掉（只有全開有）。不整塊塗滿，畫布邊才不會露出來
         if k.flash > 0, tb < 0.12 {
-            let all = CGRect(x: -1000, y: -1000, width: 2000, height: 2000)
-            g.fill(Path(all), with: .color(Color.white.opacity(k.flash * (1 - tb / 0.12))))
+            let alpha = k.flash * (1 - tb / 0.12)
+            let glow = Gradient(colors: [Color.white.opacity(alpha), Color.white.opacity(0)])
+            g.fill(Path(ellipseIn: ellipse(flashRadius, flashRadius)),
+                   with: .radialGradient(glow, center: .zero, startRadius: 0, endRadius: CGFloat(flashRadius)))
         }
         // 色塊：先實心，再從中間挖洞變成一圈
         let outer = lerp(6, k.disc, easeOut(tb / 0.45))

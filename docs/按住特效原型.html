@@ -25,8 +25,8 @@
     <div>用滑鼠或手指按住地瓜。中途放開會縮回去，按滿會炸開。</div>
     <div style="margin-top:10px"><b>強度</b></div>
     <label><input type="radio" name="style" value="calm"> 收斂（上一版）</label>
-    <label><input type="radio" name="style" value="bold" checked> 加強</label>
-    <label><input type="radio" name="style" value="wild"> 全開</label>
+    <label><input type="radio" name="style" value="bold"> 加強</label>
+    <label><input type="radio" name="style" value="wild" checked> 全開（app 用這個）</label>
     <div style="margin-top:10px"><b>其他</b></div>
     <label><input type="checkbox" id="dark"> 深色</label>
     <label><input type="checkbox" id="slow"> 慢動作（四分之一速）</label>
@@ -48,7 +48,7 @@ const DURATION = 1.5, RESET = 0.25;
 /// sparks 光條幾根、sparkLen 長度倍數、sparkW 粗細倍數、sparkFar 從多遠射進來、white 光條用純白、dust 塵點幾顆、
 /// shake 發抖幾點、swell 脹大多少、over 最後兩成再多脹多少、
 /// beams 光束幾道、beamGo 飛多遠、beamLen 多長、beamW 多寬、disc 色塊擴多大、chips 碎屑幾片、chipGo 碎屑飛多遠倍數、
-/// flash 整個畫面閃白多濃、burst 炸開幾秒收完
+/// flash 以地瓜為中心閃一團白的濃度、burst 炸開幾秒收完
 const TUNE = {
   calm: { sparks: 12, sparkLen: 1, sparkW: 1, sparkFar: 1, white: false, dust: 16, shake: 1.6, swell: 0.08, over: 0,
           beams: 10, beamGo: 190, beamLen: 70, beamW: 12, disc: 70, chips: 14, chipGo: 1, flash: 0, burst: 0.6 },
@@ -130,10 +130,13 @@ function drawBurst(g, tb, c, reduce, k) {
     return;
   }
   // 色塊：先實心，再中間挖洞變成一圈
-  // 整個畫面閃一下白（只有全開有）
+  // 以地瓜為中心閃一團白，往外淡掉（只有全開有）
   if (k.flash > 0 && tb < 0.12) {
-    g.globalAlpha = k.flash * (1 - tb / 0.12);
-    g.fillStyle = "#FFFFFF"; g.fillRect(-1000, -1000, 2000, 2000);
+    const glow = g.createRadialGradient(0, 0, 0, 0, 0, 340);
+    glow.addColorStop(0, "rgba(255,255,255," + (k.flash * (1 - tb / 0.12)) + ")");
+    glow.addColorStop(1, "rgba(255,255,255,0)");
+    g.globalAlpha = 1;
+    g.fillStyle = glow; g.beginPath(); g.arc(0, 0, 340, 0, 2 * Math.PI); g.fill();
   }
   const grow = easeOut(tb / 0.45);
   const outer = lerp(6, k.disc, grow);
@@ -310,7 +313,7 @@ if (qs.get("strip")) {
   document.getElementById("live").hidden = true;
   const strip = document.getElementById("strip"); strip.hidden = false;
   const dark = qs.get("dark") === "1";
-  const style = qs.get("style") || "bold";
+  const style = qs.get("style") || "wild";
   const frames = [];
   for (const p of [0.08, 0.25, 0.45, 0.65, 0.85, 1.0]) frames.push({ label: "按住 " + Math.round(p * 100) + "%", s: { p, clock: 3 + p * DURATION, pressing: true, done: false, openK: 0, tb: -1, dark, style } });
   for (const tb of [0.02, 0.08, 0.15, 0.24, 0.36, 0.52]) frames.push({ label: "按滿後 " + tb.toFixed(2) + " 秒", s: { p: 1, clock: 5, pressing: false, done: true, openK: clamp01(tb / 0.18), tb, dark, style } });
