@@ -18,7 +18,7 @@ extension View {
     /// 輸入框外觀：標籤放框外，框是白底細邊；正在打字變產品色，出錯變紅
     func domyField(focused: Bool = false, error: Bool = false) -> some View {
         let shape = RoundedRectangle(cornerRadius: Rd.md, style: .continuous)
-        let border = error ? Theme.danger : (focused ? Theme.accent : Theme.fieldBorder)
+        let border = error ? Theme.danger : (focused ? Theme.accent : Theme.inputBorder)
         return self
             .domyType(Ty.body)
             .foregroundStyle(Theme.fg)
@@ -81,7 +81,8 @@ struct DomyButton: View {
     private var isText: Bool { variant == .plain || variant == .quiet }
 
     private var colors: (bg: Color, fg: Color) {
-        if disabled { return (isText ? .clear : Theme.surfaceMuted, Theme.disabled) }
+        // 停用的字用 fg2（對停用底 4.79:1／5.43:1），停用鈕上寫的是要人照做的話，要讀得清楚
+        if disabled { return (isText ? .clear : Theme.surfaceMuted, Theme.fg2) }
         switch variant {
         case .primary: return (Theme.accent, Theme.onAccent)
         case .secondary: return (Theme.surfaceMuted, Theme.fg)
@@ -128,7 +129,54 @@ struct DomyButton: View {
     }
 }
 
+/// 頂列圓鈕：白圓 44×44、圖示 17pt、可點 44。全 app 只有這一種。
+/// 上一步一律 `RoundIconButton("chevron.left", label: "上一步")`；關掉用 "xmark"。
+/// 在彈出卡裡白圓換成卡內格子色（深色 #2C2C2E），不然深色時圓會跟卡底同色。
+struct RoundIconButton: View {
+    var systemName: String
+    var label: String
+    var action: () -> Void
+    @Environment(\.domyInSheet) private var inSheet
+
+    init(_ systemName: String, label: String, action: @escaping () -> Void) {
+        self.systemName = systemName
+        self.label = label
+        self.action = action
+    }
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: systemName)
+                .font(Ty.headline.font)
+                .foregroundStyle(systemName == "xmark" ? Theme.fg2 : Theme.fg)
+                .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+                .frame(width: Sz.iconButton, height: Sz.iconButton)
+                .background(inSheet ? Theme.sheetInner : Theme.surface, in: Circle())
+                .contentShape(Circle())
+        }
+        .buttonStyle(DomyPressStyle())
+        .accessibilityLabel(label)
+        .accessibilityShowsLargeContentViewer {
+            Image(systemName: systemName)
+        } label: {
+            Text(label)
+        }
+    }
+}
+
 // MARK: 畫面外框
+
+private struct DomyInSheetKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    /// 是不是在彈出卡裡（SheetFrame、.fullSheet() 會設成 true）。卡裡的白卡、格子、圓鈕改用 Theme.sheetInner
+    var domyInSheet: Bool {
+        get { self[DomyInSheetKey.self] }
+        set { self[DomyInSheetKey.self] = newValue }
+    }
+}
 
 private struct DomyBottomInsetKey: EnvironmentKey {
     static let defaultValue: CGFloat = Sp.s8
@@ -291,8 +339,9 @@ struct DomyPickerRow<V: Hashable>: View {
                 .padding(.horizontal, Sp.s3)
                 .frame(height: Sz.pickerHeight)
                 .background(Theme.soft, in: Capsule())
-                .padding(.vertical, Sp.s1)
-                .contentShape(Capsule())
+                // 膠囊看起來 34，上下補到可點 44
+                .frame(minHeight: Sz.touch)
+                .contentShape(Rectangle())
             }
             .accessibilityLabel("\(label)：\(title(selection))")
             .accessibilityHint("點兩下更改")
@@ -439,6 +488,12 @@ struct DomyTabBar: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel(item.title)
                 .accessibilityAddTraits(on ? [.isSelected] : [])
+                // 分頁列字級封頂在 xLarge，大字的人長按看放大版
+                .accessibilityShowsLargeContentViewer {
+                    Image(systemName: on ? item.icon + ".fill" : item.icon)
+                } label: {
+                    Text(item.title)
+                }
             }
         }
         .padding(Sp.s1 + Sp.s1 / 2)

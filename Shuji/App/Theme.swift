@@ -65,33 +65,76 @@ enum Theme {
     /// 內容最寬多少（iPad、橫放時不要拉滿）
     static let contentMaxWidth: CGFloat = 560 // domy-ignore: 閱讀寬度上限，套件沒有這個代號
 
-    /// 地瓜藤那塊畫布用的顏色（插畫，不走介面代號）
+    // MARK: 彈出卡與輸入框（Domy 1.1.0 沒有這幾個代號，先放這裡）
+
+    /// 彈出卡的卡底：淺色畫布 #F5F5F7、深色 #1C1C1E（深色跟後面的黑畫布分得出來）
+    static let sheetBackground = Color(domyLight: 0xF5F5F7, domyDark: 0x1C1C1E)
+    /// 彈出卡裡的格子（白卡、理由格）：淺色白、深色 #2C2C2E（比卡底再亮一階）
+    static let sheetInner = Color(domyLight: 0xFFFFFF, domyDark: 0x2C2C2E)
+    /// 輸入框的邊：淺 #8E8E93（對白 3.26:1）、深 #8D8D93（對 #1C1C1E 5.16:1）
+    static let inputBorder = Color(domyLight: 0x8E8E93, domyDark: 0x8D8D93)
+
+    // MARK: 插畫色（Garden）開始
+    // tools/check-ui-tokens.mjs 檢查：從這行到「插畫色（Garden）結束」不准引用介面的梅紫代號
+    // （accent、strong、soft、tint、bright、brand）。值都寫成色碼，調介面梅紫時地瓜和花不會被一起拉走。
+
+    /// 地瓜藤那塊畫布用的顏色（插畫，不走介面代號）。
+    /// 分兩層：土、藤、葉是場景；地瓜、花、跳過圈是角色。介面元件檔不准用這裡的顏色。
     struct Garden {
+        // 場景
         let soil: Color
         let soilDeep: Color
+        /// 鬆土：能按的時候地瓜後面那塊亮土（A 版）。深色不畫鬆土，值跟 soil 一樣
+        let looseSoil: Color
         let grain: Color
         let leaf: Color
         let leafDark: Color
         let vine: Color
         let root: Color
-        let flower: Color
+        // 角色
+        /// 地瓜皮
+        let potatoSkin: Color
+        /// 跳過那天的地瓜（上面的字是白的）
+        let potatoSkip: Color
+        /// 深色時跳過、放手中兩種地瓜的 2pt 描邊；淺色不畫（.clear）
+        let potatoOutline: Color
+        /// 地瓜外圈，不透明
+        let ring: Color
+        /// 地瓜身上的細根與蒸氣（以前跟外圈共用 potatoRing，改外圈之前先拆開）
+        let potatoRoot: Color
+        /// 花瓣
+        let flowerPetal: Color
+        /// 16pt 以下的小花瓣（月曆、週卡），比 flowerPetal 深一階，對白 3.40:1
+        let flowerPetalSmall: Color
+        /// 花心
         let flowerCore: Color
+        /// 跳過那天的空心圈（梅紫留給能按的東西，這裡用深土）
+        let skipMark: Color
+
+        /// 舊名字＝花瓣。VineView、WeekVineView、FieldView 還在用，改完再拿掉
+        var flower: Color { flowerPetal }
     }
 
     static let gardenLight = Garden(
-        soil: hex(0xB88A63), soilDeep: hex(0x94673F),
+        soil: hex(0xB88A63), soilDeep: hex(0x94673F), looseSoil: hex(0xE3C6A2),
         grain: Color(red: 70 / 255, green: 40 / 255, blue: 15 / 255).opacity(0.18),
         leaf: hex(0x4E9F3D), leafDark: hex(0x2F7A2A), vine: hex(0x6B8E3A),
         root: Color(red: 1, green: 236 / 255, blue: 214 / 255).opacity(0.75),
-        flower: hex(0xD9A7BD), flowerCore: hex(0x8B5A71)
+        potatoSkin: hex(0x8B5A71), potatoSkip: hex(0x74485D).opacity(0.85), potatoOutline: .clear,
+        ring: hex(0x7A5232), potatoRoot: hex(0xFFECD6),
+        flowerPetal: hex(0xD9A7BD), flowerPetalSmall: hex(0xB97895), flowerCore: hex(0x8B5A71),
+        skipMark: hex(0x94673F)
     )
 
     static let gardenDark = Garden(
-        soil: hex(0x5A3D27), soilDeep: hex(0x3F2919),
+        soil: hex(0x5A3D27), soilDeep: hex(0x3F2919), looseSoil: hex(0x5A3D27),
         grain: Color.black.opacity(0.28),
         leaf: hex(0x4A9339), leafDark: hex(0x2C6A26), vine: hex(0x5C7C33),
         root: Color(red: 1, green: 226 / 255, blue: 196 / 255).opacity(0.45),
-        flower: hex(0xD7A3BB), flowerCore: hex(0x74485D)
+        potatoSkin: hex(0xD7A3BB), potatoSkip: hex(0x74485D).opacity(0.85), potatoOutline: hex(0xD7A3BB),
+        ring: hex(0xAC9076), potatoRoot: hex(0xFFE2C4),
+        flowerPetal: hex(0xD7A3BB), flowerPetalSmall: hex(0xB97895), flowerCore: hex(0x74485D),
+        skipMark: hex(0x94673F)
     )
 
     /// 烤好剝開的地瓜（插畫，淺深同色）：皮的切邊、肉、肉心、肉上的紋
@@ -102,15 +145,16 @@ enum Theme {
     /// 剝開那塊上面寫的字（回來那天）
     static let bakedInk = hex(0x5A2E0E)
 
-    /// 跳過那天的地瓜（插畫，淺深同色，上面的字是白的）
-    static let potatoSkip = hex(0x74485D).opacity(0.85)
+    /// 舊名字：跳過那天的地瓜。HoldButton 還在用，新程式用 garden(scheme).potatoSkip
+    static let potatoSkip = gardenLight.potatoSkip
 
-    /// 地瓜外圈：土裡的根色，不透明
-    static func potatoRing(_ scheme: ColorScheme) -> Color {
-        scheme == .dark ? Color(red: 1, green: 226 / 255, blue: 196 / 255) : Color(red: 1, green: 236 / 255, blue: 214 / 255)
-    }
+    /// 舊名字：細根、蒸氣，以前也當外圈（值沒變）。HoldButton、HoldFX 還在用；
+    /// 新程式外圈用 garden(scheme).ring，細根與蒸氣用 garden(scheme).potatoRoot
+    static func potatoRing(_ scheme: ColorScheme) -> Color { garden(scheme).potatoRoot }
 
     static func garden(_ scheme: ColorScheme) -> Garden { scheme == .dark ? gardenDark : gardenLight }
+
+    // MARK: 插畫色（Garden）結束
 
     /// 給地瓜小圖（深淺自動切換）
     static let vineDynamic = Color(uiColor: UIColor { tc in

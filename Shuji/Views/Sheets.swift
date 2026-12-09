@@ -2,15 +2,41 @@ import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
 
-/// 底部彈出卡共用的外框：畫布色、左右 20、區塊之間 16
+private struct SheetCloseKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    /// 這張卡右上有沒有 xmark（有的話 SheetTitle 左右讓開，標題才不會壓到圓鈕）
+    var domySheetHasClose: Bool {
+        get { self[SheetCloseKey.self] }
+        set { self[SheetCloseKey.self] = newValue }
+    }
+}
+
+/// 底部彈出卡共用的外框：卡底 Theme.sheetBackground、左右 20、內容離卡上緣 24、區塊之間 16。
+/// 只有兩種高度，都只有一個停點、都不顯示把手：
+/// - 預設：照內容高（跳過單、回來卡、竹籃的一顆、種到一半的、自動問、同意頁、匯出備份）
+/// - full: true：整頁 .large（開始四問與週報、不順的時候、回答三題、季稽核、讓開始更容易、從備份還原、不適合）
+/// close: true 時右上一顆 xmark 圓鈕，按了關掉；給整頁的卡和卡裡沒有按鈕的卡用。closeLabel 給讀屏念。
+/// 所有卡都還是能往下滑、點暗幕關掉。
 struct SheetFrame<Content: View>: View {
-    /// true：一打開就是整頁，不先停在一半
-    var full = false
-    /// true：高度跟著內容走（跳過單、月曆點一天）
-    var fit = false
-    @ViewBuilder var content: Content
+    var full: Bool
+    var close: Bool
+    var closeLabel: String
+    var content: Content
     /// 量到內容之前先給一個差不多的高度
     @State private var fitHeight: CGFloat = 320 // domy-ignore: 量到之前的起始值
+    @Environment(\.dismiss) private var dismiss
+
+    /// fit 是舊參數：現在預設就照內容高，留著讓舊呼叫照樣能編譯，傳什麼都一樣
+    init(full: Bool = false, fit: Bool = false, close: Bool = false, closeLabel: String = "關掉",
+         @ViewBuilder content: () -> Content) {
+        self.full = full
+        self.close = close
+        self.closeLabel = closeLabel
+        self.content = content()
+    }
 
     var body: some View {
         ScrollView {
@@ -28,27 +54,55 @@ struct SheetFrame<Content: View>: View {
         }
         .scrollDismissesKeyboard(.interactively)
         .scrollBounceBehavior(.basedOnSize)
+        .overlay(alignment: .topTrailing) {
+            if close {
+                RoundIconButton("xmark", label: closeLabel) { dismiss() }
+                    .padding(.top, Sp.s4)
+                    .padding(.trailing, Sz.screenMargin)
+            }
+        }
+        .environment(\.domySheetHasClose, close)
+        .environment(\.domyInSheet, true)
         .presentationDetents(detents)
-        .presentationDragIndicator(.visible)
+        .presentationDragIndicator(.hidden)
         .presentationCornerRadius(Rd.xxl)
-        .presentationBackground(Theme.canvas)
+        .presentationBackground(Theme.sheetBackground)
         .tint(Theme.accent)
     }
 
+    /// 一個停點：整頁或照量到的內容高
     private var detents: Set<PresentationDetent> {
-        if full { return [.large] }
-        return fit ? [.height(fitHeight)] : [.medium, .large]
+        full ? [.large] : [.height(fitHeight)]
     }
 }
 
+extension View {
+    /// 不用 SheetFrame 的整頁彈出卡：只給 .large、拿掉把手、圓角 24、卡底 Theme.sheetBackground。
+    /// 套在 .sheet { } 裡那個畫面的最外層。
+    func fullSheet() -> some View {
+        self
+            .environment(\.domyInSheet, true)
+            .presentationDetents([.large])
+            .presentationDragIndicator(.hidden)
+            .presentationCornerRadius(Rd.xxl)
+            .presentationBackground(Theme.sheetBackground)
+    }
+}
+
+/// 彈出卡標題只有一種：title2、置中。離卡上緣 24 由 SheetFrame 給（放在卡的第一個）。
+/// 卡右上有 xmark 時，左右各讓出一顆圓鈕的寬，標題保持置中又不壓到圓鈕。
 struct SheetTitle: View {
     var text: String
+    @Environment(\.domySheetHasClose) private var hasClose
     init(_ text: String) { self.text = text }
     var body: some View {
         Text(text)
             .domyType(Ty.title2)
             .foregroundStyle(Theme.fg)
-            .padding(.horizontal, Sp.s1)
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, hasClose ? Sz.iconButton + Sp.s2 : Sp.s1)
+            .frame(maxWidth: .infinity)
             .accessibilityAddTraits(.isHeader)
     }
 }
@@ -73,7 +127,8 @@ struct SkipSheet: View {
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        SheetFrame(fit: true) {
+        // 照內容高；卡裡有按鈕，不加 xmark（往下滑、點暗幕關掉＝今天不跳過）
+        SheetFrame {
             SkipPicker(title: "今天跳過，因為") { reason in
                 Haptic.select()
                 store.skip(day: store.today, reason: reason)
@@ -89,6 +144,7 @@ struct SkipPicker: View {
     var quiet = "不說理由"
     var pick: (String) -> Void
     @Environment(Store.self) private var store
+    @Environment(\.domyInSheet) private var inSheet
 
     private var rows: [[String]] {
         let all = store.state.settings.skipReasons
@@ -96,23 +152,22 @@ struct SkipPicker: View {
     }
 
     var body: some View {
-        VStack(spacing: Sp.s5) {
-            Text(title)
-                .domyType(Ty.title2)
-                .foregroundStyle(Theme.fg)
-                .multilineTextAlignment(.center)
-                .accessibilityAddTraits(.isHeader)
-            if !rows.isEmpty {
-                VStack(spacing: Sp.s3) {
-                    ForEach(rows, id: \.self) { row in
-                        HStack(spacing: Sp.s3) {
-                            ForEach(row, id: \.self) { r in reasonButton(r) }
-                            if row.count == 1 { Color.clear.frame(maxWidth: .infinity, maxHeight: 0) } // domy-ignore: 單數格補空位
+        // 標題到理由格 24（section），理由格到「不說理由」12（group）
+        VStack(spacing: Sp.s6) {
+            SheetTitle(title)
+            VStack(spacing: Sp.s3) {
+                if !rows.isEmpty {
+                    VStack(spacing: Sp.s3) {
+                        ForEach(rows, id: \.self) { row in
+                            HStack(spacing: Sp.s3) {
+                                ForEach(row, id: \.self) { r in reasonButton(r) }
+                                if row.count == 1 { Color.clear.frame(maxWidth: .infinity, maxHeight: 0) } // domy-ignore: 單數格補空位
+                            }
                         }
                     }
                 }
+                DomyButton(quiet, variant: .plain, fullWidth: true) { pick("") }
             }
-            DomyButton(quiet, variant: .plain, fullWidth: true) { pick("") }
         }
         .frame(maxWidth: .infinity)
     }
@@ -127,7 +182,7 @@ struct SkipPicker: View {
                 .foregroundStyle(Theme.fg)
                 .padding(.horizontal, Sp.s3)
                 .frame(maxWidth: .infinity, minHeight: Sp.s8 * 2)
-                .background(Theme.surface, in: shape)
+                .background(inSheet ? Theme.sheetInner : Theme.surface, in: shape)
                 .contentShape(shape)
         }
         .buttonStyle(DomyPressStyle())
@@ -278,7 +333,7 @@ struct TipsSheet: View {
     @Environment(Store.self) private var store
 
     var body: some View {
-        SheetFrame {
+        SheetFrame(full: true, close: true) {
             SheetTitle("讓開始更容易")
             SheetNote("時機到的那一刻，手邊的阻力越小越好。三件前一晚就能做的事：")
             Card {
@@ -310,8 +365,10 @@ struct TipsSheet: View {
 // MARK: 什麼時候不適合用這個 app
 
 struct UnfitSheet: View {
+    @Environment(\.openURL) private var openURL
+
     var body: some View {
-        SheetFrame(full: true) {
+        SheetFrame(full: true, close: true) {
             SheetTitle("什麼時候不適合用這個 app")
             SheetNote("這個 app 幫你把一個新行為接到生活裡的固定瞬間。下面這些情況，單靠習慣設計不夠，先找專業的人看：")
             Card {
@@ -334,20 +391,36 @@ struct UnfitSheet: View {
         }
     }
 
+    /// 一整列點了就撥號（tel: 連結），列高 52，號碼照原本的字
     private func hotline(_ name: String, number: String) -> some View {
-        HStack(spacing: Sp.s3) {
-            Text(name).domyType(Ty.body).foregroundStyle(Theme.fg)
-            Spacer()
-            Text(number)
-                .domyType(Ty.headline)
-                .foregroundStyle(Theme.strong)
-                .monospacedDigit()
-                .fixedSize()
-                .textSelection(.enabled)
+        Button {
+            if let url = UnfitSheet.telURL(number) { openURL(url) }
+        } label: {
+            HStack(spacing: Sp.s3) {
+                Text(name).domyType(Ty.body).foregroundStyle(Theme.fg)
+                Spacer(minLength: 0)
+                Text(number)
+                    .domyType(Ty.headline)
+                    .foregroundStyle(Theme.strong)
+                    .monospacedDigit()
+                    .fixedSize()
+            }
+            .padding(.horizontal, Sp.s4)
+            .padding(.vertical, Sp.s3)
+            .frame(minHeight: Sz.row)
+            .contentShape(Rectangle())
         }
-        .padding(.horizontal, Sp.s4)
-        .padding(.vertical, Sp.s3)
-        .frame(minHeight: Sz.row)
+        .buttonStyle(DomyRowPressStyle())
+        .accessibilityLabel("\(name)，\(number)")
+        .accessibilityHint("點兩下撥號")
+        .accessibilityAddTraits(.isLink)
+    }
+
+    /// 「0800-63-63-63」→ tel:0800636363。只留數字，沒有數字回 nil
+    static func telURL(_ number: String) -> URL? {
+        let digits = number.filter(\.isASCII).filter(\.isNumber)
+        guard !digits.isEmpty else { return nil }
+        return URL(string: "tel:\(digits)")
     }
 }
 
@@ -403,7 +476,7 @@ struct RestoreSheet: View {
     @FocusState private var editing: Bool
 
     var body: some View {
-        SheetFrame {
+        SheetFrame(full: true, close: true) {
             SheetTitle("從備份還原")
             SheetNote("貼上之前匯出的那段文字，或選一個備份檔。目前的資料會被取代。")
             TextEditor(text: $text)
@@ -450,15 +523,12 @@ struct PotatoSheet: View {
     var potato: Potato
 
     var body: some View {
-        SheetFrame {
+        // 照內容高；卡裡沒有按鈕，右上加 xmark。標題放最上面，跟其他卡同一種標題、跟 xmark 同一行
+        SheetFrame(close: true) {
+            SheetTitle(potato.floor)
             HStack { Spacer(); PotatoView(width: 120); Spacer() } // domy-ignore: 插畫尺寸
                 .padding(.vertical, Sp.s2)
                 .background(Theme.tint, in: RoundedRectangle(cornerRadius: Rd.xl, style: .continuous))
-            Text(potato.floor)
-                .domyType(Ty.title2)
-                .foregroundStyle(Theme.fg)
-                .frame(maxWidth: .infinity)
-                .multilineTextAlignment(.center)
             Card {
                 RowLabel(text: "時機", value: potato.trigger)
                 RowSep()

@@ -257,11 +257,12 @@
 				};
 			};
 			buildConfigurationList = 5A00000000000000000000D0 /* Build configuration list for PBXProject "Shuji" */;
-			developmentRegion = en;
+			developmentRegion = "zh-Hant";
 			hasScannedForEncodings = 0;
 			knownRegions = (
 				en,
 				Base,
+				"zh-Hant",
 			);
 			mainGroup = 5A00000000000000000000A1;
 			minimizedProjectReferenceProxies = 1;
@@ -684,7 +685,7 @@
 			repositoryURL = "https://github.com/domyweb666/VeggieKit";
 			requirement = {
 				kind = exactVersion;
-				version = 1.0.1;
+				version = 1.0.2;
 			};
 		};
 /* End XCRemoteSwiftPackageReference section */
