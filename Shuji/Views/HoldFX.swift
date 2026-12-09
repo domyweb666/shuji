@@ -2,7 +2,8 @@ import SwiftUI
 
 /// 按住地瓜的特效（多米 2026-12-09 給的參考影片）。
 /// 按著：塵點和短光條往地瓜聚，肚子裡烤出橘黃，快滿的時候微微發抖。
-/// 按滿那一下：色塊閃三格變成一圈往外擴、光束射出去、碎屑飛開，0.6 秒收完。
+/// 按滿那一下：色塊閃三格變成一圈往外擴、光束射出去、碎屑飛開，不到一秒收完。
+/// 強弱有三組數字（Tune），app 用哪一組改 `tune` 那一行。
 /// 全部是時間的函數，沒有狀態。算式跟 `docs/按住特效原型.html` 同一組
 /// （這台沒有 Swift 編譯器，樣子是在原型調的），改一邊要改另一邊。
 /// 座標原點在地瓜中心，單位是點。
@@ -10,10 +11,56 @@ enum HoldFX {
     /// 外圈橢圓的半徑
     static let rx = Double(PotatoBody<EmptyView>.ringSize.width / 2)
     static let ry = Double(PotatoBody<EmptyView>.ringSize.height / 2)
+    /// 特效畫布：比地瓜的位子大，光束和碎屑才飛得出去。只有按著和炸開的時候才存在
+    static let canvasSize = CGSize(width: 440, height: 720)
+
+    /// 強度。三組數字對原型的 TUNE，名字也一樣
+    struct Tune {
+        /// 光條幾根、長度倍數、粗細倍數、從多遠射進來、用不用純白
+        var sparks: Int
+        var sparkLen: Double
+        var sparkW: Double
+        var sparkFar: Double
+        var white: Bool
+        /// 塵點幾顆
+        var dust: Int
+        /// 發抖幾點、脹大多少、最後兩成再多脹多少
+        var shake: Double
+        var swell: Double
+        var over: Double
+        /// 光束幾道、飛多遠、多長、多寬
+        var beams: Int
+        var beamGo: Double
+        var beamLen: Double
+        var beamW: Double
+        /// 色塊擴多大
+        var disc: Double
+        /// 碎屑幾片、飛多遠的倍數
+        var chips: Int
+        var chipGo: Double
+        /// 整塊畫布閃白多濃（0 是不閃）
+        var flash: Double
+        /// 炸開幾秒收完
+        var burst: Double
+
+        static let calm = Tune(sparks: 12, sparkLen: 1, sparkW: 1, sparkFar: 1, white: false, dust: 16,
+                               shake: 1.6, swell: 0.08, over: 0,
+                               beams: 10, beamGo: 190, beamLen: 70, beamW: 12, disc: 70,
+                               chips: 14, chipGo: 1, flash: 0, burst: 0.6)
+        static let bold = Tune(sparks: 18, sparkLen: 1.7, sparkW: 1.4, sparkFar: 1.3, white: true, dust: 24,
+                               shake: 2.4, swell: 0.1, over: 0.08,
+                               beams: 14, beamGo: 260, beamLen: 130, beamW: 22, disc: 100,
+                               chips: 24, chipGo: 1.4, flash: 0, burst: 0.7)
+        static let wild = Tune(sparks: 26, sparkLen: 2.4, sparkW: 1.8, sparkFar: 1.6, white: true, dust: 34,
+                               shake: 3.2, swell: 0.12, over: 0.14,
+                               beams: 18, beamGo: 340, beamLen: 200, beamW: 34, disc: 140,
+                               chips: 40, chipGo: 1.9, flash: 0.35, burst: 0.8)
+    }
+
+    /// app 現在用的強度
+    static let tune = Tune.bold
     /// 炸開多久收完
-    static let burstDuration: TimeInterval = 0.6
-    /// 特效畫布：比地瓜的位子大，光束和碎屑才飛得出去
-    static let canvasSize = CGSize(width: 440, height: 440)
+    static var burstDuration: TimeInterval { tune.burst }
 
     struct Palette {
         let ring: Color
@@ -55,9 +102,15 @@ enum HoldFX {
     /// 「按住」兩個字什麼時候淡掉（肚子烤黃之後白字看不清楚）
     static func labelOpacity(_ p: Double) -> Double { 1 - clamp01((p - 0.1) / 0.35) }
 
+    /// 按到 p 的時候地瓜脹多大（最後兩成多脹一點，像快撐破）
+    static func swell(_ p: Double) -> Double {
+        let o = clamp01((p - 0.8) / 0.2)
+        return 1 + tune.swell * p + tune.over * o * o
+    }
+
     /// 按到後面地瓜微微發抖
     static func tremble(p: Double, clock: Double) -> CGSize {
-        let amp = 1.6 * clamp01((p - 0.55) / 0.45)
+        let amp = tune.shake * clamp01((p - 0.55) / 0.45)
         return CGSize(width: amp * sin(clock * 47), height: amp * cos(clock * 53))
     }
 
@@ -66,8 +119,9 @@ enum HoldFX {
     /// 塵點慢慢往地瓜聚、短光條一根一根射進來。p 越大越多、越長
     static func charge(_ g: inout GraphicsContext, p: Double, clock: Double, c: Palette) {
         guard p > 0.001 else { return }
+        let k = tune
         // 塵點
-        for j in 0..<16 {
+        for j in 0..<k.dust {
             let period = 1.1 + 0.9 * rnd(j, 11)
             let ph = clock / period + rnd(j, 12)
             let whole = ph.rounded(.down)
@@ -83,8 +137,9 @@ enum HoldFX {
             g.fill(Path(ellipseIn: dot), with: .color(color.opacity(alpha)))
         }
         // 光條
-        let n = 12
-        let width = CGFloat(2 + 1.5 * p)
+        let n = k.sparks
+        let width = CGFloat((2 + 1.5 * p) * k.sparkW)
+        let white: Color = k.white ? .white : c.ring
         for i in 0..<n {
             let gate = 0.04 + 0.5 * Double(i) / Double(n)
             guard p > gate else { continue }
@@ -94,13 +149,13 @@ enum HoldFX {
             let cyc = Int(whole)
             let u = ph - whole
             let a = 2 * Double.pi * rnd(i * 31 + cyc, 3)
-            let d = lerp(52 + 30 * rnd(i + cyc, 4), 5, u * u)
-            let len = (6 + 14 * p) * (0.6 + 0.8 * rnd(i, 5)) * (1 - 0.5 * u)
+            let d = lerp((52 + 30 * rnd(i + cyc, 4)) * k.sparkFar, 5, u * u)
+            let len = (6 + 14 * p) * (0.6 + 0.8 * rnd(i, 5)) * (1 - 0.5 * u) * k.sparkLen
             let alpha = pow(max(0, sin(Double.pi * u)), 0.7) * clamp01((p - gate) * 8)
             var line = Path()
             line.move(to: onRing(a, d))
             line.addLine(to: onRing(a, d + len))
-            let color: Color = i % 4 == 1 ? c.core : c.ring
+            let color: Color = i % 4 == 1 ? c.core : white
             g.stroke(line, with: .color(color.opacity(alpha)), style: StrokeStyle(lineWidth: width, lineCap: .round))
         }
     }
@@ -109,14 +164,20 @@ enum HoldFX {
 
     /// tb 是按滿後過了幾秒。減少動態時只有一圈原地淡掉
     static func burst(_ g: inout GraphicsContext, tb: Double, c: Palette, reduceMotion: Bool) {
-        guard tb >= 0, tb < burstDuration else { return }
+        let k = tune
+        guard tb >= 0, tb < k.burst else { return }
         if reduceMotion {
-            let alpha = 0.8 * (1 - tb / burstDuration)
+            let alpha = 0.8 * (1 - tb / k.burst)
             g.stroke(Path(ellipseIn: ellipse(rx + 8, ry + 8)), with: .color(c.ring.opacity(alpha)), lineWidth: 6)
             return
         }
+        // 整塊畫布閃一下白（只有全開有）
+        if k.flash > 0, tb < 0.12 {
+            let all = CGRect(x: -1000, y: -1000, width: 2000, height: 2000)
+            g.fill(Path(all), with: .color(Color.white.opacity(k.flash * (1 - tb / 0.12))))
+        }
         // 色塊：先實心，再從中間挖洞變成一圈
-        let outer = lerp(6, 70, easeOut(tb / 0.45))
+        let outer = lerp(6, k.disc, easeOut(tb / 0.45))
         let hole = tb < 0.1 ? 0 : 0.96 * easeOut((tb - 0.1) / 0.3)
         let fade = tb < 0.3 ? 1 : 1 - clamp01((tb - 0.3) / 0.25)
         let flash: Color
@@ -125,14 +186,14 @@ enum HoldFX {
         if hole > 0 { disc.addEllipse(in: ellipse((rx + outer) * hole, (ry + outer) * hole)) }
         g.fill(disc, with: .color(flash.opacity(fade)), style: FillStyle(eoFill: true))
         // 光束：裡窄外寬的楔形
-        let k = clamp01(tb / 0.35)
-        if k < 1 {
-            let beams = 10
+        let bk = clamp01(tb / (0.35 * k.burst / 0.6))
+        if bk < 1 {
+            let beams = k.beams
             for i in 0..<beams {
                 let a = 2 * Double.pi * (Double(i) + 0.6 * rnd(i, 7)) / Double(beams)
-                let d0 = 10 + 190 * easeOut(k) * (0.7 + 0.6 * rnd(i, 8))
-                let len = 70 * (1 - k) + 8
-                let w = (12 * (1 - k) + 2) * (0.6 + 0.8 * rnd(i, 9))
+                let d0 = 10 + k.beamGo * easeOut(bk) * (0.7 + 0.6 * rnd(i, 8))
+                let len = k.beamLen * (1 - bk) + 8
+                let w = (k.beamW * (1 - bk) + 2) * (0.6 + 0.8 * rnd(i, 9))
                 let p0 = onRing(a, d0)
                 let p1 = onRing(a, d0 + len)
                 let dx = Double(p1.x - p0.x)
@@ -148,14 +209,14 @@ enum HoldFX {
                 wedge.closeSubpath()
                 let color: Color
                 if i % 4 == 1 { color = c.core } else if i % 5 == 2 { color = c.bright } else { color = c.ring }
-                g.fill(wedge, with: .color(color.opacity(1 - k * k)))
+                g.fill(wedge, with: .color(color.opacity(1 - bk * bk)))
             }
         }
         // 碎屑
-        let q = tb / burstDuration
-        for j in 0..<14 {
+        let q = tb / k.burst
+        for j in 0..<k.chips {
             let a = 2 * Double.pi * rnd(j, 21)
-            let d = 10 + (70 + 90 * rnd(j, 22)) * easeOut(q)
+            let d = 10 + (70 + 90 * rnd(j, 22)) * k.chipGo * easeOut(q)
             let pt = onRing(a, d)
             let s = 2.5 + 3 * rnd(j, 23)
             let move = CGAffineTransform(translationX: pt.x, y: pt.y + CGFloat(90 * q * q)).rotated(by: CGFloat(a + q * 6))

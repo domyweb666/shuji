@@ -301,8 +301,6 @@ struct HoldButton: View {
 
     private static let duration: TimeInterval = 1.5
     private static let resetDuration: TimeInterval = 0.25
-    /// 按滿時脹大多少
-    private static let swell: CGFloat = 0.08
     private var duration: TimeInterval { HoldButton.duration }
     private var resetDuration: TimeInterval { HoldButton.resetDuration }
 
@@ -333,15 +331,19 @@ struct HoldButton: View {
                         .opacity(done && back ? 1 : 0)
                 }
             }
-            .scaleEffect(reduceMotion || done ? 1 : 1 + HoldButton.swell * p)
+            .scaleEffect(reduceMotion || done ? 1 : CGFloat(HoldFX.swell(Double(p))))
             .offset(shake)
             .animation(reduceMotion ? nil : Feel.open, value: done)
-            // 特效不跟著地瓜脹大、發抖：聚氣墊在後面，炸開蓋在上面
+            // 特效不跟著地瓜脹大、發抖：聚氣墊在後面，炸開蓋在上面。沒在按、沒在炸就不放畫布
             .background {
-                HoldFXCanvas(layer: .charge, p: done ? 0 : Double(p), clock: clock, tb: nil, reduceMotion: reduceMotion)
+                if !done && !reduceMotion && p > 0 {
+                    HoldFXCanvas(layer: .charge, p: Double(p), clock: clock, tb: nil, reduceMotion: false)
+                }
             }
             .overlay {
-                HoldFXCanvas(layer: .burst, p: 1, clock: clock, tb: tb, reduceMotion: reduceMotion)
+                if let tb {
+                    HoldFXCanvas(layer: .burst, p: 1, clock: clock, tb: tb, reduceMotion: reduceMotion)
+                }
             }
         }
         .animation(Feel.press, value: pressing)
