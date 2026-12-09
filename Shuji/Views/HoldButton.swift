@@ -21,6 +21,8 @@ struct PotatoBody<Label: View>: View {
     static var frameSize: CGSize { CGSize(width: 264, height: 196) }
     /// 畫布比佔的位子高，上面多出來的給煙和細根
     private static var drawSize: CGSize { CGSize(width: 264, height: 260) }
+    /// 跳過、放手這種不能按的狀態不畫外圈（PotatoSkip、PotatoSeal 用環境值關掉）
+    @Environment(\.potatoTrackHidden) private var trackHidden
 
     var body: some View {
         let mud = Theme.garden(scheme).soilDeep
@@ -28,7 +30,7 @@ struct PotatoBody<Label: View>: View {
             Group {
                 PotatoRing(progress: 1)
                     // 外圈的底：不透明深土，疊在鬆土上才看得清（改版第 10 項，A 版）
-                    .stroke(Theme.garden(scheme).ring, lineWidth: Sz.heroRingWidth)
+                    .stroke(trackHidden ? Color.clear : Theme.garden(scheme).ring, lineWidth: Sz.heroRingWidth)
                 PotatoRing(progress: ring)
                     .stroke(ringColor, style: StrokeStyle(lineWidth: Sz.heroRingWidth * 2, lineCap: .round))
             }
@@ -244,6 +246,7 @@ struct PotatoSkip: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(reason.isEmpty ? "今天跳過" : "今天跳過，\(reason)")
         .environment(\.potatoOutline, Theme.garden(scheme).potatoOutline)
+        .environment(\.potatoTrackHidden, true)
     }
 }
 
@@ -264,6 +267,7 @@ struct PotatoSeal: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(title)
         .environment(\.potatoOutline, Theme.garden(scheme).potatoOutline)
+        .environment(\.potatoTrackHidden, true)
     }
 }
 
@@ -396,5 +400,17 @@ extension EnvironmentValues {
     var potatoOutline: Color {
         get { self[PotatoOutlineKey.self] }
         set { self[PotatoOutlineKey.self] = newValue }
+    }
+}
+
+private struct PotatoTrackHiddenKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    /// true：不畫地瓜外圈（跳過、放手）
+    var potatoTrackHidden: Bool {
+        get { self[PotatoTrackHiddenKey.self] }
+        set { self[PotatoTrackHiddenKey.self] = newValue }
     }
 }
