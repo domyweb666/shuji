@@ -27,7 +27,8 @@ struct PotatoBody<Label: View>: View {
         ZStack {
             Group {
                 PotatoRing(progress: 1)
-                    .stroke(ringColor.opacity(0.45), lineWidth: Sz.heroRingWidth)
+                    // 外圈的底：不透明深土，疊在鬆土上才看得清（改版第 10 項，A 版）
+                    .stroke(Theme.garden(scheme).ring, lineWidth: Sz.heroRingWidth)
                 PotatoRing(progress: ring)
                     .stroke(ringColor, style: StrokeStyle(lineWidth: Sz.heroRingWidth * 2, lineCap: .round))
             }
@@ -47,6 +48,8 @@ struct PotatoBody<Label: View>: View {
 
 /// B 的地瓜。open：縱切攤開、冒煙。竹籃、挖出來、付費頁的小地瓜（PotatoView）也用這個畫
 struct PotatoArt: View {
+    /// 深色的跳過、放手地瓜加一圈描邊，免得融進深土（PotatoSkip、PotatoSeal 用環境值傳進來）
+    @Environment(\.potatoOutline) private var outline
     var open: Bool
     var fill: Color
     var rim: Color
@@ -105,6 +108,10 @@ struct PotatoArt: View {
         g.stroke(shine, with: .color(.white.opacity(0.3)), style: StrokeStyle(lineWidth: 9, lineCap: .round))
         let hairs = quads([[146, 252, 142, 266, 134, 280], [224, 262, 228, 274, 236, 284], [276, 220, 286, 212, 298, 210]])
         g.stroke(hairs, with: .color(rim.opacity(0.75)), style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+        if outline != .clear {
+            // 畫布座標，土裡那顆縮 0.84，約 2pt
+            g.stroke(BShape.body, with: .color(outline), lineWidth: 2.4)
+        }
     }
 
     private func drawOpen(_ g: inout GraphicsContext) {
@@ -236,6 +243,7 @@ struct PotatoSkip: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(reason.isEmpty ? "今天跳過" : "今天跳過，\(reason)")
+        .environment(\.potatoOutline, Theme.garden(scheme).potatoOutline)
     }
 }
 
@@ -255,6 +263,7 @@ struct PotatoSeal: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(title)
+        .environment(\.potatoOutline, Theme.garden(scheme).potatoOutline)
     }
 }
 
@@ -336,6 +345,8 @@ struct HoldButton: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(done ? (back ? "你回來了，今天記好了" : "今天記好了") : "按住一秒半，記一節")
+        // 地瓜大小固定，上面的「按住」最大到 xxxLarge（34），再大會撐出地瓜
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .accessibilityHint(done ? "" : hint)
         .accessibilityAddTraits(done ? [] : .isButton)
         .accessibilityAction { complete() }
@@ -373,5 +384,17 @@ struct HoldButton: View {
         onComplete()
         // 沒記成（按鈕還在）就放回去
         scheduleResetEnd()
+    }
+}
+
+private struct PotatoOutlineKey: EnvironmentKey {
+    static let defaultValue: Color = .clear
+}
+
+extension EnvironmentValues {
+    /// 地瓜身體的描邊色；.clear 不畫
+    var potatoOutline: Color {
+        get { self[PotatoOutlineKey.self] }
+        set { self[PotatoOutlineKey.self] = newValue }
     }
 }
