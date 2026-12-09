@@ -1,4 +1,4 @@
-# Handoff：UI 改版十項做進分支 work/redesign-1209，還沒 push、沒編譯過
+# Handoff：UI 改版十項在 work/redesign-1209，CI 全綠、截圖對過畫布，等多米真機與決定併 main
 
 > 2026-12-09 晚上。repo `E:\習慣地瓜\shuji`，分支 `work/redesign-1209`（從 main e92483a 開，只在本機）。
 > 依據：`.uiux/改版研究-2026-11-28/03-改善項目.md`、`00-交付報告.md`，畫布 https://claude.ai/artifact/51bhK5xK1gwND82BRP99Ao 。多米定的：回來卡 A，其他照報告推薦。
@@ -21,9 +21,10 @@
 
 ## 還沒做的
 
-1. 本機沒有 Swift 編譯器，整條分支一次都沒編譯過。下一步：多米點頭後 `git push -u origin work/redesign-1209`，再 `gh workflow run ios.yml --ref work/redesign-1209`（repo 是 PUBLIC）。編不過就照錯誤修，同一條分支重推。
-2. CI 綠了以後下載 artifact `screenshots`，照 `docs/改版截圖對照-2026-12-09.md` 一張張對畫布，填「對過了沒」那欄。
-3. 沒做：第 10 項第 8 點中性色冷暖收一組（要回 domy-design 的 tokens.json 改再產生）；沒有名稱的舊習慣沒遷移（舊存檔沒存第一步打的那句，照舊用最小一步）；鬆土裡土粒密度減半（土粒畫在 VineView）。
+1. 已 push（多米 12-09 點頭）。CI run 48302519828 全綠（582c9f2：編譯、268 個測試、Domy 代號、伺服器）。前兩輪修了放大內容檢視器寫法、一支軸字測試；ios.yml 失敗時會印錯誤行。
+2. 截圖已對畫布：`.uiux/改版研究-2026-11-28/CI截圖-1209/` 12 張，結果在 `docs/改版截圖對照-2026-12-09.md`。修了外觀列箭頭、跳過與放手不畫外圈、田與設定分頁列下漸層。沒改、要多米看：回來卡 A 肉心照舊寫「你回來了」（畫布沒字）；設定 AI 列「剩 0 點」（閘門 4）。截圖工具讓分頁列低 34pt，Talk-Wait 第 4 步沒拍到，都待真機。
+3. 沒併 main、沒出 TestFlight，等多米說。
+4. 沒做：第 10 項第 8 點中性色冷暖收一組（要回 domy-design 的 tokens.json 改再產生）；沒有名稱的舊習慣沒遷移（舊存檔沒存第一步打的那句，照舊用最小一步）；鬆土裡土粒密度減半（土粒畫在 VineView）。
 
 ## 代決（照最保守、最好改回來的選）
 
