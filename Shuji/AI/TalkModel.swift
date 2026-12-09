@@ -56,7 +56,7 @@ final class TalkModel {
     private(set) var offTopicCount = 0
 
     var draft = ""
-    /// 按了「自己打」
+    /// 按了「都不是，自己填」：這一步自己打
     var typing = false
     /// 第一次送去伺服器之前先問（送到自己的電腦不問）
     var needsConsent = false
@@ -84,6 +84,8 @@ final class TalkModel {
     var canSend: Bool { !draftValue.isEmpty && !draftNegative }
 
     var showsInput: Bool {
+        // 等 AI 的時候選項位置放空框，不放輸入框
+        if phase == .waiting { return false }
         switch step {
         case .goal: return typing || offTopicCount < TalkModel.offTopicLimit
         case .plan: return false
@@ -91,8 +93,56 @@ final class TalkModel {
         }
     }
 
-    /// 答好幾題了：進度條照這個走。還在問的、還在想的那題不算（QC-0011）
-    var answered: Int { step.rawValue - 1 }
+    /// 答過任何一題：按取消要先問「不種了」還是「繼續回答」
+    var hasAnswers: Bool { !goal.isEmpty }
+
+    // MARK: 進度（一點一步，照實際會問的步數）
+
+    /// 對手按了「先不用」：擋對手不問，少一步。還沒走到對手之後不算
+    var rivalSkipped: Bool { step.rawValue > Step.rival.rawValue && rival.isEmpty }
+
+    /// 這次會問的每一步
+    var path: [Step] {
+        let all: [Step] = [.goal, .floor, .trigger, .rival, .block, .reward, .plan]
+        return rivalSkipped ? all.filter { $0 != .block } : all
+    }
+
+    /// 現在是第幾步（第 1 題就是 1，等 AI 時算正在問的那一步）
+    var position: Int { (path.firstIndex(of: step) ?? 0) + 1 }
+
+    /// 一共幾步。種下去那頁 position == total，全亮
+    var total: Int { path.count }
+
+    // MARK: 改成自己填，帶過去的東西
+
+    /// 自己填那兩格一開始的樣子：答過的都帶過去，第 1 步打的字存成習慣名稱（多米 2026-12-09 定）
+    struct ManualSeed: Equatable {
+        var name = ""
+        var floor = ""
+        var trigger = ""
+        var rival = ""
+        var block = ""
+        var reward = ""
+        /// AI 估過就照它；沒有就種下去時用中等難度
+        var days: Int?
+    }
+
+    var manualSeed: ManualSeed {
+        let typed = draftValue
+        var s = ManualSeed(name: goal, floor: floor, trigger: trigger, rival: rival, block: block, reward: reward, days: days)
+        switch step {
+        case .goal:
+            // 第 1 步改過的字以輸入框為準
+            if !typed.isEmpty { s.name = TalkModel.clip(typed, PlanInput.goalLimit) }
+        case .floor:
+            if s.floor.isEmpty { s.floor = TalkModel.clip(typed, PlanInput.floorLimit) }
+        case .trigger:
+            if s.trigger.isEmpty { s.trigger = TalkModel.clip(typed, PlanInput.triggerLimit) }
+        case .rival, .block, .reward, .plan:
+            break
+        }
+        return s
+    }
 
     /// 種下去那頁的小字：照這樣做大概哪一天，連年份
     static func dueLine(today: DayKey, days: Int) -> String {
@@ -100,11 +150,12 @@ final class TalkModel {
         return "順利的話，大約 \(d.year) 年 \(d.month) 月 \(d.day) 日養成。快慢每個人不同，我每週會跟你說走到哪。"
     }
 
-    /// 上一步選的那句，靠右的泡泡
+    /// 上一步選的那句，靠右的泡泡。偏題退回來時放他剛打的那句
     var bubble: String? {
+        if let said = offTopic, !said.isEmpty { return said }
         let s: String
         switch step {
-        case .goal: s = offTopic ?? ""
+        case .goal: s = ""
         case .floor: s = goal
         case .trigger: s = floor
         case .rival: s = trigger
@@ -152,9 +203,12 @@ final class TalkModel {
         request(target)
     }
 
-    /// 對手、擋對手、犒賞按「先不用」：這一步空著往下走。對手不用，擋對手也一起跳過
+    /// 對手、擋對手、犒賞按「先不用」：這一步空著往下走。對手不用，擋對手也一起跳過。
+    /// 等 AI 想這一步的時候也能按：不等了，直接往下
     func skip() {
-        guard phase == .ready, step.skippable else { return }
+        guard step.skippable, phase == .ready || phase == .waiting else { return }
+        stop()
+        phase = .ready
         let s = step
         set(s, "")
         clearAfter(s)
@@ -172,22 +226,36 @@ final class TalkModel {
         request(step)
     }
 
+    /// 「都不是，自己填」：留在這一步自己打。等 AI 的時候按也一樣，不等了
     func typeOwn() {
+        if phase == .waiting {
+            stop()
+            phase = .ready
+        }
         draft = ""
         typing = true
     }
 
-    /// 排隊不等 AI：直接打一個最小的
+    /// 排隊不等 AI：直接打一個最小的。第 1 步打過的字放進輸入框帶過去
     func ownFloor() {
+        let carried = step == .goal ? TalkModel.clip(draft, PlanInput.floorLimit) : ""
         stop()
+        pending = nil
+        needsConsent = false
         phase = .ready
         go(.floor)
         typing = true
+        draft = carried
     }
 
     /// 回上一步。沒有上一步可以回是 false
     @discardableResult
     func back() -> Bool {
+        // 同意頁換上來的時候，上一步就是回到原本那一步，打的字留著
+        if needsConsent {
+            decline()
+            return true
+        }
         stop()
         let middle = step.picks
         if phase != .ready {
@@ -223,10 +291,11 @@ final class TalkModel {
 
     /// 改成自己填：等的時候不等了，回到問之前那一步
     func leave() {
+        if needsConsent { decline() }
         if phase != .ready { back() }
     }
 
-    /// 畫面關掉：還在等就不等了，跟按「不等了」一樣回到問之前那一步；沒在等就什麼都不動
+    /// 畫面關掉：還在等就不等了，回到問之前那一步；沒在等就什麼都不動
     func cancel() {
         guard phase == .waiting else { return }
         leave()
@@ -234,6 +303,8 @@ final class TalkModel {
 
     func restart() {
         stop()
+        pending = nil
+        needsConsent = false
         go(.goal)
         phase = .ready
         offTopic = nil
@@ -252,7 +323,7 @@ final class TalkModel {
         }
     }
 
-    /// 不同意或把說明頁滑掉：留在原本那一步，打的字也留著
+    /// 不同意：先回到原本那一步，打的字也留著。畫面接著切到自己填（TalkView）
     func decline() {
         pending = nil
         needsConsent = false
@@ -283,7 +354,7 @@ final class TalkModel {
             } catch let f as AIClient.Failure {
                 self?.fail(f.message, round: mine, noCredits: f.noCredits)
             } catch {
-                self?.fail(AIClient.fallbackMessage, round: mine)
+                self?.fail(AIClient.failureMessage(for: error), round: mine)
             }
         }
     }
@@ -334,6 +405,9 @@ final class TalkModel {
 
     /// 一次回來的結果。測試直接叫這個
     func arrived(_ o: PlanOutput, at target: Step) {
+        // 結果回來了，表示已經同意過
+        pending = nil
+        needsConsent = false
         if o.type == "off_topic" {
             drift(at: target)
             return
@@ -366,21 +440,33 @@ final class TalkModel {
         phase = .ready
     }
 
-    /// 離題：丟掉 AI 的字，回第一步，只留他打的那句
-    private func drift(at target: Step) {
-        let said: String
+    /// 送出這一句的是哪一步：問 target 之前剛答的那一步
+    static func source(of target: Step, rivalSkipped: Bool) -> Step {
         switch target {
-        case .goal, .floor: said = goal
-        case .trigger: said = floor
-        case .rival, .plan: said = trigger
-        case .block: said = rival
-        case .reward: said = block.isEmpty ? trigger : block
+        case .goal, .floor: return .goal
+        case .trigger: return .floor
+        case .rival: return .trigger
+        case .block: return .rival
+        case .reward: return rivalSkipped ? .rival : .block
+        case .plan: return .reward
         }
-        go(.goal)
-        phase = .ready
-        offTopic = said
+    }
+
+    /// 離題：丟掉 AI 的字，只退回剛答的那一步，前面答的都留著（第 6 項改法 3）。
+    /// 那一步原本的選項還在，泡泡放他剛打的那句
+    private func drift(at target: Step) {
+        let from = TalkModel.source(of: target, rivalSkipped: rival.isEmpty)
+        let said = value(from)
         offTopicCount += 1
-        clearPlan()
+        go(from)
+        phase = .ready
+        if from == .goal {
+            clearPlan()
+        } else {
+            set(from, "")
+            clearAfter(from)
+        }
+        offTopic = said
     }
 
     private func clearPlan() {
@@ -432,10 +518,12 @@ final class TalkModel {
         }
     }
 
+    /// 換到某一步。偏題那句只留在偏題退回的那一頁（drift 換完再放回去）
     private func go(_ s: Step) {
         step = s
         draft = ""
         typing = false
+        offTopic = nil
     }
 
     /// 去頭尾空白，截到伺服器收的長度（伺服器用 UTF-16 數，表情符號一個算兩個以上）

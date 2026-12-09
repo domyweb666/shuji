@@ -99,7 +99,7 @@ final class AICall<O: Decodable> {
             Haptic.error()
         } catch {
             guard !Task.isCancelled else { return }
-            phase = .failed(AIClient.fallbackMessage)
+            phase = .failed(AIClient.failureMessage(for: error))
             Haptic.error()
         }
     }
@@ -107,12 +107,13 @@ final class AICall<O: Decodable> {
 
 // MARK: 第一次送去薯記的伺服器之前：說清楚資料去哪。送到自己的電腦不問（QC-0011）
 
-struct AIConsentSheet: View {
+/// 同意頁的內容。在當時那張卡（或那一頁）裡換上來，不另外疊一張卡（第 3 項改法 4）
+struct AIConsentPage: View {
     var agree: () -> Void
     var decline: () -> Void
 
     var body: some View {
-        SheetFrame {
+        VStack(alignment: .leading, spacing: Sp.s4) {
             SheetTitle("先說清楚資料去哪")
             Card {
                 RowLabel(text: "送到薯記的伺服器，再交給 Anthropic 的 Claude", mini: "伺服器不存你寫的字，只記這台裝置今天用了幾次")
@@ -127,20 +128,36 @@ struct AIConsentSheet: View {
                 DomyButton("不用了，我自己填", variant: .secondary) { decline() }
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
-private struct AIConsentModifier<O: Decodable>: ViewModifier {
-    @Bindable var call: AICall<O>
+/// 自己開一張卡的同意頁（還沒改成卡內換頁的地方用）
+struct AIConsentSheet: View {
+    var agree: () -> Void
+    var decline: () -> Void
 
+    var body: some View {
+        SheetFrame { AIConsentPage(agree: agree, decline: decline) }
+    }
+}
+
+/// 頁面裡的一塊（種下去助手、對手偵測）：要問同意時，這一塊原地換成同意頁
+private struct AIConsentModifier<O: Decodable>: ViewModifier {
+    var call: AICall<O>
+
+    @ViewBuilder
     func body(content: Content) -> some View {
-        content.sheet(isPresented: $call.needsConsent) {
-            AIConsentSheet(agree: { call.consented() }, decline: { call.declined() })
+        if call.needsConsent {
+            AIConsentPage(agree: { call.consented() }, decline: { call.declined() })
+        } else {
+            content
         }
     }
 }
 
 extension View {
+    /// 用在頁面裡的一塊。整張彈出卡請在 SheetFrame 裡面自己換（見 ObstacleSheet），卡的高度才不會跟著換
     func aiConsent<O: Decodable>(_ call: AICall<O>) -> some View {
         modifier(AIConsentModifier(call: call))
     }
@@ -148,7 +165,7 @@ extension View {
 
 // MARK: 共用零件
 
-/// 載入中、失敗、不適合三種狀態
+/// 載入中、失敗、不適合三種狀態。載入中旁邊一顆「取消」：不等了，回到沒按之前（第 6 項改法 6）
 struct AIStatus<O: Decodable>: View {
     var call: AICall<O>
 
@@ -158,6 +175,7 @@ struct AIStatus<O: Decodable>: View {
             HStack(spacing: Sp.s3) {
                 ProgressView().tint(Theme.accent)
                 Text("想一下⋯").domyType(Ty.subheadline).foregroundStyle(Theme.fg2)
+                DomyButton("取消", variant: .plain, size: .compact) { call.cancel() }
             }
             .padding(.horizontal, Sp.s1)
             .frame(minHeight: Sz.touch)
@@ -172,9 +190,24 @@ struct AIStatus<O: Decodable>: View {
     }
 }
 
-/// 護欄包第六節的固定轉介文字，原文顯示
+/// 護欄包第六節的固定轉介文字，原文顯示。文字裡寫到的專線，下面各一列點了就撥號（跟 UnfitSheet 同一種列）
 struct ReferralCard: View {
     var text: String
+    @Environment(\.openURL) private var openURL
+
+    private struct Hotline: Hashable {
+        var name: String
+        var number: String
+    }
+
+    private static let hotlines = [
+        Hotline(name: "安心專線", number: "1925"),
+        Hotline(name: "戒菸專線", number: "0800-63-63-63"),
+    ]
+
+    private var lines: [Hotline] {
+        ReferralCard.hotlines.filter { text.contains($0.number) }
+    }
 
     var body: some View {
         Card {
@@ -185,7 +218,36 @@ struct ReferralCard: View {
                     .textSelection(.enabled)
                     .fixedSize(horizontal: false, vertical: true)
             }
+            ForEach(lines, id: \.self) { line in
+                RowSep()
+                hotline(line.name, number: line.number)
+            }
         }
+    }
+
+    /// 一整列點了就撥號（tel: 連結），列高 52，號碼照原本的字
+    private func hotline(_ name: String, number: String) -> some View {
+        Button {
+            if let url = UnfitSheet.telURL(number) { openURL(url) }
+        } label: {
+            HStack(spacing: Sp.s3) {
+                Text(name).domyType(Ty.body).foregroundStyle(Theme.fg)
+                Spacer(minLength: 0)
+                Text(number)
+                    .domyType(Ty.headline)
+                    .foregroundStyle(Theme.strong)
+                    .monospacedDigit()
+                    .fixedSize()
+            }
+            .padding(.horizontal, Sp.s4)
+            .padding(.vertical, Sp.s3)
+            .frame(minHeight: Sz.row)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(DomyRowPressStyle())
+        .accessibilityLabel("\(name)，\(number)")
+        .accessibilityHint("點兩下撥號")
+        .accessibilityAddTraits(.isLink)
     }
 }
 
@@ -344,17 +406,20 @@ struct ObstacleSheet: View {
     }
 
     var body: some View {
-        SheetFrame {
-            SheetTitle(given ? "下次遇到「\(interruptions)」" : "不順的時候")
-            if !given { form }
-            if !call.isLoading, !given || asked {
-                DomyButton(call.output == nil ? "幫我想" : "再想一次",
-                           variant: call.output == nil ? .primary : .secondary) { run() }
+        SheetFrame(full: true, close: true) {
+            if call.needsConsent {
+                AIConsentPage(agree: { call.consented() }, decline: { call.declined() })
+            } else {
+                SheetTitle(given ? "下次遇到「\(interruptions)」" : "不順的時候")
+                if !given { form }
+                if !call.isLoading, !given || asked {
+                    DomyButton(call.output == nil ? "幫我想" : "再想一次",
+                               variant: call.output == nil ? .primary : .secondary) { run() }
+                }
+                AIStatus(call: call)
+                if let o = call.output { results(o) }
             }
-            AIStatus(call: call)
-            if let o = call.output { results(o) }
         }
-        .aiConsent(call)
         .onDisappear { call.cancel() }
         .onAppear {
             guard given, !asked else { return }
@@ -462,33 +527,39 @@ struct DiagnoseSheet: View {
     @State private var call = AICall<DiagnoseOutput>()
 
     var body: some View {
-        SheetFrame {
-            SheetTitle("回答三題")
-            SheetNote("照實寫就好，一兩句。答完會給你一個要改的地方。")
-            question("時機有出現嗎？", chips: ["有，每天都有", "有時候沒有", "很少出現"], text: $q1)
-            question("最小一步太大嗎？", chips: ["不會", "累的日子做不到", "太大了"], text: $q2)
-            question("旁邊有更近的東西搶走了嗎？", chips: ["沒有", "手機", "想睡、很累"], text: $q3)
-            if !call.isLoading && call.output == nil {
-                DomyButton("幫我看哪裡要改", disabled: filled == 0) { run() }
-            }
-            AIStatus(call: call)
-            if let o = call.output {
-                if o.layer == 0 || o.field == nil {
-                    AIText(text: o.suggestion)
-                } else if let f = o.field {
-                    SuggestionCard(text: o.suggestion, field: f)
-                    if !o.why.isEmpty { Foot(o.why) }
+        SheetFrame(full: true, close: true) {
+            if call.needsConsent {
+                AIConsentPage(agree: { call.consented() }, decline: { call.declined() })
+            } else {
+                SheetTitle("回答三題")
+                SheetNote("照實寫就好，一兩句。答完會給你一個要改的地方。")
+                question("時機有出現嗎？", chips: ["有，每天都有", "有時候沒有", "很少出現"], text: $q1)
+                question("最小一步太大嗎？", chips: ["不會", "累的日子做不到", "太大了"], text: $q2)
+                question("旁邊有更近的東西搶走了嗎？", chips: ["沒有", "手機", "想睡、很累"], text: $q3)
+                if !call.isLoading && call.output == nil {
+                    DomyButton("幫我看哪裡要改", disabled: filled == 0) { run() }
                 }
-                Text(o.closing)
-                    .domyType(Ty.body)
-                    .foregroundStyle(Theme.fg)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.horizontal, Sp.s1)
-                DomyButton("好") { dismiss() }
+                AIStatus(call: call)
+                if let o = call.output { answer(o) }
             }
         }
-        .aiConsent(call)
         .onDisappear { call.cancel() }
+    }
+
+    @ViewBuilder
+    private func answer(_ o: DiagnoseOutput) -> some View {
+        if o.layer == 0 || o.field == nil {
+            AIText(text: o.suggestion)
+        } else if let f = o.field {
+            SuggestionCard(text: o.suggestion, field: f)
+            if !o.why.isEmpty { Foot(o.why) }
+        }
+        Text(o.closing)
+            .domyType(Ty.body)
+            .foregroundStyle(Theme.fg)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, Sp.s1)
+        DomyButton("好") { dismiss() }
     }
 
     private var filled: Int { [q1, q2, q3].filter { !trimmed($0).isEmpty }.count }
@@ -517,45 +588,56 @@ struct AuditSheet: View {
     @State private var call = AICall<AuditOutput>()
 
     var body: some View {
-        SheetFrame {
-            SheetTitle("季稽核")
-            SheetNote("一季看一次。只選一條路：維持、加量、換情境或退場。")
-            if let why = store.state.habit?.why, !why.isEmpty {
-                Card { RowLabel(text: "你說這是為了", mini: why) }
-            }
-            AIQuestion(title: "這一季它帶來了什麼？滿意嗎？") {
-                AIInput(placeholder: "寫了很多，但大多是零散筆記，沒有一篇發出去", text: $satisfied, limit: 300)
-            }
-            AIQuestion(title: "下一季時機、地點、作息會變嗎？") {
-                AIInput(placeholder: "下一季會去外地住兩個月", text: $change, limit: 300)
-            }
-            if !call.isLoading {
-                DomyButton(call.output == nil ? "做稽核" : "再做一次",
-                           variant: call.output == nil ? .primary : .secondary,
-                           disabled: trimmed(satisfied).isEmpty) {
-                    guard let input = store.state.auditInput(today: store.today, satisfied: trimmed(satisfied), contextChange: trimmed(change)) else { return }
-                    call.run(.audit, input)
-                }
-            }
-            AIStatus(call: call)
-            if let o = call.output {
-                Card {
-                    RowLabel(text: "這一季走", value: o.pathLabel)
-                    RowSep()
-                    Text(o.change)
-                        .domyType(Ty.body)
-                        .foregroundStyle(Theme.fg)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, Sp.s4)
-                        .padding(.vertical, Sp.s3)
-                }
-                Foot(o.why)
-                if !o.warn.isEmpty { WarnBox { Text(o.warn) } }
+        SheetFrame(full: true, close: true) {
+            if call.needsConsent {
+                AIConsentPage(agree: { call.consented() }, decline: { call.declined() })
+            } else {
+                form
+                AIStatus(call: call)
+                if let o = call.output { answer(o) }
             }
         }
-        .aiConsent(call)
         .onDisappear { call.cancel() }
+    }
+
+    @ViewBuilder
+    private var form: some View {
+        SheetTitle("季稽核")
+        SheetNote("一季看一次。只選一條路：維持、加量、換情境或退場。")
+        if let why = store.state.habit?.why, !why.isEmpty {
+            Card { RowLabel(text: "你說這是為了", mini: why) }
+        }
+        AIQuestion(title: "這一季它帶來了什麼？滿意嗎？") {
+            AIInput(placeholder: "寫了很多，但大多是零散筆記，沒有一篇發出去", text: $satisfied, limit: 300)
+        }
+        AIQuestion(title: "下一季時機、地點、作息會變嗎？") {
+            AIInput(placeholder: "下一季會去外地住兩個月", text: $change, limit: 300)
+        }
+        if !call.isLoading {
+            DomyButton(call.output == nil ? "做稽核" : "再做一次",
+                       variant: call.output == nil ? .primary : .secondary,
+                       disabled: trimmed(satisfied).isEmpty) {
+                guard let input = store.state.auditInput(today: store.today, satisfied: trimmed(satisfied), contextChange: trimmed(change)) else { return }
+                call.run(.audit, input)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func answer(_ o: AuditOutput) -> some View {
+        Card {
+            RowLabel(text: "這一季走", value: o.pathLabel)
+            RowSep()
+            Text(o.change)
+                .domyType(Ty.body)
+                .foregroundStyle(Theme.fg)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, Sp.s4)
+                .padding(.vertical, Sp.s3)
+        }
+        Foot(o.why)
+        if !o.warn.isEmpty { WarnBox { Text(o.warn) } }
     }
 }
 

@@ -2,7 +2,10 @@ import SwiftUI
 
 /// AI：從設定推進來的一頁，只管連線。AI 幫的忙各自在用得到的時候出現，不列成選單（QC-0011）：
 /// 漏掉說了理由 → 想下次怎麼辦；連著沒做 → 找哪裡卡住；放手中 → 想下一個。
+/// 對答第 1 步右上「⋯」的「連電腦的 Claude」也開這一頁（對答裡開在彈出卡）。
 struct AIHubView: View {
+    /// 一打開就開相機：電腦重開過、對答裡按了「重新掃描」
+    var scanFirst = false
     @Environment(Store.self) private var store
     @State private var scanning = false
     @State private var pasting = false
@@ -10,6 +13,11 @@ struct AIHubView: View {
     @State private var connecting = false
     @State private var problem: String? = nil
     @State private var shopping = false
+    @State private var opened = false
+    /// 連線中的那一次，按「取消」就停掉
+    @State private var job: Task<Void, Never>?
+    /// 第幾次連。取消之後晚收尾的那一次不要把新的「連線中⋯」關掉
+    @State private var attempt = 0
     @FocusState private var typing: Bool
     private let ai = AIClient.shared
 
@@ -27,6 +35,8 @@ struct AIHubView: View {
                         withAnimation(Feel.change) { ai.disconnect() }
                     }
                 }
+                // 連著的時候重新掃描（電腦重開過）出錯：錯誤和「重新掃描」放這裡
+                if connecting || problem != nil { status }
             } else {
                 connectSection
             }
@@ -40,15 +50,20 @@ struct AIHubView: View {
         .fullScreenCover(isPresented: $scanning) { scanner }
         .sheet(isPresented: $shopping) { CreditsSheet() }
         .task { await Credits.shared.refresh() }
+        .onAppear {
+            guard scanFirst, !opened else { return }
+            opened = true
+            scan()
+        }
     }
 
     // MARK: 連電腦
 
     private var connectSection: some View {
         VStack(spacing: Sp.s3) {
-            DomyButton(connecting ? "連線中⋯" : "連電腦的 Claude", disabled: connecting) {
-                problem = nil
-                if QRScanner.isAvailable { scanning = true } else { withAnimation(Feel.change) { pasting = true } }
+            // 出錯時主鈕換成「重新掃描」（一頁只一顆主鈕）
+            if problem == nil || connecting {
+                DomyButton(connecting ? "連線中⋯" : "連電腦的 Claude", disabled: connecting) { scan() }
             }
             if pasting {
                 HStack(spacing: Sp.s2) {
@@ -58,61 +73,106 @@ struct AIHubView: View {
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                         .submitLabel(.go)
-                        .onSubmit { if !draftValue.isEmpty { connect(draftValue) } }
+                        .onSubmit { if !draftValue.isEmpty { connect(draftValue, scanned: false) } }
                         .domyField(focused: typing, error: problem != nil)
                         .accessibilityLabel("電腦上印的網址")
-                    DomyButton("連線", size: .compact, disabled: draftValue.isEmpty || connecting) { connect(draftValue) }
+                    DomyButton("連線", size: .compact, disabled: draftValue.isEmpty || connecting) {
+                        connect(draftValue, scanned: false)
+                    }
                 }
-            } else if !connecting {
+            } else if !connecting, problem == nil {
                 DomyButton("貼網址", variant: .quiet, size: .compact) {
                     withAnimation(Feel.change) { pasting = true }
                     typing = true
                 }
             }
-            if let problem { WarnBox { Text(problem) } }
+            if connecting {
+                // 連電腦最慢要等約 30 秒：旁邊一顆取消（第 6 項改法 6）
+                DomyButton("取消", variant: .plain, size: .compact) { stopConnecting() }
+            } else if problem != nil {
+                status
+            }
         }
         .frame(maxWidth: .infinity)
+    }
+
+    /// 出錯那一句，下面直接一顆「重新掃描」開相機（第 2 項改法 6）。連線中只放「取消」
+    @ViewBuilder
+    private var status: some View {
+        if connecting {
+            HStack(spacing: Sp.s3) {
+                ProgressView().tint(Theme.accent)
+                Text("連線中⋯").domyType(Ty.subheadline).foregroundStyle(Theme.fg2)
+                DomyButton("取消", variant: .plain, size: .compact) { stopConnecting() }
+            }
+            .frame(minHeight: Sz.touch)
+        } else if let problem {
+            VStack(spacing: Sp.s3) {
+                WarnBox { Text(problem) }
+                DomyButton("重新掃描") { scan() }
+            }
+        }
     }
 
     private var scanner: some View {
         QRScanner { text in
             scanning = false
-            connect(text)
+            connect(text, scanned: true)
         }
         .ignoresSafeArea()
         .overlay(alignment: .topTrailing) {
-            Button { scanning = false } label: {
-                Image(systemName: "xmark")
-                    .font(Ty.headline.font)
-                    .foregroundStyle(Theme.fg)
-                    .frame(width: Sz.touch, height: Sz.touch)
-                    .background(Theme.surface, in: Circle())
-                    .contentShape(Circle())
-            }
-            .buttonStyle(DomyPressStyle())
-            .accessibilityLabel("關閉")
-            .padding(Sz.screenMargin)
+            RoundIconButton("xmark", label: "關掉") { scanning = false }
+                .padding(Sz.screenMargin)
         }
     }
 
-    private func connect(_ raw: String) {
+    /// 開相機；這台沒有相機掃描（模擬器、舊機）就改成貼網址
+    private func scan() {
+        problem = nil
+        if QRScanner.isAvailable {
+            scanning = true
+        } else {
+            withAnimation(Feel.change) { pasting = true }
+            typing = true
+        }
+    }
+
+    private func connect(_ raw: String, scanned: Bool) {
         guard !connecting else { return }
         typing = false
         problem = nil
         connecting = true
-        Task {
-            defer { connecting = false }
+        attempt += 1
+        let mine = attempt
+        job = Task {
+            defer {
+                if attempt == mine {
+                    connecting = false
+                    job = nil
+                }
+            }
             do {
-                let saved = try await ai.connect(raw)
+                let saved = try await ai.connect(raw, scanned: scanned)
                 draft = ""
                 pasting = false
                 Haptic.bloom()
                 if !saved { store.show("這次連上了，關掉 app 要再掃一次。") }
             } catch {
+                // 按了取消：什麼都不說
+                if Task.isCancelled || error is CancellationError { return }
                 Haptic.error()
-                problem = (error as? AIClient.Failure)?.message ?? AIClient.unreachableMessage
+                problem = AIClient.failureMessage(for: error)
             }
         }
+    }
+
+    /// 取消連線：停掉那一次，回到沒按之前
+    private func stopConnecting() {
+        guard connecting else { return }
+        job?.cancel()
+        job = nil
+        attempt += 1
+        connecting = false
     }
 }
 
@@ -122,11 +182,9 @@ struct NextHabitSheet: View {
     @State private var model = TalkModel()
 
     var body: some View {
-        TalkView(model: model, queueOnly: true, onExit: { dismiss() }, onDone: { dismiss() })
+        TalkView(model: model, queueOnly: true, onCancel: { dismiss() }, onDone: { dismiss() })
             .padding(.top, Sp.s3)
-            .presentationDragIndicator(.visible)
-            .presentationCornerRadius(Rd.xxl)
-            .presentationBackground(Theme.canvas)
+            .fullSheet()
             .tint(Theme.accent)
     }
 }

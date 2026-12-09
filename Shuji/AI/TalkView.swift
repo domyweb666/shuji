@@ -1,32 +1,39 @@
 import SwiftUI
 
-// 跟地瓜對答（任務 8）：首次設定、重新規劃、想下一個要種什麼都用這一頁。
-// 一頁一題，AI 直接給答案，人只要點；都不是才自己打。樣子照畫布 Talk、ChatWait。
+// 跟地瓜對答（任務 8）：首次設定、重新規劃、加一個、想下一個要種什麼都用這一頁。
+// 一頁一題，AI 直接給答案，人只要點；都不是才自己填。
+// 樣子照改版研究 2026-11-28 第 2、6 項與畫布 Talk-1、Talk-Wait：
+// 頂列左右兩顆白圓、中間一點一步；第 2 到 6 步選項接在卡下由上往下排，出口釘在底部；等 AI 時選項位置放三個空框。
 
 struct TalkView: View {
     @Environment(Store.self) private var store
+    @Environment(\.domyInSheet) private var inSheet
     @Bindable var model: TalkModel
     /// 只挑最小一步放進排隊，不種、不碰現在的習慣
     var queueOnly = false
-    /// 第一步按返回要去哪；nil 是沒地方回（首次設定）
-    var onExit: (() -> Void)? = nil
+    /// 首次設定：第 1 步左上空著，小字自我介紹
+    var firstTime = false
+    /// 按「不種了」之後。關掉整頁；首次設定沒地方回，就回第 1 步重來（PlantFlow 決定）
+    var onCancel: () -> Void = {}
     /// 改成自己填那兩格。排隊不用（它只要一句，在這頁打）
     var onManual: (() -> Void)? = nil
+    /// 有給才在第 1 步右上放「⋯」（連電腦的 Claude、從備份還原）
     var onRestore: (() -> Void)? = nil
     /// 種好了（排隊：排好了）
     var onDone: () -> Void
 
     @State private var connecting = false
-    /// 沒連電腦就按了送出：連上之後接著送
-    @State private var sendAfterConnect = false
+    /// 連電腦那頁一打開就開相機（電腦重開過、要重新掃描）
+    @State private var rescan = false
+    /// 這次開連電腦那頁時換了連線：關掉後接著再問一次
+    @State private var relinked = false
+    @State private var quitting = false
     @FocusState private var writing: Bool
     @AccessibilityFocusState private var reading: Bool
     private let ai = AIClient.shared
 
     private static let inputID = "input"
     private static let potato: CGFloat = 150 // domy-ignore: 插畫尺寸
-    private static let potatoBig: CGFloat = 180 // domy-ignore: 插畫尺寸
-    private static let barHeight = Sp.s1 + Sp.s1 / 2
     private static let optionHeight = Sz.button + Sp.s2
     private static let inputHeight = Sz.button + Sp.s1
 
@@ -37,7 +44,16 @@ struct TalkView: View {
                 ScrollViewReader { reader in
                     ScrollView {
                         Group {
-                            if model.phase == .waiting { waiting } else { talk }
+                            if model.needsConsent {
+                                // 同意頁在這一頁原地換上來，不另外疊一張卡
+                                AIConsentPage(agree: { model.agree() }, decline: {
+                                    model.decline()
+                                    manual()
+                                })
+                                .padding(.top, Sp.s6)
+                            } else {
+                                talk
+                            }
                         }
                         .padding(.horizontal, Sz.screenMargin)
                         .padding(.bottom, Sp.s6)
@@ -56,120 +72,101 @@ struct TalkView: View {
                     }
                 }
             }
+            if showsLinks { links }
         }
-        .background(Theme.canvas.ignoresSafeArea())
+        .background(pageFill.ignoresSafeArea())
         .animation(Feel.transition, value: screen)
         .onChange(of: screen) { _, _ in moveReading() }
-        .onChange(of: ai.isAvailable) { _, on in
-            if on { connecting = false }
-        }
-        .sheet(isPresented: $model.needsConsent, onDismiss: { model.decline() }) {
-            AIConsentSheet(agree: { model.agree() }, decline: { model.decline() })
+        // 連上電腦（或重新掃描換了一條）就把連電腦那頁收起來
+        .onChange(of: ai.bridge) { old, new in
+            guard connecting, new != nil, new != old else { return }
+            relinked = true
+            connecting = false
         }
         .sheet(isPresented: $connecting, onDismiss: { connectClosed() }) { connectSheet }
-        // 關掉這頁（排隊那張滑掉、重新規劃整頁關掉、改成自己填）時，還在等的那一句不等了。
-        // 這頁不推子頁；開的都是 sheet（不會觸發 onDisappear），而且只在沒在等的時候開，cancel 沒在等就不動
+        .quitConfirm($quitting) { quit() }
+        // 關掉這頁（排隊那張滑掉、整頁關掉、改成自己填）時，還在等的那一句不等了。
+        // 這頁不推子頁；開的都是 sheet（不會觸發 onDisappear），cancel 沒在等就不動
         .onDisappear { model.cancel() }
     }
 
+    private var cardFill: Color { inSheet ? Theme.sheetInner : Theme.surface }
+    private var pageFill: Color { inSheet ? Theme.sheetBackground : Theme.canvas }
+
     // MARK: 上面那一排
 
+    /// 第 1 步：首次設定左上空著，其他左上「取消」，右上「⋯」。第 2 步以後左上「上一步」、右上「取消」
     private var topBar: some View {
-        HStack(spacing: Sp.s4) {
-            if canGoBack {
-                Button {
-                    writing = false
-                    if !model.back() { onExit?() }
-                } label: {
-                    circleLabel("chevron.left")
-                }
-                .buttonStyle(DomyPressStyle())
-                .accessibilityLabel("上一步")
+        FlowTopBar(current: current, total: total) {
+            if atFirst {
+                if !firstTime { RoundIconButton("xmark", label: "取消") { cancel() } }
             } else {
-                cornerSpace
+                RoundIconButton("chevron.left", label: "上一步") {
+                    writing = false
+                    model.back()
+                }
             }
-            progress
-            corner
-        }
-        .padding(.horizontal, Sz.screenMargin)
-        .padding(.vertical, Sp.s2)
-        .frame(maxWidth: Theme.contentMaxWidth)
-    }
-
-    private var canGoBack: Bool {
-        model.step != .goal || model.phase != .ready || onExit != nil
-    }
-
-    private var total: Int { queueOnly ? 2 : TalkModel.Step.plan.rawValue }
-    private var shownStep: Int { min(model.step.rawValue, total) }
-
-    private var progress: some View {
-        GeometryReader { geo in
-            ZStack(alignment: .leading) {
-                Capsule().fill(Theme.surfaceMuted)
-                Capsule()
-                    .fill(Theme.leafDynamic)
-                    .frame(width: geo.size.width * CGFloat(min(model.answered, total)) / CGFloat(total))
+        } right: {
+            if atFirst {
+                moreMenu
+            } else {
+                RoundIconButton("xmark", label: "取消") { cancel() }
             }
         }
-        .frame(height: TalkView.barHeight)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("第 \(shownStep) 步，共 \(total) 步")
     }
 
-    /// 第一步的右上角：自己填、從備份還原都收在這裡
+    private var atFirst: Bool { model.step == .goal }
+
+    /// 一點一步，照實際會問的步數（第 6 項改法 4）
+    private var current: Int { queueOnly ? min(model.step.rawValue, 2) : model.position }
+    private var total: Int { queueOnly ? 2 : model.total }
+
+    /// 第 1 步右上：連電腦的 Claude、從備份還原（多米 2026-12-09 定）
     @ViewBuilder
-    private var corner: some View {
-        if model.step == .goal, model.phase == .ready, let onRestore {
+    private var moreMenu: some View {
+        if let onRestore {
             Menu {
-                Button("自己填") { manual() }
+                Button("連電腦的 Claude") { openConnect(scan: false) }
                 Button("從備份還原") { onRestore() }
             } label: {
-                circleLabel("ellipsis")
+                Image(systemName: "ellipsis")
+                    .font(Ty.headline.font)
+                    .foregroundStyle(Theme.fg)
+                    .frame(width: Sz.iconButton, height: Sz.iconButton)
+                    .background(cardFill, in: Circle())
+                    .contentShape(Circle())
             }
             .accessibilityLabel("更多")
-        } else {
-            cornerSpace
         }
-    }
-
-    private var cornerSpace: some View {
-        Color.clear.frame(width: Sz.touch, height: Sz.touch)
-    }
-
-    private func circleLabel(_ icon: String) -> some View {
-        Image(systemName: icon)
-            .font(Ty.headline.font)
-            .foregroundStyle(Theme.fg)
-            .frame(width: Sz.touch, height: Sz.touch)
-            .background(Theme.surface, in: Circle())
-            .contentShape(Circle())
     }
 
     // MARK: 對答
 
     private var talk: some View {
-        VStack(spacing: Sp.s4) {
-            TalkPotato(width: TalkView.potato)
-                .padding(.top, Sp.s2)
-            if let said = model.bubble { bubble(said) }
+        VStack(spacing: Sp.s3) {
+            if let said = model.bubble { AnswerBubble(text: said) }
+            TalkPotato(width: TalkView.potato, thinking: isWaiting, label: isWaiting ? waitingText : nil)
             card
-            Spacer(minLength: Sp.s2)
-            controls
+            if listsOptions {
+                pickArea
+                    .padding(.top, Sp.s6 - Sp.s3)
+            } else {
+                Spacer(minLength: Sp.s2)
+                controls
+            }
         }
+        .padding(.top, Sp.s3)
     }
 
-    private func bubble(_ text: String) -> some View {
-        Text(text)
-            .domyType(Ty.body)
-            .foregroundStyle(Theme.strong)
-            .fixedSize(horizontal: false, vertical: true)
-            .padding(.horizontal, Sp.s4)
-            .padding(.vertical, Sp.s3)
-            .background(Theme.soft, in: RoundedRectangle(cornerRadius: Rd.xxl, style: .continuous))
-            .padding(.leading, Sp.s12)
-            .frame(maxWidth: .infinity, alignment: .trailing)
-            .accessibilityLabel("你說：\(text)")
+    private var isWaiting: Bool { model.phase == .waiting }
+
+    /// 第 2 到 6 步（挑一個）照常或在等：選項接在卡下面由上往下排，出口在底部那一列
+    private var listsOptions: Bool {
+        guard model.step.picks else { return false }
+        switch model.phase {
+        case .ready, .waiting: return true
+        case .failed, .unfit: return false
+        }
     }
 
     @ViewBuilder
@@ -186,10 +183,13 @@ struct TalkView: View {
             }
         case .ready, .waiting:
             cardBox {
-                small(words.lead)
-                big(words.big, style: Ty.title1)
-                if model.step == .plan { planExtras }
-                if !words.foot.isEmpty { small(words.foot) }
+                if !words.lead.isEmpty { small(words.lead) }
+                // 在算天數的時候先不寫天數
+                if !(isWaiting && model.step == .plan) {
+                    big(words.big, style: Ty.title1)
+                    if model.step == .plan { planExtras }
+                    if !words.foot.isEmpty { small(words.foot) }
+                }
             }
         }
     }
@@ -208,10 +208,10 @@ struct TalkView: View {
     }
 
     private func cardBox<C: View>(@ViewBuilder _ content: () -> C) -> some View {
-        VStack(alignment: .leading, spacing: Sp.s2) { content() }
+        VStack(alignment: .leading, spacing: Sp.s1) { content() }
             .padding(Sp.s6)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Theme.surface, in: RoundedRectangle(cornerRadius: Rd.xxl, style: .continuous))
+            .background(cardFill, in: RoundedRectangle(cornerRadius: Rd.xxl, style: .continuous))
     }
 
     private func small(_ text: String) -> some View {
@@ -236,11 +236,20 @@ struct TalkView: View {
         var foot: String
     }
 
+    private static let offTopicLead = "這個我不會，我只懂養習慣。"
+
     private var words: Words {
+        var w = baseWords
+        // 偏題退回這一步：先講一句只懂養習慣
+        if model.offTopic != nil { w.lead = TalkView.offTopicLead }
+        return w
+    }
+
+    private var baseWords: Words {
         switch model.step {
         case .goal:
-            return Words(lead: model.offTopic == nil ? "我是地瓜。" : "這個我不會，我只懂養習慣。",
-                         big: "你想養成什麼？", foot: "")
+            // 首次以外不再自我介紹（第 6 項改法 5）
+            return Words(lead: firstTime ? "我是地瓜。" : "", big: "你想養成什麼？", foot: "")
         case .floor:
             return Words(lead: model.floorOffer.lead.isEmpty ? "最累那天也做得到的是？" : model.floorOffer.lead,
                          big: model.showsInput ? "打一個最小的" : "挑一個最小的", foot: "")
@@ -263,17 +272,22 @@ struct TalkView: View {
         }
     }
 
-    // MARK: 下面那一區
+    // MARK: 卡下面那一區（第 1 步、種下去、出錯）
 
     private var controls: some View {
         VStack(spacing: Sp.s3) {
             switch model.phase {
             case .unfit:
                 DomyButton("換一件事", variant: .secondary) { model.restart() }
-            case .failed:
-                if model.outOfCredits { BuyCreditsButton() }
-                DomyButton("再試一次") { model.retry() }
-                DomyButton(queueOnly ? "自己打" : "自己填", variant: .plain) { manual() }
+            case .failed(let message):
+                if message == AIClient.rescanMessage {
+                    // 電腦重開過：直接重新掃描（1-15）
+                    DomyButton("重新掃描") { openConnect(scan: true) }
+                } else {
+                    if model.outOfCredits { BuyCreditsButton() }
+                    DomyButton("再試一次") { model.retry() }
+                }
+                DomyButton("自己填", variant: .plain) { manual() }
             case .ready, .waiting:
                 stepControls
             }
@@ -287,59 +301,92 @@ struct TalkView: View {
         case .goal:
             goalControls
         case .floor, .trigger, .rival, .block, .reward:
-            pickControls
+            // 這幾步在卡下面的選項區（pickArea）
+            EmptyView()
         case .plan:
-            option("種下去", primary: true) { plant() }
+            if isWaiting { placeholder } else { option("種下去", primary: true) { plant() } }
         }
     }
 
+    /// 第 1 步：輸入框不動，正上方 8 一顆「自己填」，打字、鍵盤升起都留著（第 2 項改法 1）
     @ViewBuilder
     private var goalControls: some View {
         if model.showsInput {
-            inputRow
-            if !ai.isAvailable, !writing {
-                DomyButton("連電腦的 Claude", variant: .secondary) { connecting = true }
-                DomyButton(queueOnly ? "自己打" : "自己填", variant: .plain) { manual() }
+            VStack(spacing: Sp.s2) {
+                DomyButton("自己填", variant: .plain) { manual() }
+                inputRow
             }
         } else {
             ForEach(TalkModel.presets, id: \.self) { p in
                 option(p) { send(p) }
             }
-            DomyButton("自己打", variant: .plain) { typeOwn() }
+            DomyButton("自己填", variant: .plain) { manual() }
         }
     }
 
-    @ViewBuilder
-    private var pickControls: some View {
-        // 自己打的時候收起選項，鍵盤才不會蓋住輸入框；上一步就回到選項
-        if model.showsInput {
-            if model.draftNegative {
-                WarnBox { Text(Wording.negativeWarning) }
-            }
-            inputRow
-        } else {
-            ForEach(model.offer.options, id: \.self) { o in
-                option(o) { pick(o) }
-            }
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: Sp.s5) { pickLinks }
-                VStack(spacing: 0) { pickLinks }
+    // MARK: 第 2 到 6 步的選項區
+
+    private var pickArea: some View {
+        VStack(spacing: Sp.s3) {
+            if isWaiting {
+                // 等 AI：選項的位置先放三個淡色空框，只是裝飾（第 6 項改法 1）
+                ForEach(0..<3, id: \.self) { _ in placeholder }
+            } else if model.showsInput {
+                if model.draftNegative {
+                    WarnBox { Text(Wording.negativeWarning) }
+                }
+                inputRow
+            } else {
+                ForEach(model.offer.options, id: \.self) { o in
+                    option(o) { pick(o) }
+                }
             }
         }
     }
 
-    @ViewBuilder
-    private var pickLinks: some View {
-        // 字寬進位會少不到 1 點，「換一批」就折成兩行：鎖一行，差那一點用縮字補
-        Group {
-            DomyButton("換一批", variant: .plain) { model.more() }
-            DomyButton("都不是，自己打", variant: .plain) { typeOwn() }
-            if model.step.skippable {
-                DomyButton("先不用", variant: .plain) { model.skip() }
-            }
+    private var placeholder: some View {
+        RoundedRectangle(cornerRadius: Rd.xxl, style: .continuous)
+            .fill(Theme.surfaceMuted)
+            .frame(maxWidth: .infinity)
+            .frame(height: TalkView.optionHeight)
+            .accessibilityHidden(true)
+    }
+
+    // MARK: 底部那一列（第 2 到 6 步）
+
+    /// 釘在畫面底部、安全區上方 12，不跟著選項數量跑；等 AI 的時候也按得到（第 6 項改法 2）
+    private var showsLinks: Bool {
+        guard !model.needsConsent, listsOptions else { return false }
+        return !model.showsInput || model.step.skippable
+    }
+
+    private var links: some View {
+        // 字寬進位會少不到 1 點就折成兩行：鎖一行，差那一點用縮字補
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: Sp.s6) { linkButtons }
+            VStack(spacing: 0) { linkButtons }
         }
         .lineLimit(1)
         .minimumScaleFactor(0.9)
+        .padding(.horizontal, Sz.screenMargin)
+        .padding(.bottom, Sp.s3)
+        .frame(maxWidth: .infinity)
+    }
+
+    @ViewBuilder
+    private var linkButtons: some View {
+        if model.phase == .ready, !model.showsInput {
+            DomyButton("換一批", variant: .plain) { model.more() }
+        }
+        if !model.showsInput {
+            DomyButton("都不是，自己填", variant: .plain) { typeOwn() }
+        }
+        if model.step.skippable {
+            DomyButton("先不用", variant: .plain) {
+                writing = false
+                model.skip()
+            }
+        }
     }
 
     private func option(_ title: String, primary: Bool = false, action: @escaping () -> Void) -> some View {
@@ -356,7 +403,7 @@ struct TalkView: View {
                 .padding(.horizontal, Sp.s5)
                 .padding(.vertical, Sp.s3)
                 .frame(maxWidth: .infinity, minHeight: TalkView.optionHeight)
-                .background(primary ? Theme.accent : Theme.surface, in: shape)
+                .background(primary ? Theme.accent : cardFill, in: shape)
                 .contentShape(shape)
         }
         .buttonStyle(DomyPressStyle())
@@ -377,7 +424,7 @@ struct TalkView: View {
                 .tint(Theme.accent)
                 .padding(.horizontal, Sp.s5)
                 .frame(minHeight: TalkView.inputHeight)
-                .background(Theme.surface, in: Capsule())
+                .background(cardFill, in: Capsule())
                 .accessibilityLabel(words.big)
             Button { sendDraft() } label: {
                 Image(systemName: "arrow.up")
@@ -394,25 +441,7 @@ struct TalkView: View {
         .id(TalkView.inputID)
     }
 
-    // MARK: 等 AI
-
-    private var waiting: some View {
-        VStack(spacing: Sp.s6) {
-            Spacer(minLength: Sp.s6)
-            TalkPotato(width: TalkView.potatoBig, thinking: true)
-            Text(waitingText)
-                .domyType(Ty.title3)
-                .fontWeight(.bold)
-                .foregroundStyle(Theme.fg)
-                .multilineTextAlignment(.center)
-                .accessibilityAddTraits(.isHeader)
-                .accessibilityFocused($reading)
-            DomyButton(queueOnly ? "不等了，自己打" : "不等了，自己填", variant: .plain) { manual() }
-            Spacer(minLength: Sp.s12)
-        }
-        .frame(maxWidth: .infinity)
-    }
-
+    /// 等 AI 時念給讀屏聽（畫面上不寫，靠地瓜三點眼睛和空框表示在等）
     private var waitingText: String {
         switch model.step {
         case .goal, .floor: return "在想最小的一步"
@@ -427,25 +456,33 @@ struct TalkView: View {
     // MARK: 連電腦
 
     private var connectSheet: some View {
-        NavigationStack {
-            AIHubView()
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button("關閉") { connecting = false }
-                    }
-                }
+        VStack(spacing: 0) {
+            HStack {
+                Spacer(minLength: 0)
+                RoundIconButton("xmark", label: "關掉") { connecting = false }
+            }
+            .padding(.horizontal, Sz.screenMargin)
+            .padding(.top, Sp.s4)
+            AIHubView(scanFirst: rescan)
         }
         .environment(\.domyBottomInset, Sp.s8)
-        .presentationDragIndicator(.visible)
-        .presentationBackground(Theme.canvas)
+        .fullSheet()
         .tint(Theme.accent)
     }
 
+    private func openConnect(scan: Bool) {
+        writing = false
+        rescan = scan
+        relinked = false
+        connecting = true
+    }
+
     private func connectClosed() {
-        let go = sendAfterConnect
-        sendAfterConnect = false
-        if go, ai.isAvailable { sendDraft() }
+        rescan = false
+        guard relinked else { return }
+        relinked = false
+        // 重新掃描接上了：剛剛那一題接著再問一次
+        if case .failed = model.phase { model.retry() }
     }
 
     // MARK: 動作
@@ -463,10 +500,9 @@ struct TalkView: View {
     private func send(_ goal: String) {
         writing = false
         guard ai.isAvailable else {
-            // 打的字留著，連上之後接著送
+            // 沒有 AI：直接進自己填，剛打的那句帶過去（第 2 項改法 2）
             model.draft = goal
-            sendAfterConnect = true
-            connecting = true
+            manual()
             return
         }
         model.submitGoal(goal)
@@ -489,6 +525,7 @@ struct TalkView: View {
         focusSoon()
     }
 
+    /// 自己填：排隊留在這頁打最小一步；其他換成自己填那兩格，答過的、第 1 步打的字都帶過去
     private func manual() {
         writing = false
         if queueOnly {
@@ -498,6 +535,17 @@ struct TalkView: View {
             model.leave()
             onManual?()
         }
+    }
+
+    /// 答過任何一題才問一次；還沒答就直接關
+    private func cancel() {
+        writing = false
+        if model.hasAnswers { quitting = true } else { quit() }
+    }
+
+    private func quit() {
+        model.cancel()
+        onCancel()
     }
 
     /// 等輸入框畫好再給焦點
@@ -526,7 +574,7 @@ struct TalkView: View {
         case .failed: kind = "failed"
         case .unfit: kind = "unfit"
         }
-        return "\(model.step.rawValue)|\(kind)|\(model.offTopicCount)|\(model.offer.options.first ?? "")"
+        return "\(model.step.rawValue)|\(kind)|\(model.offTopicCount)|\(model.needsConsent)|\(model.offer.options.first ?? "")"
     }
 
     private func moveReading() {
@@ -535,10 +583,94 @@ struct TalkView: View {
     }
 }
 
+// MARK: 對答與自己填共用的零件
+
+/// 頂列：左一顆、中間進度點、右一顆。沒有的那邊留一顆圓鈕的空位，進度點才會置中
+struct FlowTopBar<Left: View, Right: View>: View {
+    var current: Int
+    var total: Int
+    @ViewBuilder var left: Left
+    @ViewBuilder var right: Right
+
+    var body: some View {
+        HStack(spacing: Sp.s2) {
+            left.frame(width: Sz.iconButton, height: Sz.iconButton)
+            Spacer(minLength: 0)
+            StepDots(current: current, total: total)
+            Spacer(minLength: 0)
+            right.frame(width: Sz.iconButton, height: Sz.iconButton)
+        }
+        .padding(.horizontal, Sz.screenMargin)
+        .padding(.vertical, Sp.s2)
+        .frame(maxWidth: Theme.contentMaxWidth)
+    }
+}
+
+/// 進度一點一步：做完的實心點、現在這步實心膠囊、還沒到的空心圈。用介面梅紫，不用葉綠（第 6 項改法 4）
+struct StepDots: View {
+    var current: Int
+    var total: Int
+
+    private static let dot: CGFloat = 6 // domy-ignore: 進度點 6×6（改版研究畫面共用規則）
+
+    var body: some View {
+        HStack(spacing: Sp.s2) {
+            ForEach(1...max(total, 1), id: \.self) { i in
+                if i < current {
+                    Circle()
+                        .fill(Theme.accent)
+                        .frame(width: StepDots.dot, height: StepDots.dot)
+                } else if i == current {
+                    Capsule()
+                        .fill(Theme.accent)
+                        .frame(width: Sp.s5, height: StepDots.dot)
+                } else {
+                    Circle()
+                        .strokeBorder(Theme.fg2, lineWidth: Sz.hairline * 1.5)
+                        .frame(width: StepDots.dot, height: StepDots.dot)
+                }
+            }
+        }
+        .animation(Feel.change, value: current)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("第 \(current) 步，共 \(total) 步")
+    }
+}
+
+/// 上一步答的那句，靠右的小泡泡
+struct AnswerBubble: View {
+    var text: String
+
+    var body: some View {
+        Text(text)
+            .domyType(Ty.body)
+            .foregroundStyle(Theme.strong)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, Sp.s4)
+            .padding(.vertical, Sp.s3)
+            .background(Theme.soft, in: RoundedRectangle(cornerRadius: Rd.xxl, style: .continuous))
+            .padding(.leading, Sp.s12)
+            .frame(maxWidth: .infinity, alignment: .trailing)
+            .accessibilityLabel("你說：\(text)")
+    }
+}
+
+extension View {
+    /// 答過題才按取消：動作表單「不種了」「繼續回答」
+    func quitConfirm(_ shown: Binding<Bool>, quit: @escaping () -> Void) -> some View {
+        confirmationDialog("不種了", isPresented: shown, titleVisibility: .hidden) {
+            Button("不種了", role: .destructive) { quit() }
+            Button("繼續回答", role: .cancel) {}
+        }
+    }
+}
+
 /// 有眼睛的地瓜。thinking：眼睛變三個點輪流亮，開了「減少動態」就停著不動
 struct TalkPotato: View {
     var width: CGFloat
     var thinking = false
+    /// 給讀屏念的一句（等 AI 時念在想什麼）；nil 就整個藏起來
+    var label: String? = nil
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private static let beat = 0.4
@@ -554,7 +686,9 @@ struct TalkPotato: View {
             }
         }
         .frame(width: width, height: width * 130 / 180)
-        .accessibilityHidden(true)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(label ?? "")
+        .accessibilityHidden(label == nil)
     }
 
     private func dotOpacity(_ i: Int, lit: Int?) -> Double {

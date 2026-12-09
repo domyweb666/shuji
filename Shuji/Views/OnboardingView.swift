@@ -3,35 +3,36 @@ import SwiftUI
 /// 還沒種的時候：一打開就是跟地瓜對答
 struct OnboardingView: View {
     @Environment(Store.self) private var store
-    @State private var showRestore = false
 
     var body: some View {
-        PlantFlow(prefill: store.state.queue.first ?? "", onRestore: { showRestore = true })
-            .sheet(isPresented: $showRestore) { RestoreSheet() }
+        PlantFlow(prefill: store.state.queue.first ?? "")
     }
 }
 
-/// 種一個：跟地瓜對答，隨時可以改成自己填。首次設定和重新規劃共用
+/// 種一個：跟地瓜對答，隨時可以改成自己填。首次設定、重新規劃、加一個共用
 struct PlantFlow: View {
     /// 先填在第一步的字（排隊的第一個）
     var prefill: String = ""
+    /// 「不種了」之後關掉整頁。nil 是首次設定：沒地方回，回第 1 步重來
     var onExit: (() -> Void)? = nil
-    var onRestore: (() -> Void)? = nil
     var onDone: () -> Void = {}
     @State private var model = TalkModel()
-    @State private var manual = false
+    /// 有值就是自己填那兩格；答過的、第 1 步打的字帶過去（第 2 項改法 1、2、5）
+    @State private var seed: TalkModel.ManualSeed?
     @State private var loaded = false
+    @State private var showRestore = false
 
     var body: some View {
         Group {
-            if manual {
-                ManualPlantView(floor: model.floor.isEmpty ? prefill : model.floor, trigger: model.trigger,
-                                step: model.floor.isEmpty ? 1 : 2,
-                                onBack: { manual = false }, onRestore: onRestore, onDone: onDone)
+            if let seed {
+                ManualPlantView(seed: seed, onBack: { self.seed = nil }, onCancel: quit,
+                                onRestore: { showRestore = true }, onDone: onDone)
             } else {
-                TalkView(model: model, onExit: onExit, onManual: { manual = true }, onRestore: onRestore, onDone: onDone)
+                TalkView(model: model, firstTime: onExit == nil, onCancel: quit,
+                         onManual: { seed = model.manualSeed }, onRestore: { showRestore = true }, onDone: onDone)
             }
         }
+        .sheet(isPresented: $showRestore) { RestoreSheet() }
         .onAppear {
             guard !loaded else { return }
             loaded = true
@@ -44,6 +45,17 @@ struct PlantFlow: View {
             #endif
             if model.draft.isEmpty { model.draft = prefill }
         }
+    }
+
+    /// 不種了：整頁關掉；首次設定回到第 1 步，什麼都清掉
+    private func quit() {
+        if let onExit {
+            onExit()
+            return
+        }
+        seed = nil
+        model.restart()
+        model.draft = ""
     }
 }
 
@@ -81,16 +93,20 @@ struct AddHabitView: View {
     }
 }
 
-/// 自己填：最小一步、掛在哪個瞬間後面，兩格。預估天數當中等難度
+/// 自己填：最小一步、掛在哪個瞬間後面，兩格。對答裡答過的帶過來；沒估過天數就當中等難度。
+/// 頂列跟對答同一種：左上「上一步」、中間兩個點、右上「取消」
 struct ManualPlantView: View {
     @Environment(Store.self) private var store
+    private let seed: TalkModel.ManualSeed
     private let onBack: () -> Void
+    private let onCancel: () -> Void
     private let onRestore: (() -> Void)?
     private let onDone: () -> Void
     @State private var step: Int
     @State private var floor: String
     @State private var trigger: String
     @State private var showUnfit = false
+    @State private var quitting = false
     /// 種下去助手給的開關候選，第 2 步用來取代預設的範例
     @State private var aiTriggers: [String] = []
     /// 種下去助手判斷不適合（轉介），改了最小一步才放行
@@ -99,32 +115,62 @@ struct ManualPlantView: View {
 
     enum Field { case floor, trigger }
 
-    init(floor: String, trigger: String, step: Int, onBack: @escaping () -> Void,
+    init(seed: TalkModel.ManualSeed, onBack: @escaping () -> Void, onCancel: @escaping () -> Void,
          onRestore: (() -> Void)?, onDone: @escaping () -> Void) {
+        self.seed = seed
         self.onBack = onBack
+        self.onCancel = onCancel
         self.onRestore = onRestore
         self.onDone = onDone
-        _step = State(initialValue: step)
-        _floor = State(initialValue: floor)
-        _trigger = State(initialValue: trigger)
+        _step = State(initialValue: seed.floor.isEmpty ? 1 : 2)
+        _floor = State(initialValue: seed.floor)
+        _trigger = State(initialValue: seed.trigger)
     }
 
     private var floorValue: String { floor.trimmingCharacters(in: .whitespacesAndNewlines) }
     private var triggerValue: String { trigger.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     var body: some View {
-        Group {
-            if step == 1 { stepOne } else { stepTwo }
+        VStack(spacing: 0) {
+            FlowTopBar(current: step, total: 2) {
+                RoundIconButton("chevron.left", label: "上一步") { back() }
+            } right: {
+                RoundIconButton("xmark", label: "取消") { cancel() }
+            }
+            Group {
+                if step == 1 { stepOne } else { stepTwo }
+            }
         }
+        .background(Theme.canvas.ignoresSafeArea())
         .sheet(isPresented: $showUnfit) { UnfitSheet() }
+        .quitConfirm($quitting) { onCancel() }
         .onChange(of: floor) { _, _ in blocked = false }
+    }
+
+    private func back() {
+        focus = nil
+        if step == 2 { step = 1 } else { onBack() }
+    }
+
+    /// 答過或打過字才問一次「不種了」
+    private func cancel() {
+        focus = nil
+        let typed = !seed.name.isEmpty || !floorValue.isEmpty || !triggerValue.isEmpty
+        if typed { quitting = true } else { onCancel() }
+    }
+
+    /// 第 1 步打的那句，放在頁頂靠右的泡泡（第 2 項改法 2）
+    @ViewBuilder
+    private var said: some View {
+        if !seed.name.isEmpty { AnswerBubble(text: seed.name) }
     }
 
     // MARK: 第 1 步
 
     private var stepOne: some View {
-        DomyScreen(title: "種一個習慣", sub: "一次只種一個，長好了再種下一個。") {
-            StepBar(step: 1, total: 2)
+        DomyScreen {
+            said
+            DomyHeader(title: "種一個習慣", sub: "一次只種一個，長好了再種下一個。") { EmptyView() }
             VStack(alignment: .leading, spacing: Sp.s3) {
                 fieldLabel("每天想多做的事，最小的那一步是？")
                 bigInput("打開檔案寫一句", text: $floor, limit: 40, field: .floor)
@@ -145,7 +191,6 @@ struct ManualPlantView: View {
             }
             VStack(spacing: Sp.s2) {
                 DomyButton("下一步", disabled: !canGoNext) { goNext() }
-                DomyButton("‹ 回去問地瓜", variant: .quiet, size: .compact) { onBack() }
                 if let onRestore {
                     DomyButton("從備份還原", variant: .quiet, size: .compact) { onRestore() }
                 }
@@ -163,8 +208,9 @@ struct ManualPlantView: View {
     // MARK: 第 2 步
 
     private var stepTwo: some View {
-        DomyScreen(title: "掛在哪裡", sub: "找一個每天一定會發生的瞬間。") {
-            StepBar(step: 2, total: 2)
+        DomyScreen {
+            said
+            DomyHeader(title: "掛在哪裡", sub: "找一個每天一定會發生的瞬間。") { EmptyView() }
             VStack(alignment: .leading, spacing: Sp.s3) {
                 fieldLabel("「\(floorValue)」要接在每天哪個瞬間後面？")
                 bigInput("起床喝完第一杯水", text: $trigger, limit: 30, field: .trigger)
@@ -178,10 +224,7 @@ struct ManualPlantView: View {
             if Wording.isFood(triggerValue) && !Wording.isFood(floorValue) {
                 warnings(floor: "", trigger: triggerValue)
             }
-            VStack(spacing: Sp.s2) {
-                DomyButton("種下去", disabled: triggerValue.isEmpty) { plant() }
-                DomyButton("‹ 改最小一步", variant: .quiet, size: .compact) { step = 1 }
-            }
+            DomyButton("種下去", disabled: triggerValue.isEmpty) { plant() }
         }
     }
 
@@ -189,7 +232,12 @@ struct ManualPlantView: View {
         guard !floorValue.isEmpty, !triggerValue.isEmpty else { return }
         focus = nil
         Haptic.bloom()
-        store.plant(floor: floorValue, trigger: triggerValue, estimatedDays: HabitDifficulty.medium.days)
+        // 帶過來的字是排隊那一句時，種了就從排隊拿掉（跟對答種下去一樣）
+        store.removeQueue(seed.name)
+        // 對答裡答過的對手、擋對手、犒賞、估過的天數一起帶著；第 1 步打的字存成習慣名稱
+        store.plant(floor: floorValue, trigger: triggerValue,
+                    estimatedDays: seed.days ?? HabitDifficulty.medium.days,
+                    rival: seed.rival, block: seed.block, reward: seed.reward, name: seed.name)
         onDone()
     }
 
@@ -233,27 +281,5 @@ struct ManualPlantView: View {
                 }
             }
         }
-    }
-}
-
-/// 第幾步：兩段細條＋一行字
-struct StepBar: View {
-    var step: Int
-    var total: Int
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: Sp.s2) {
-            HStack(spacing: Sp.s1) {
-                ForEach(1...total, id: \.self) { i in
-                    Capsule()
-                        .fill(i <= step ? Theme.leafDynamic : Theme.surfaceMuted)
-                        .frame(height: Sp.s1)
-                }
-            }
-            Text("第 \(step) 步，共 \(total) 步")
-                .domyType(Ty.footnote)
-                .foregroundStyle(Theme.fg2)
-        }
-        .accessibilityElement(children: .combine)
     }
 }

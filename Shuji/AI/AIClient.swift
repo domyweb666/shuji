@@ -27,10 +27,26 @@ final class AIClient {
         var noCredits = false
     }
 
+    // 錯誤分三句（第 6 項改法 7）：沒網路、AI 想不出來、這不是薯記的網址
     static let fallbackMessage = "現在想不出來，你先自己填，等一下再試。"
+    static let offlineMessage = "現在沒網路，你先自己填，等一下再試。"
     static let unreachableMessage = "連不到電腦。看看電腦那頭有沒有開、是不是同一個 Wi-Fi、iPhone 設定裡薯記的「區域網路」有沒有打開。"
-    static let rescanMessage = "電腦重開過，密碼換了。到設定的「AI」斷開，再掃一次。"
+    /// 電腦重開過：畫面旁邊直接給「重新掃描」，不叫人去設定（1-15）
+    static let rescanMessage = "電腦重開過，密碼換了。"
     static let notBridgeMessage = "這不是薯記的 QR code。"
+    static let notBridgeLinkMessage = "這不是薯記的網址。"
+
+    /// 手機自己沒網路的那幾種
+    private static let offlineCodes: [URLError.Code] = [
+        .notConnectedToInternet, .networkConnectionLost, .dataNotAllowed, .internationalRoamingOff,
+    ]
+
+    /// 丟出來的錯誤換成給人看的一句：自己的 Failure 照它的字，手機沒網路一句，其他都算 AI 想不出來
+    static func failureMessage(for error: Error) -> String {
+        if let f = error as? Failure { return f.message }
+        if let u = error as? URLError, offlineCodes.contains(u.code) { return offlineMessage }
+        return fallbackMessage
+    }
 
     // MARK: 設定
 
@@ -80,9 +96,12 @@ final class AIClient {
 
     // MARK: 電腦的 Claude
 
-    /// 連上就存起來。回傳有沒有存進鑰匙圈；連不上丟 Failure
-    func connect(_ raw: String) async throws -> Bool {
-        guard var link = BridgeLink.parse(raw) else { throw Failure(message: Self.notBridgeMessage) }
+    /// 連上就存起來。回傳有沒有存進鑰匙圈；連不上丟 Failure；按了取消丟 CancellationError、不存。
+    /// scanned：掃 QR code 來的（認不得就說 QR code）；false 是貼網址（認不得就說網址）
+    func connect(_ raw: String, scanned: Bool = true) async throws -> Bool {
+        guard var link = BridgeLink.parse(raw) else {
+            throw Failure(message: scanned ? Self.notBridgeMessage : Self.notBridgeLinkMessage)
+        }
         // 第一次連，iPhone 會跳出「區域網路」的詢問，按允許之前那一下一定連不到，多試幾次
         for attempt in 0..<4 {
             do {
@@ -92,6 +111,7 @@ final class AIClient {
                 try await Task.sleep(for: .seconds(2))
             }
         }
+        try Task.checkCancellation()
         bridge = link
         return BridgeStore.save(link)
     }
@@ -213,7 +233,7 @@ final class AIClient {
                 if attempt == 0 { continue }
             }
         }
-        throw (lastError as? Failure) ?? Failure(message: Self.fallbackMessage)
+        throw Failure(message: Self.failureMessage(for: lastError))
     }
 
     private struct ErrorBody: Decodable {
