@@ -13,6 +13,14 @@ private struct Plot {
     }
 
     mutating func done(_ d: DayKey) { add(.done, d, nil) }
+
+    /// 放手測試從 from 開始，到 to 那天結束（to 那天不算放手）
+    mutating func letgo(_ from: DayKey, _ to: DayKey?) {
+        s.marks.append(Mark(id: "m-\(s.marks.count)", habit: "hab", kind: .letgoStart, day: from, at: nil, tz: nil, prior: 12))
+        if let to {
+            s.marks.append(Mark(id: "m-\(s.marks.count)", habit: "hab", kind: .letgoEnd, day: to, at: nil, tz: nil))
+        }
+    }
     mutating func leave(_ d: DayKey, _ reason: String) { add(.leave, d, reason) }
 
     private mutating func add(_ kind: LogKind, _ d: DayKey, _ reason: String?) {
@@ -58,7 +66,7 @@ final class FieldReportTests: XCTestCase {
         let w = p.cards.week
         XCTAssertEqual(w?.answer, "5 天，平常 4 到 5 天")
         XCTAssertEqual(w?.rows.map(\.done), [5, 5, 5, 5, 5, 5, 4, 5])
-        XCTAssertEqual(w?.from, "八週前")
+        XCTAssertEqual(w?.from, "七週前", "這週算第 0 週，8 條時最左是七週前（2026-12-09 改版，原本寫八週前）")
         XCTAssertNil(p.cards.few)
     }
 
@@ -189,5 +197,99 @@ final class FieldReportTests: XCTestCase {
         XCTAssertNil(c.ease)
         XCTAssertEqual(c.few?.title, "11月23日看得到是不是不用想就會做")
         XCTAssertNotNil(p.s.fieldCards(today: T.adding(1)).ease)
+    }
+
+    // MARK: 月曆每一格（2026-12-09 改版第 8 項）
+
+    /// 11/2 種下；3 漏、4 回來、5 跳過、10 到 13 放手、14 起照記，今天 22 還沒記
+    private func november() -> Plot {
+        let d = { (n: Int) in DayKey(year: 2026, month: 11, day: n) }
+        var p = Plot(planted: d(2))
+        for n in [2, 4, 6, 7, 8, 9] { p.done(d(n)) }
+        p.leave(d(5), "出門")
+        p.letgo(d(10), d(14))
+        for n in 14...21 { p.done(d(n)) }
+        return p
+    }
+
+    func testMonthKinds() {
+        let m = november().s.monthReport(today: T, back: 0)!
+        let kinds = m.days.map(\.kind)
+        XCTAssertEqual(kinds[0], .before, "11/1 種下之前")
+        XCTAssertEqual(kinds[1], .done)
+        XCTAssertEqual(kinds[2], .missed)
+        XCTAssertEqual(kinds[3], .back, "漏了一天之後回來")
+        XCTAssertEqual(kinds[4], .leave)
+        XCTAssertEqual(kinds[5], .done, "跳過隔天不算回來")
+        XCTAssertEqual(Array(kinds[9...12]), [.letgo, .letgo, .letgo, .letgo])
+        XCTAssertEqual(kinds[13], .done, "放手結束那天不算回來")
+        XCTAssertEqual(kinds[21], .pending, "今天還沒記")
+        XCTAssertEqual(kinds[22], .future)
+        XCTAssertEqual(kinds[29], .future)
+        XCTAssertEqual(m.done, 14)
+        XCTAssertEqual(m.back, 1)
+        XCTAssertEqual(m.leave, 1)
+        XCTAssertTrue(MonthDay.Kind.before.faint)
+        XCTAssertTrue(MonthDay.Kind.future.faint)
+        XCTAssertFalse(MonthDay.Kind.missed.faint, "漏掉的數字照 fg")
+    }
+
+    func testMonthDaySpoken() {
+        let m = november().s.monthReport(today: T, back: 0)!
+        XCTAssertEqual(m.days[21].spoken(today: T), "11月22日 星期日，今天，還沒記")
+        XCTAssertEqual(m.days[3].spoken(today: T), "11月4日 星期三，回來")
+        XCTAssertEqual(m.days[2].spoken(today: T), "11月3日 星期二，沒記")
+        XCTAssertEqual(m.days[10].spoken(today: T), "11月11日 星期三，放手測試")
+        XCTAssertEqual(m.days[0].spoken(today: T), "11月1日 星期日", "種下之前只念日期")
+        XCTAssertEqual(m.days[25].spoken(today: T), "11月26日 星期四")
+    }
+
+    func testDayCard() {
+        let p = november()
+        let d = { (n: Int) in DayKey(year: 2026, month: 11, day: n) }
+        XCTAssertEqual(p.s.dayCard(T, today: T, editable: true), DayCard(title: "今天", status: "還沒記", action: .goToday))
+        XCTAssertEqual(p.s.dayCard(d(21), today: T, editable: true), DayCard(title: "昨天", status: "記了", action: .undo))
+        XCTAssertEqual(p.s.dayCard(d(3), today: d(4), editable: true), DayCard(title: "昨天", status: "沒記", action: .answer),
+                       "昨天沒記：跳過、有做")
+        XCTAssertEqual(p.s.dayCard(d(3), today: T, editable: false), DayCard(title: "11月3日 星期二", status: "沒記", action: .none),
+                       "前天以前只寫狀態")
+        XCTAssertEqual(p.s.dayCard(d(5), today: T, editable: false).status, "跳過，出門")
+        XCTAssertEqual(p.s.dayCard(d(4), today: T, editable: false).status, "回來")
+        XCTAssertEqual(p.s.dayCard(d(11), today: T, editable: false).status, "放手測試")
+        XCTAssertEqual(p.s.dayCard(T, today: T, editable: false).action, .none, "放手測試中、剛挖出來：今天也不給按")
+    }
+
+    func testFieldHabitName() {
+        var p = Plot(planted: T)
+        XCTAssertNil(p.s.fieldHabitName, "只有一個習慣不寫")
+        p.s.others = [Habit(floor: "伸展一下", trigger: "洗完澡", planted: T, id: "hab-2")]
+        XCTAssertEqual(p.s.fieldHabitName, "打開檔案寫一句", "沒取名用最小一步")
+        p.s.habit?.name = " 每天寫作 "
+        XCTAssertEqual(p.s.fieldHabitName, "每天寫作")
+        p.s.habit = nil
+        XCTAssertNil(p.s.fieldHabitName)
+    }
+
+    // MARK: 直條：放手的週畫沙漏、這週畫虛框
+
+    func testWeekBarStyles() {
+        var p = Plot(planted: T.adding(-55))
+        // 上週（11/9 到 11/15）整週放手
+        p.letgo(T.adding(-13), T.adding(-6))
+        p.fill(to: T) { $0 < T.adding(-13) || $0 > T.adding(-7) }
+        let rows = p.s.weekBars(today: T)
+        XCTAssertEqual(rows.count, 8)
+        XCTAssertEqual(rows.last?.style, .ongoing, "這週還沒過完")
+        XCTAssertEqual(rows[6].style, .letgo)
+        XCTAssertEqual(rows[0].style, .past)
+        XCTAssertEqual(rows.last?.spoken, "這週到現在 7 天")
+        XCTAssertEqual(rows[6].spoken, "11/9那週，放手測試")
+        XCTAssertEqual(rows[5].spoken, "11/2那週，7 天")
+        let letgoNow = WeekBarData(start: T.adding(-6), done: 0, current: true, letgo: true)
+        XCTAssertEqual(letgoNow.style, .letgo)
+        XCTAssertEqual(letgoNow.spoken, "這週，放手測試")
+        for r in rows + [letgoNow] {
+            for w in Copy.forbidden { XCTAssertFalse(r.spoken.contains(w), "「\(r.spoken)」有禁用詞「\(w)」") }
+        }
     }
 }

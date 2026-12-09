@@ -192,4 +192,58 @@ final class WeekReviewTests: XCTestCase {
         XCTAssertEqual(s.state.changes.last?.via, .week)
         XCTAssertEqual(s.state.changes.last?.field, .backup)
     }
+
+    // MARK: 田的週卡（2026-12-09 改版第 4 項）
+
+    private func seen(_ s: inout AppState, _ week: DayKey, habit: String? = nil, from: String = "review") {
+        s.seen.append(ReportSeen(id: "seen-\(s.seen.count)", habit: habit ?? hid, week: week, at: nil, tz: nil, from: from))
+    }
+
+    func testReviewedWeeksNewestFirst() {
+        var s = weekendGap()
+        XCTAssertEqual(s.reviewedWeeks(today: T), [], "沒有週報：整列不出")
+        seen(&s, T.adding(-14))
+        seen(&s, T)
+        seen(&s, T.adding(-7))
+        seen(&s, T, from: "field")
+        seen(&s, T.adding(-21), habit: "別的習慣")
+        seen(&s, T.adding(7))
+        let weeks = s.reviewedWeeks(today: T)
+        XCTAssertEqual(weeks.map(\.end), [T, T.adding(-7), T.adding(-14)], "最新的在最左；同一週只一張；別的習慣、還沒到的不算")
+        XCTAssertEqual(weeks.map(\.number), [7, 6, 5])
+        XCTAssertEqual(weeks[0].done, 5)
+        XCTAssertEqual(weeks[0].spoken, "第 7 週，記了 5 天")
+        XCTAssertEqual(weeks[0].leaves, s.ledger(today: T).weekLeaves(end: T), "卡上的藤跟週報同一份")
+    }
+
+    func testPastWeekIsReadOnly() {
+        let s = weekendGap()
+        let r = s.pastWeekReport(end: T.adding(-7), today: T)
+        XCTAssertEqual(r.end, T.adding(-7))
+        XCTAssertEqual(r.start, T.adding(-13))
+        XCTAssertNil(r.observation, "只能看：不出觀察、試兩週")
+    }
+
+    // MARK: 開始四問七格的讀屏字（第 9 項改法 3）
+
+    func testReviewScaleWords() {
+        XCTAssertEqual(ReviewScale.spoken(0), "還沒選，從完全不像到完全就是")
+        XCTAssertEqual(ReviewScale.spoken(1), "第 1 格，共 7 格，完全不像")
+        XCTAssertEqual(ReviewScale.spoken(4), "第 4 格，共 7 格")
+        XCTAssertEqual(ReviewScale.spoken(7), "第 7 格，共 7 格，完全就是")
+        for n in 0...7 {
+            let line = ReviewScale.spoken(n)
+            if n == 0 { XCTAssertFalse(line.contains { $0.isNumber }, "還沒選不念數字") }
+            for w in Copy.forbidden { XCTAssertFalse(line.contains(w), "「\(line)」有禁用詞「\(w)」") }
+        }
+    }
+
+    func testReviewScaleSteps() {
+        XCTAssertEqual(ReviewScale.step(0, up: true), 1, "還沒選，往上滑從第 1 格開始")
+        XCTAssertEqual(ReviewScale.step(0, up: false), 0)
+        XCTAssertEqual(ReviewScale.step(3, up: true), 4)
+        XCTAssertEqual(ReviewScale.step(3, up: false), 2)
+        XCTAssertEqual(ReviewScale.step(7, up: true), 7)
+        XCTAssertEqual(ReviewScale.step(1, up: false), 1)
+    }
 }

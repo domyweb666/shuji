@@ -241,6 +241,61 @@ enum WeekWords {
     }
 }
 
+// MARK: 田的週卡（看過的週報，回頭再看）
+
+/// 田・分析最上面一列的一張卡
+struct ReviewedWeek: Equatable, Identifiable {
+    var end: DayKey
+    /// 種下去的第幾週
+    var number: Int
+    var leaves: [WeekLeaf]
+
+    var id: String { end.string }
+    var done: Int { leaves.filter(\.grown).count }
+    /// 讀屏念的一句
+    var spoken: String { "第 \(number) 週，記了 \(done) 天" }
+}
+
+extension AppState {
+    /// 看過週報的那幾週（現在這個習慣），最新的在最前面。一次都沒有就是空的，整列不出
+    func reviewedWeeks(today t: DayKey) -> [ReviewedWeek] {
+        guard let id = habitID else { return [] }
+        let l = ledger(today: t)
+        let ends = Set(seen.filter { $0.habit == id && $0.week <= t }.map(\.week))
+        return ends.sorted(by: >).map { e in
+            ReviewedWeek(end: e, number: l.weekNumber(end: e), leaves: l.weekLeaves(end: e))
+        }
+    }
+
+    /// 從田的週卡打開的那一週：只能看，不出觀察和改法
+    func pastWeekReport(end e: DayKey, today t: DayKey) -> WeekReport {
+        WeekReport(start: e.adding(-6), end: e, lines: [], observation: nil,
+                   isReturnWeek: ledger(today: t).isReturnWeek(end: e))
+    }
+}
+
+// MARK: 開始四問的七格
+
+/// 七格不寫數字，讀屏合成一個能上下滑的元件（第 9 項改法 3）
+enum ReviewScale {
+    static let count = 7
+
+    /// 0 是還沒選
+    static func spoken(_ n: Int) -> String {
+        guard (1...count).contains(n) else { return "還沒選，從完全不像到完全就是" }
+        let base = "第 \(n) 格，共 \(count) 格"
+        if n == 1 { return base + "，完全不像" }
+        if n == count { return base + "，完全就是" }
+        return base
+    }
+
+    /// 讀屏上下滑：還沒選時往上滑從第 1 格開始，往下滑不動
+    static func step(_ n: Int, up: Bool) -> Int {
+        guard (1...count).contains(n) else { return up ? 1 : 0 }
+        return up ? min(count, n + 1) : max(1, n - 1)
+    }
+}
+
 // MARK: 呼叫
 
 @MainActor

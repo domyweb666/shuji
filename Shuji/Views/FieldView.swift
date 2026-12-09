@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// 田：月曆｜分析。分析是問句卡（2026-11-25 多米選田 B）：問題、答案、一張圖，資料不夠就不出那張。
-/// 開始四問、長好了嗎不在這裡：時間到了打開 app 自動問（AutoAsk）。竹籃和排隊收在右上角。
+/// 田：大標「田」、右邊竹籃膠囊；下面一條系統分段控制「月曆｜分析」（2026-12-09 改版第 8 項）。
+/// 分析是問句卡（2026-11-25 多米選田 B）：問題、答案、一張圖，資料不夠就不出那張；最上面一列是看過的週報。
+/// 開始四問、長好了嗎不在這裡：時間到了打開 app 自動問（AutoAsk）。這裡只放看、不放做。
 struct FieldView: View {
     enum Side: String, CaseIterable { case month = "月曆", charts = "分析" }
 
@@ -11,9 +12,13 @@ struct FieldView: View {
     @State private var back = 0
     @State private var showAudit = false
     @State private var showPaywall = false
-    @State private var picked: DayPick? = nil
+    /// 月曆點的那一天；nil 是今天
+    @State private var picked: DayKey? = nil
+    /// 昨天按「跳過」：開跳過單
+    @State private var skipping: DayPick? = nil
+    /// 點了週卡：整頁打開那一週（只能看）
+    @State private var openWeek: ReviewedWeek? = nil
 
-    /// 月曆點的那一天
     struct DayPick: Identifiable {
         let day: DayKey
         var id: String { day.string }
@@ -24,48 +29,75 @@ struct FieldView: View {
     private var t: DayKey { store.today }
 
     var body: some View {
-        DomyScreen(title: "田") {
-            HStack(spacing: Sp.s2) {
-                ForEach(Side.allCases, id: \.self) { s in sideButton(s) }
-                Button { store.route = [.basket] } label: {
-                    Image(systemName: "basket")
-                        .font(Ty.headline.font)
-                        .foregroundStyle(Theme.fg)
-                        .frame(width: Sz.iconButton, height: Sz.iconButton)
-                        .background(Theme.surface, in: Circle())
-                        .contentShape(Circle())
+        DomyScreen {
+            header
+            // 沒有在種的：只留大標和竹籃
+            if store.state.habit != nil {
+                Picker("田", selection: $side) {
+                    ForEach(Side.allCases, id: \.self) { s in
+                        Text(s.rawValue).tag(s)
+                    }
                 }
-                .buttonStyle(DomyPressStyle())
-                .accessibilityLabel("竹籃與排隊")
-            }
-        } content: {
-            switch side {
-            case .month: monthSide
-            case .charts: chartSide
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                switch side {
+                case .month: monthSide
+                case .charts: chartSide
+                }
             }
         }
-        .sheet(item: $picked) { pick in DaySheet(day: pick.day) }
+        .onChange(of: store.state.habit?.id) {
+            picked = nil
+            back = 0
+        }
+        .sheet(item: $skipping) { pick in DaySkipSheet(day: pick.day) }
+        .sheet(item: $openWeek) { w in
+            WeekVineView(report: store.state.pastWeekReport(end: w.end, today: t),
+                         close: { openWeek = nil }, readOnly: true)
+                .fullSheet()
+        }
         .sheet(isPresented: $showAudit) { AuditSheet() }
         .sheet(isPresented: $showPaywall) { PaywallSheet() }
     }
 
-    private func sideButton(_ s: Side) -> some View {
-        let on = s == side
-        return Button {
-            Haptic.select()
-            withAnimation(Feel.change) { side = s }
-        } label: {
-            Text(s.rawValue)
+    // MARK: 頂端
+
+    private var header: some View {
+        VStack(alignment: .leading, spacing: Sp.s1) {
+            HStack(spacing: Sp.s3) {
+                Text("田")
+                    .domyType(Ty.largeTitle)
+                    .foregroundStyle(Theme.fg)
+                    .accessibilityAddTraits(.isHeader)
+                Spacer(minLength: 0)
+                basketButton
+            }
+            // 兩個以上習慣才寫是哪一個
+            if let name = store.state.fieldHabitName {
+                Text(name)
+                    .domyType(Ty.subheadline)
+                    .foregroundStyle(Theme.fg2)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        // DomyScreen 沒有標題時頂端只留 8，這裡補到 pageTop
+        .padding(.top, Theme.pageTop - Sp.s2)
+    }
+
+    /// 竹籃、排隊、種到一半的都在裡面。膠囊先不放數字（多米定）
+    private var basketButton: some View {
+        Button { store.route = [.basket] } label: {
+            Text("竹籃")
                 .domyType(Ty.callout)
-                .fontWeight(on ? .semibold : .regular)
-                .foregroundStyle(on ? Theme.strong : Theme.fg)
+                .fontWeight(.semibold)
+                .foregroundStyle(Theme.fg)
                 .padding(.horizontal, Sp.s4)
-                .frame(height: Sz.touch)
-                .background(on ? Theme.soft : Theme.surface, in: Capsule())
+                .frame(minHeight: Sz.touch)
+                .background(Theme.surface, in: Capsule())
                 .contentShape(Capsule())
         }
         .buttonStyle(DomyPressStyle())
-        .accessibilityAddTraits(on ? [.isSelected] : [])
+        .accessibilityLabel("竹籃與排隊")
     }
 
     // MARK: 月曆
@@ -73,26 +105,46 @@ struct FieldView: View {
     @ViewBuilder
     private var monthSide: some View {
         if let m = store.state.monthReport(today: t, back: back) {
-            Card {
-                VStack(spacing: Sp.s3) {
-                    HStack {
-                        monthArrow("chevron.left", "上個月", enabled: store.state.monthReport(today: t, back: back + 1) != nil) { back += 1 }
-                        Spacer(minLength: 0)
-                        Text(verbatim: "\(m.year)年\(m.month)月")
-                            .domyType(Ty.headline)
-                            .foregroundStyle(Theme.fg)
-                        Spacer(minLength: 0)
-                        monthArrow("chevron.right", "下個月", enabled: back > 0) { back -= 1 }
+            VStack(spacing: Sp.s3) {
+                Card {
+                    VStack(spacing: Sp.s3) {
+                        monthHeader(m)
+                        MonthGrid(month: m, today: t, picked: picked ?? t) { d in
+                            Haptic.select()
+                            withAnimation(Feel.change) { picked = d }
+                        }
                     }
-                    MonthGrid(month: m, today: t, planted: store.state.habit?.planted ?? t) { d in picked = DayPick(day: d) }
+                    .padding(Sp.s4)
                 }
-                .padding(Sp.s4)
+                dayCard
+                HStack(spacing: Sp.s3) {
+                    number(m.done, "記了幾天")
+                    number(m.back, "回來幾次")
+                    number(m.leave, "跳過幾天")
+                }
             }
-            HStack(spacing: Sp.s3) {
-                number(m.done, "記了幾天")
-                number(m.back, "回來幾次")
-                number(m.leave, "跳過幾天")
+        }
+    }
+
+    private func monthHeader(_ m: MonthReport) -> some View {
+        HStack(spacing: 0) {
+            monthArrow("chevron.left", "上個月", enabled: store.state.monthReport(today: t, back: back + 1) != nil) { back += 1 }
+            Spacer(minLength: 0)
+            HStack(spacing: Sp.s2) {
+                Text(verbatim: "\(m.year)年\(m.month)月")
+                    .domyType(Ty.headline)
+                    .monospacedDigit()
+                    .foregroundStyle(Theme.fg)
+                    .accessibilityAddTraits(.isHeader)
+                // 翻到別的月才出，點了回這個月
+                if back > 0 {
+                    DomyButton("今天", variant: .secondary, size: .compact) {
+                        withAnimation(Feel.change) { back = 0 }
+                    }
+                }
             }
+            Spacer(minLength: 0)
+            monthArrow("chevron.right", "下個月", enabled: back > 0) { back -= 1 }
         }
     }
 
@@ -109,6 +161,52 @@ struct FieldView: View {
         .buttonStyle(DomyPressStyle())
         .disabled(!enabled)
         .accessibilityLabel(label)
+    }
+
+    /// 月格正下方那張矮卡：預設今天，點了哪天就換成哪天
+    @ViewBuilder
+    private var dayCard: some View {
+        let d = picked ?? t
+        let c = store.state.dayCard(d, today: t, editable: store.canEdit(day: d))
+        Card {
+            VStack(alignment: .leading, spacing: Sp.s3) {
+                HStack(spacing: Sp.s3) {
+                    VStack(alignment: .leading, spacing: Sp.s1) {
+                        Text(c.title)
+                            .domyType(Ty.subheadline)
+                            .foregroundStyle(Theme.fg2)
+                        Text(c.status)
+                            .domyType(Ty.title2)
+                            .foregroundStyle(Theme.fg)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .accessibilityElement(children: .combine)
+                    Spacer(minLength: 0)
+                    switch c.action {
+                    case .goToday:
+                        DomyButton("回今天頁按住", variant: .plain) {
+                            withAnimation(Feel.transition) { store.page = 1 }
+                        }
+                    case .undo:
+                        DomyButton("復原", variant: .plain) {
+                            Haptic.remove()
+                            store.undo(day: d)
+                        }
+                    case .none, .answer:
+                        EmptyView()
+                    }
+                }
+                // 「有做」固定在右、primary
+                if c.action == .answer {
+                    HStack(spacing: Sp.s3) {
+                        DomyButton("跳過", variant: .secondary) { skipping = DayPick(day: d) }
+                        DomyButton("有做") { store.backfill(day: d) }
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(Sp.s4)
+        }
     }
 
     private func number(_ n: Int, _ label: String) -> some View {
@@ -133,6 +231,11 @@ struct FieldView: View {
 
     @ViewBuilder
     private var chartSide: some View {
+        let weeks = store.state.reviewedWeeks(today: t)
+        // 沒有週報整列不出，不放空卡
+        if !weeks.isEmpty {
+            WeekShelf(weeks: weeks) { openWeek = $0 }
+        }
         let cards = store.state.fieldCards(today: t)
         if let few = cards.few { fewCard(few) }
         if let w = cards.week {
@@ -214,13 +317,34 @@ struct FieldView: View {
     private static let fewPotato: CGFloat = 120 // domy-ignore: 插畫尺寸
 }
 
-/// 月曆：葉子是記了，帶花是回來，空圈是跳過，漏掉的留白
+/// 月曆點昨天按「跳過」：選一個理由或不說理由，那天改成跳過
+private struct DaySkipSheet: View {
+    var day: DayKey
+    @Environment(Store.self) private var store
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        SheetFrame(fit: true) {
+            SkipPicker(title: "昨天跳過，因為") { reason in
+                Haptic.select()
+                store.skip(day: day, reason: reason)
+                dismiss()
+            }
+        }
+    }
+}
+
+/// 月曆：葉子是記了，帶花是回來，空圈是跳過，沙漏是放手；漏掉的留白，種下之前和還沒到的數字淺一階
 struct MonthGrid: View {
     var month: MonthReport
     var today: DayKey
-    var planted: DayKey
+    /// 月格下那張卡現在看的那一天
+    var picked: DayKey
     var pick: (DayKey) -> Void
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 0), count: 7)
+
+    /// 放手的沙漏（第 8 項改法 2）
+    static let letgoMark: CGFloat = 10 // domy-ignore: 沙漏 10pt，規格值
 
     var body: some View {
         LazyVGrid(columns: columns, spacing: Sp.s2) {
@@ -240,14 +364,15 @@ struct MonthGrid: View {
     /// 種下那天到今天可以點
     @ViewBuilder
     private func cell(_ d: MonthDay) -> some View {
-        if d.day >= planted && d.day <= today {
+        if d.kind != .before && d.kind != .future {
             Button { pick(d.day) } label: { face(d) }
                 .buttonStyle(DomyPressStyle())
-                .accessibilityLabel("\(d.day.long)\(word(d.kind))")
+                .accessibilityLabel(d.spoken(today: today))
+                .accessibilityAddTraits(d.day == picked ? [.isSelected] : [])
         } else {
             face(d)
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel("\(d.day.long)\(word(d.kind))")
+                .accessibilityLabel(d.spoken(today: today))
         }
     }
 
@@ -257,34 +382,43 @@ struct MonthGrid: View {
             Text("\(d.day.day)")
                 .domyType(Ty.footnote)
                 .monospacedDigit()
-                .foregroundStyle(d.day > today ? Theme.fg3 : Theme.fg)
-            LeafMark(kind: d.kind)
+                .foregroundStyle(d.kind.faint ? Theme.fg2 : Theme.fg)
+            DayMark(kind: d.kind)
                 .frame(width: Sp.s6, height: Sp.s6)
         }
         .frame(maxWidth: .infinity, minHeight: Sz.touch)
         .padding(.vertical, Sp.s1)
+        // 今天格只有淡底，不另加小點
         .background(isToday ? Theme.soft : Color.clear, in: RoundedRectangle(cornerRadius: Rd.md, style: .continuous))
         .contentShape(Rectangle())
     }
-
-    private func word(_ k: MonthDay.Kind) -> String {
-        switch k {
-        case .none: return ""
-        case .done: return "，記了"
-        case .back: return "，回來"
-        case .leave: return "，跳過"
-        }
-    }
 }
 
-/// 月曆格裡的小插畫（座標照藤上的葉子縮小）
-private struct LeafMark: View {
+/// 月曆格裡的小插畫（座標照藤上的葉子縮小）。跟今天頁、週報同一套畫法
+private struct DayMark: View {
     var kind: MonthDay.Kind
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
+        switch kind {
+        case .letgo:
+            // 今天頁放手中同一個沙漏
+            Image(systemName: "hourglass")
+                .resizable()
+                .scaledToFit()
+                .frame(height: MonthGrid.letgoMark)
+                .foregroundStyle(Theme.fg2)
+                .accessibilityHidden(true)
+        case .done, .back, .leave:
+            drawing
+        case .missed, .pending, .before, .future:
+            Color.clear.accessibilityHidden(true)
+        }
+    }
+
+    private var drawing: some View {
         let garden = Theme.garden(scheme)
-        Canvas { ctx, size in
+        return Canvas { ctx, size in
             var g = ctx
             g.translateBy(x: size.width / 2, y: size.height / 2)
             g.scaleBy(x: size.width / 28, y: size.height / 28)
@@ -302,22 +436,25 @@ private struct LeafMark: View {
                 g.stroke(rib, with: .color(garden.leafDark), lineWidth: 1)
             }
             if kind == .back {
+                // 16pt 以下的小花用深一階的花瓣
                 for k in 0..<5 {
                     let a = Double(k) / 5 * 2 * Double.pi - Double.pi / 2
                     let x = 8 + cos(a) * 4, y = 6 + sin(a) * 4
-                    g.fill(Path(ellipseIn: CGRect(x: x - 3.4, y: y - 3.4, width: 6.8, height: 6.8)), with: .color(garden.flower))
+                    g.fill(Path(ellipseIn: CGRect(x: x - 3.4, y: y - 3.4, width: 6.8, height: 6.8)), with: .color(garden.flowerPetalSmall))
                 }
                 g.fill(Path(ellipseIn: CGRect(x: 5.6, y: 3.6, width: 4.8, height: 4.8)), with: .color(garden.flowerCore))
             }
             if kind == .leave {
-                g.stroke(Path(ellipseIn: CGRect(x: -7, y: -7, width: 14, height: 14)), with: .color(Theme.accent), lineWidth: 2)
+                // 空心圈直徑 12、2pt，深土色（梅紫留給能按的）
+                g.stroke(Path(ellipseIn: CGRect(x: -7, y: -7, width: 14, height: 14)), with: .color(garden.skipMark), lineWidth: 2.3)
             }
         }
         .accessibilityHidden(true)
     }
 }
 
-/// 每週一條直條，滿格是 7 天，後面淡色帶是平常的範圍；這週用主色，其他用淡色
+/// 每週一條直條，滿格是 7 天，後面淡色帶是平常的範圍。
+/// 過去的週實心（75%）；這週還沒過完畫虛框；放手的週畫沙漏不畫柱
 struct WeekBarsView: View {
     var card: WeekCard
     private static let full: CGFloat = 120 // domy-ignore: 圖表高度
@@ -348,15 +485,89 @@ struct WeekBarsView: View {
         }
     }
 
+    @ViewBuilder
     private func bar(_ r: WeekBarData) -> some View {
-        let week = r.current ? "這週" : r.start.short + "那週"
-        let days = r.letgo ? "放手測試" : "\(r.done) 天"
-        return RoundedRectangle(cornerRadius: Rd.sm, style: .continuous)
-            .fill(r.current ? Theme.accent : Theme.accent.opacity(0.4))
-            .frame(maxWidth: .infinity)
-            .frame(height: r.done == 0 ? Sz.hairline : tall(r.done))
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("\(week)，\(days)")
+        let shape = RoundedRectangle(cornerRadius: Rd.sm, style: .continuous)
+        Group {
+            switch r.style {
+            case .letgo:
+                Image(systemName: "hourglass")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(height: MonthGrid.letgoMark)
+                    .foregroundStyle(Theme.fg2)
+                    .frame(maxWidth: .infinity)
+            case .ongoing:
+                shape
+                    .strokeBorder(Theme.accent, style: StrokeStyle(lineWidth: Sz.hairline * 2, dash: [4, 3]))
+                    .frame(maxWidth: .infinity)
+                    .frame(height: max(Sp.s2, tall(r.done)))
+            case .past:
+                shape
+                    .fill(Theme.accent.opacity(0.75))
+                    .frame(maxWidth: .infinity)
+                    .frame(height: r.done == 0 ? Sz.hairline : tall(r.done))
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(r.spoken)
+    }
+}
+
+/// 田・分析最上面一列：看過的週報一週一張，最新的在最左，右邊露出下一張的邊，可以橫滑。
+/// 卡上只有那週的藤（週報的藤縮一半）、底下一條土、左上「第 N 週」。點了整頁打開那一週
+struct WeekShelf: View {
+    var weeks: [ReviewedWeek]
+    var open: (ReviewedWeek) -> Void
+    @Environment(\.colorScheme) private var scheme
+
+    private static let cardHeight: CGFloat = 132 // domy-ignore: 週卡高度（原型 Field-Analysis）
+    /// 卡底那條土
+    private static let soil: CGFloat = Sp.s8 + Sp.s2
+    private static let vineScale: CGFloat = 0.5
+
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            LazyHStack(spacing: Sp.s3) {
+                ForEach(weeks) { w in card(w) }
+            }
+            .scrollTargetLayout()
+        }
+        .scrollTargetBehavior(.viewAligned)
+    }
+
+    private func card(_ w: ReviewedWeek) -> some View {
+        let garden = Theme.garden(scheme)
+        let shape = RoundedRectangle(cornerRadius: Rd.xl, style: .continuous)
+        // 藤的土面對齊卡底那條土的上緣
+        let vineTop = WeekShelf.cardHeight - WeekShelf.soil - WeekVine.soilLine * WeekShelf.vineScale
+        return Button { open(w) } label: {
+            ZStack(alignment: .topLeading) {
+                Theme.surface
+                VStack(spacing: 0) {
+                    Spacer(minLength: 0)
+                    LinearGradient(colors: [garden.soil, garden.soilDeep], startPoint: .top, endPoint: .bottom)
+                        .frame(height: WeekShelf.soil)
+                }
+                GeometryReader { geo in
+                    WeekVine(leaves: w.leaves, look: .card)
+                        .frame(width: geo.size.width / WeekShelf.vineScale, height: WeekVine.height)
+                        .scaleEffect(WeekShelf.vineScale, anchor: .topLeading)
+                        .offset(y: vineTop)
+                }
+                Text("第 \(w.number) 週")
+                    .domyType(Ty.footnote)
+                    .foregroundStyle(Theme.fg2)
+                    .padding(Sp.s4)
+            }
+            .frame(height: WeekShelf.cardHeight)
+            .clipShape(shape)
+            .contentShape(shape)
+        }
+        .buttonStyle(DomyPressStyle())
+        // 右邊露出下一張約 20
+        .containerRelativeFrame(.horizontal) { length, _ in max(0, length - Sp.s3 - Sp.s5) }
+        .accessibilityLabel(w.spoken)
     }
 }
 

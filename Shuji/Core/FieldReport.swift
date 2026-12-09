@@ -4,9 +4,37 @@ import Foundation
 
 /// 月曆的一格
 struct MonthDay: Equatable {
-    enum Kind: Equatable { case none, done, back, leave }
+    /// 記了＝葉、回來＝葉加花、跳過＝空心圈、放手＝沙漏；漏掉、今天還沒記、種下之前、未來都不畫東西
+    enum Kind: Equatable { case done, back, leave, missed, letgo, pending, before, future }
     var day: DayKey
     var kind: Kind
+
+    /// 讀屏念的一句：日期、今天、狀態
+    func spoken(today t: DayKey) -> String {
+        var parts = [day.long]
+        if day == t { parts.append("今天") }
+        let word = kind.word
+        if !word.isEmpty { parts.append(word) }
+        return parts.joined(separator: "，")
+    }
+}
+
+extension MonthDay.Kind {
+    /// 狀態的字；種下之前與未來不念
+    var word: String {
+        switch self {
+        case .done: return "記了"
+        case .back: return "回來"
+        case .leave: return "跳過"
+        case .missed: return "沒記"
+        case .letgo: return "放手測試"
+        case .pending: return "還沒記"
+        case .before, .future: return ""
+        }
+    }
+
+    /// 數字用淺一階的灰：種下之前、還沒到的日子
+    var faint: Bool { self == .before || self == .future }
 }
 
 struct MonthReport: Equatable {
@@ -28,6 +56,21 @@ struct WeekBarData: Equatable {
     var current: Bool
     /// 放手測試的週：那週本來就不記
     var letgo: Bool
+
+    /// 放手的週畫沙漏不畫柱；這週還沒過完畫虛框；過去的週實心
+    enum Style: Equatable { case past, ongoing, letgo }
+
+    var style: Style {
+        if letgo { return .letgo }
+        return current ? .ongoing : .past
+    }
+
+    /// 讀屏念的一句
+    var spoken: String {
+        let week = current ? "這週" : start.short + "那週"
+        if letgo { return "\(week)，放手測試" }
+        return current ? "這週到現在 \(done) 天" : "\(week)，\(done) 天"
+    }
 }
 
 extension AppState {
@@ -44,19 +87,14 @@ extension AppState {
         var done = 0, returns = 0, leave = 0
         for i in 0..<DayKey.days(from: first, to: nextFirst) {
             let d = first.adding(i)
-            var kind = MonthDay.Kind.none
-            if d >= h.planted, d <= t {
-                if l.isDone(d) {
-                    done += 1
-                    kind = .done
-                    if l.isReturn(d) {
-                        kind = .back
-                        returns += 1
-                    }
-                } else if l.isLeave(d) {
-                    leave += 1
-                    kind = .leave
-                }
+            let kind = l.monthKind(d)
+            switch kind {
+            case .done: done += 1
+            case .back:
+                done += 1
+                returns += 1
+            case .leave: leave += 1
+            case .missed, .letgo, .pending, .before, .future: break
             }
             days.append(MonthDay(day: d, kind: kind))
         }
@@ -82,6 +120,77 @@ extension AppState {
             e = e.adding(-7)
         }
         return rows.reversed()
+    }
+}
+
+extension Ledger {
+    /// 月曆一格的樣子（跟週報的葉子同一套判斷，再多分出放手、今天、種下之前、未來）
+    func monthKind(_ d: DayKey) -> MonthDay.Kind {
+        if d > today { return .future }
+        if d < planted { return .before }
+        if isDone(d) { return isReturn(d) ? .back : .done }
+        if isLeave(d) { return .leave }
+        if isLetGo(d) { return .letgo }
+        if d == today { return .pending }
+        return .missed
+    }
+}
+
+// MARK: 月格下面那張矮卡
+
+/// 點月曆一天，月格正下方那張卡要寫什麼、給什麼按鈕
+struct DayCard: Equatable {
+    enum Action: Equatable {
+        /// 只寫狀態
+        case none
+        /// 今天還沒記：文字鈕「回今天頁按住」
+        case goToday
+        /// 昨天沒記：「跳過」「有做」
+        case answer
+        /// 今天、昨天記過的：文字鈕「復原」（原本點一天的卡就有）
+        case undo
+    }
+
+    /// 今天、昨天，或「11月3日 星期二」
+    var title: String
+    var status: String
+    var action: Action
+}
+
+extension AppState {
+    /// editable 照 Store.canEdit(day:)：今天和昨天、不在放手測試中、沒剛挖出來
+    func dayCard(_ d: DayKey, today t: DayKey, editable: Bool) -> DayCard {
+        let l = ledger(today: t)
+        let kind = l.monthKind(d)
+        let title = d == t ? "今天" : (d == t.adding(-1) ? "昨天" : d.long)
+        let status: String
+        switch kind {
+        case .leave:
+            let reason = (l.record(d)?.reason ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            status = reason.isEmpty ? "跳過" : "跳過，\(reason)"
+        default:
+            status = kind.word
+        }
+        let action: DayCard.Action
+        if !editable {
+            action = .none
+        } else if l.hasRecord(d) {
+            action = .undo
+        } else if kind == .pending {
+            action = .goToday
+        } else if kind == .missed && d == t.adding(-1) {
+            action = .answer
+        } else {
+            action = .none
+        }
+        return DayCard(title: title, status: status, action: action)
+    }
+
+    /// 田大標下面那一行：兩個以上習慣才出。沒取名的先用最小一步
+    var fieldHabitName: String? {
+        guard let h = habit, !others.isEmpty else { return nil }
+        let name = h.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        return name.isEmpty ? h.floor : name
     }
 }
 
@@ -163,8 +272,10 @@ extension AppState {
             answer = w.done > 0 ? Copy.t(.f1soFar, ["n": w.done]) : Copy.t(.f1notYet)
         }
         let rows = weekBars(today: t)
-        let digits = ["一", "二", "三", "四", "五", "六", "七", "八"]
-        let from = digits.indices.contains(rows.count - 1) ? digits[rows.count - 1] : "\(rows.count)"
+        // 這週算第 0 週：8 條時最左是七週前
+        let digits = ["一", "二", "三", "四", "五", "六", "七"]
+        let k = max(1, rows.count - 1)
+        let from = digits.indices.contains(k - 1) ? digits[k - 1] : "\(k)"
         return WeekCard(answer: answer, rows: rows, lo: u.lo, hi: u.hi, from: Copy.t(.f1from, ["k": from]))
     }
 

@@ -1,18 +1,21 @@
 import SwiftUI
 
-/// 週回顧：開始四問 → 週報（WeekVineView）。
-/// 時間到了打開 app 自動跳出來（AutoAsk），田裡沒有入口。
+/// 週回顧：開始四問 → 週報（WeekVineView），同一張整頁的卡，中途不換高度。
+/// 時間到了打開 app 自動跳出來（AutoAsk）。看過的週報在田・分析最上面一列找得回來（只能看）。
 struct WeekSheet: View {
     @Environment(Store.self) private var store
     @Environment(\.dismiss) private var dismiss
     @State private var report: WeekReport? = nil
 
     var body: some View {
-        if let report {
-            WeekVineView(report: report, close: { dismiss() }, fake: fakeReply)
-        } else {
-            ReviewQuestions(onSubmit: submitted, later: { dismiss() })
+        Group {
+            if let report {
+                WeekVineView(report: report, close: { dismiss() }, fake: fakeReply)
+            } else {
+                ReviewQuestions(onSubmit: submitted, later: { dismiss() })
+            }
         }
+        .fullSheet()
     }
 
     private func submitted(_ scores: [Double]) {
@@ -147,7 +150,7 @@ private struct BasketAsk: View {
     }
 }
 
-/// 一句話、兩顆按鈕
+/// 一句話、兩顆按鈕。照內容高（SheetFrame 預設），沒有把手
 private struct AskCard: View {
     var potato = false
     var title: String
@@ -161,15 +164,15 @@ private struct AskCard: View {
             if potato {
                 PotatoView(width: 140) // domy-ignore: 插畫尺寸
                     .frame(maxWidth: .infinity)
-                    .padding(.top, Sp.s4)
             }
+            // 標題一種：title2 置中，離卡上緣 24（SheetFrame 的上內距）
             Text(title)
                 .domyType(Ty.title2)
                 .foregroundStyle(Theme.fg)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity)
-                .padding(.vertical, Sp.s4)
+                .padding(.bottom, Sp.s2)
                 .accessibilityAddTraits(.isHeader)
             VStack(spacing: Sp.s2) {
                 DomyButton(yes) { onYes() }
@@ -181,59 +184,90 @@ private struct AskCard: View {
 
 // MARK: - 開始四問
 
-/// 四句自動化量表，一題一頁，點了就到下一題。沒有預設分數
+/// 四句自動化量表，一題一頁，點了就到下一題。沒有預設分數。
+/// 整頁（外面的 WeekSheet 加 .fullSheet()）：頂列左「上一步」、右 xmark「晚點再說」，下面四段進度
 struct ReviewQuestions: View {
     @Environment(Store.self) private var store
     var onSubmit: ([Double]) -> Void
     var later: () -> Void
     @State private var scores: [Int] = [0, 0, 0, 0]
     @State private var step = 0
-    /// 點了分數、還沒換到下一題
+    /// 點了格子、還沒換到下一題
     @State private var moving = false
 
     var body: some View {
         let questions = Phrases.reviewQuestions(floor: store.state.habit?.floor ?? "")
-        SheetFrame {
-            HStack(spacing: Sp.s2) {
-                ForEach(0..<4, id: \.self) { i in
-                    Capsule()
-                        .fill(i <= step ? Theme.accent : Theme.surfaceMuted)
-                        .frame(height: Sp.s1)
-                }
-            }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("第 \(step + 1) 題，共 4 題")
-            HStack {
-                if step > 0 {
-                    DomyButton("上一題", variant: .quiet, size: .compact) {
-                        guard !moving else { return }
-                        withAnimation(Feel.transition) { step -= 1 }
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                topBar
+                progress
+                    .padding(.top, Sp.s3)
+                VStack(alignment: .leading, spacing: Sp.s6) {
+                    Text(questions[step])
+                        .domyType(Ty.title2)
+                        .foregroundStyle(Theme.fg)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .accessibilityAddTraits(.isHeader)
+                        .id(step)
+                        .transition(.opacity)
+                    VStack(spacing: Sp.s2) {
+                        SevenCells(title: questions[step], selection: picked)
+                            .id("cells-\(step)")
+                            .accessibilityIdentifier("review-q\(step + 1)")
+                        HStack {
+                            Text("完全不像")
+                            Spacer()
+                            Text("完全就是")
+                        }
+                        .domyType(Ty.footnote)
+                        .foregroundStyle(Theme.fg2)
+                        .accessibilityHidden(true)
                     }
                 }
-                Spacer(minLength: 0)
-                DomyButton("晚點再說", variant: .quiet, size: .compact) { later() }
+                .padding(.top, Sp.s6)
             }
-            Text(questions[step])
-                .domyType(Ty.title2)
-                .foregroundStyle(Theme.fg)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.bottom, Sp.s4)
-                .id(step)
-                .transition(.opacity)
-            VStack(spacing: Sp.s2) {
-                ScalePicker(title: questions[step], selection: picked)
-                    .accessibilityIdentifier("review-q\(step + 1)")
-                HStack {
-                    Text("完全不像")
-                    Spacer()
-                    Text("完全就是")
+            .padding(.horizontal, Sz.screenMargin)
+            .padding(.top, Sp.s4)
+            .padding(.bottom, Sp.s8)
+            .frame(maxWidth: Theme.contentMaxWidth, alignment: .leading)
+            .frame(maxWidth: .infinity)
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .tint(Theme.accent)
+    }
+
+    /// 左 chevron.left「上一步」（第 1 題沒有），右 xmark「晚點再說」
+    private var topBar: some View {
+        HStack(spacing: 0) {
+            if step > 0 {
+                RoundIconButton("chevron.left", label: "上一步") {
+                    guard !moving else { return }
+                    withAnimation(Feel.transition) { step -= 1 }
                 }
-                .domyType(Ty.footnote)
-                .foregroundStyle(Theme.fg2)
-                .accessibilityHidden(true)
+            }
+            Spacer(minLength: 0)
+            RoundIconButton("xmark", label: "晚點再說") { later() }
+        }
+    }
+
+    /// 已答與現在這題實心，還沒到的 1pt 空心段
+    private var progress: some View {
+        HStack(spacing: Sp.s2) {
+            ForEach(0..<4, id: \.self) { i in
+                let shape = Capsule()
+                Group {
+                    if i <= step {
+                        shape.fill(Theme.accent)
+                    } else {
+                        shape.strokeBorder(Theme.fg2, lineWidth: Sz.hairline)
+                    }
+                }
+                .frame(height: Sp.s1)
             }
         }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("第 \(step + 1) 題，共 4 題")
     }
 
     private var picked: Binding<Int> {
@@ -242,7 +276,7 @@ struct ReviewQuestions: View {
             scores[step] = v
             moving = true
             Task {
-                // 讓選到的那顆看得見再換題
+                // 讓選到的那格看得見再換題
                 try? await Task.sleep(for: .seconds(0.3))
                 moving = false
                 if step < 3 {
@@ -252,6 +286,57 @@ struct ReviewQuestions: View {
                 }
             }
         })
+    }
+}
+
+/// 開始四問的七格：不寫數字、白底 1pt 邊、選中填主色，兩端的字在外面。
+/// 讀屏合成一個能上下滑的元件：上下滑換格（還沒選時往上滑從第 1 格開始），點兩下選定
+struct SevenCells: View {
+    var title: String
+    @Binding var selection: Int
+    /// 讀屏上下滑停在哪一格，還沒點兩下選定
+    @State private var cursor = 0
+
+    /// 畫成選中的那一格：讀屏正在滑的那格，否則是選定的
+    private var shown: Int { cursor > 0 ? cursor : selection }
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(1...ReviewScale.count, id: \.self) { n in
+                cell(n)
+                if n < ReviewScale.count { Spacer(minLength: Sp.s1) }
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(title)
+        .accessibilityValue(ReviewScale.spoken(shown))
+        .accessibilityAdjustableAction { direction in
+            switch direction {
+            case .increment: cursor = ReviewScale.step(shown, up: true)
+            case .decrement: cursor = ReviewScale.step(shown, up: false)
+            @unknown default: break
+            }
+        }
+        .accessibilityAction {
+            if cursor > 0 { selection = cursor }
+        }
+    }
+
+    private func cell(_ n: Int) -> some View {
+        let on = n == shown
+        let shape = RoundedRectangle(cornerRadius: Rd.md, style: .continuous)
+        return Button {
+            Haptic.select()
+            cursor = n
+            selection = n
+        } label: {
+            shape
+                .fill(on ? Theme.accent : Theme.sheetInner)
+                .overlay { shape.strokeBorder(on ? Theme.accent : Theme.inputBorder, lineWidth: Sz.hairline) }
+                .frame(width: Sz.touch, height: Sz.touch)
+                .contentShape(shape)
+        }
+        .buttonStyle(DomyPressStyle())
     }
 }
 
