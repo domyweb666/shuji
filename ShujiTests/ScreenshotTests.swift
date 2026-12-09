@@ -1,0 +1,379 @@
+import XCTest
+import SwiftUI
+import UIKit
+@testable import Shuji
+
+/// 改版 1209 的截圖：CI 拍下來跟 Claude Design 畫布對照（docs/改版截圖對照-2026-12-09.md）。
+/// 畫面掛在一個 402×874 的視窗（跟畫布同尺寸），跑一下 RunLoop 讓版面和 onAppear 跑完，
+/// 再用 drawHierarchy 存 PNG（分段控制、Menu 這些 UIKit 包的元件才畫得出來）。
+/// 只有設了環境變數 SHOT_DIR 才拍；CI 用 TEST_RUNNER_SHOT_DIR 傳進來。本機與一般測試整組跳過。
+/// 資料照 .uiux/改版研究-2026-11-28/03-改善項目.md 的「畫面共用規則」。
+@MainActor
+final class ScreenshotTests: XCTestCase {
+    /// 畫布的尺寸（iPhone 16 Pro）
+    static let size = CGSize(width: 402, height: 874)
+    /// 不管 CI 挑到哪一台模擬器，安全區都照畫布那台：上 62、下 34
+    static let safe = EdgeInsets(top: 62, leading: 0, bottom: 34, trailing: 0)
+
+    // MARK: 拍
+
+    /// 今天・還沒記（兩個習慣）
+    func testMain() throws {
+        let s = try makeStore(ShotData.state(second: true))
+        try shoot("Main", store: s) { RootView() }
+    }
+
+    /// 今天・記好（一個習慣），記好了有「給自己：」那行
+    func testTodayDone() throws {
+        let s = try makeStore(ShotData.state(reward: "泡一杯喜歡的茶", doneToday: true))
+        try shoot("Today-Done", store: s) { RootView() }
+    }
+
+    /// 收起最後一個習慣之後：空狀態加提示條「收進竹籃了／復原」
+    func testTodayEmpty() throws {
+        let s = try makeStore(ShotData.state())
+        try shoot("Today-Empty", store: s, prepare: { _ in s.shelveHabit() }) { RootView() }
+    }
+
+    /// 回來卡 A：只有 11/27 沒記，今天記好了，卡蓋在今天頁上
+    func testTodayBackA() throws {
+        let s = try makeStore(ShotData.state(.back, trigger: "起床喝完第一杯水", doneToday: true))
+        let yesterday = ShotData.today.adding(-1)
+        let gap = s.state.pendingGap(today: s.today) ?? PendingGap(from: yesterday, to: yesterday)
+        try shoot("Today-Back-A", store: s) {
+            RootView()
+                .sheet(isPresented: .constant(true)) { BackSheet(gap: gap).environment(s) }
+        }
+    }
+
+    /// 今天・放手中（深色、兩個習慣）：11/24 開始放手，節數停在第 43 節
+    func testTodayLetGoDark() throws {
+        let s = try makeStore(ShotData.state(.letgo, second: true))
+        try shoot("Today-LetGo-Dark", store: s, dark: true) { RootView() }
+    }
+
+    /// 首次設定第 1 步、沒有 AI：從沒種過就是整頁對答。排隊第一個會先填進輸入框，當成正在打的字。
+    /// 鍵盤在另一個視窗，拍不到
+    func testTalk1() throws {
+        var st = AppState()
+        st.queue = ["每天寫一點東西"]
+        let s = try makeStore(st)
+        try shoot("Talk-1", store: s) { RootView() }
+    }
+
+    /// 加一個習慣・第 4 步等 AI。
+    /// 測試機沒有 AI：前三步用 arrived 直接餵 AI 的回覆；第 4 步要真的「在等」，
+    /// 暫時把伺服器指到一個連不上的位址（連線會卡到逾時），拍完取消、設定還原。
+    func testTalkWait() throws {
+        let s = try makeStore(ShotData.state())
+        s.addingHabit = true
+        let m = TalkModel()
+        // 沒有 AI 時 submitGoal／choose 只會停在要問同意，下一行直接餵回覆
+        m.submitGoal("每天寫作")
+        m.arrived(PlanOutput(type: "options", lead: "最累那天也做得到的是？",
+                             options: ["打開檔案寫一句", "寫三行日記", "打開檔案看一眼"]), at: .floor)
+        m.choose("打開檔案寫一句", at: .floor)
+        m.arrived(PlanOutput(type: "options", lead: "每天一定會做的是？",
+                             options: ["咖啡端上桌", "刷完牙", "坐上捷運"]), at: .trigger)
+        #if DEBUG
+        let ai = AIClient.shared
+        let oldBase = ai.baseURLOverride
+        let oldToken = ai.devTokenSetting
+        // https：http 會被 ATS 當場擋下，就等不到了。10.255.255.1 不會回應，連線卡到逾時
+        ai.baseURLOverride = "https://10.255.255.1"
+        ai.devTokenSetting = "screenshot"
+        let consentKey = ai.destination?.consentKey
+        let oldConsent: Any? = consentKey.flatMap { UserDefaults.standard.object(forKey: $0) }
+        defer {
+            m.cancel()
+            ai.baseURLOverride = oldBase
+            ai.devTokenSetting = oldToken
+            if let consentKey {
+                if let oldConsent {
+                    UserDefaults.standard.set(oldConsent, forKey: consentKey)
+                } else {
+                    UserDefaults.standard.removeObject(forKey: consentKey)
+                }
+            }
+        }
+        ai.hasConsented = true
+        m.choose("咖啡端上桌", at: .trigger)
+        var waited = true
+        try shoot("Talk-Wait", store: s, prepare: { _ in waited = m.phase == .waiting }) {
+            ShotAddHabit(model: m)
+        }
+        if !waited || m.phase != .waiting {
+            // 連線馬上失敗（不是卡住）：畫面會是失敗那頁。改拍內建的等待示範（第 2 步），並留一行說明
+            try note("Talk-Wait：拍的時候不是在等 AI（phase=\(m.phase)），Talk-Wait.png 不能用；另拍 Talk-Wait-第2步.png（TalkModel.demo(6)）")
+            let demo = TalkModel.demo(6)
+            try shoot("Talk-Wait-第2步", store: s) { ShotAddHabit(model: demo) }
+            demo.cancel()
+        }
+        #else
+        throw XCTSkip("Talk-Wait 要 Debug 建置（用測試區的伺服器網址）")
+        #endif
+    }
+
+    /// 跳過單（深色）：今天還沒記，按「跳過」打開的那張
+    func testSheetSkipDark() throws {
+        let s = try makeStore(ShotData.state(trigger: "起床喝完第一杯水"))
+        try shoot("Sheet-Skip-Dark", store: s, dark: true) {
+            RootView()
+                .sheet(isPresented: .constant(true)) { SkipSheet().environment(s) }
+        }
+    }
+
+    /// 開始四問（整頁）第 1 題
+    func testSheetReview() throws {
+        let s = try makeStore(ShotData.state(doneToday: true))
+        try shoot("Sheet-Review", store: s) {
+            RootView()
+                .sheet(isPresented: .constant(true)) { WeekSheet().environment(s) }
+        }
+    }
+
+    /// 田・月曆（兩個習慣，大標下才寫習慣名）
+    func testFieldCalendar() throws {
+        let s = try makeStore(ShotData.state(second: true), page: 0)
+        try shoot("Field-Calendar", store: s) { RootView() }
+    }
+
+    /// 田・分析：分段控制切到「分析」，最上面一列是看過的兩週週報
+    func testFieldAnalysis() throws {
+        let s = try makeStore(ShotData.state(second: true), page: 0)
+        var switched = false
+        try shoot("Field-Analysis", store: s, prepare: { root in
+            switched = self.pickSegment(1, title: "分析", in: root)
+        }) { RootView() }
+        if !switched { try note("Field-Analysis：找不到「月曆｜分析」分段控制，截圖還停在月曆") }
+    }
+
+    /// 設定（兩個習慣）
+    func testSettingsMain() throws {
+        let s = try makeStore(ShotData.state(second: true), page: 2)
+        try shoot("Settings-Main", store: s) { RootView() }
+    }
+
+    // MARK: 工具
+
+    /// 截圖放哪：讀 SHOT_DIR；沒設就整組跳過（本機與一般測試不拍）
+    private func shotDir() throws -> URL {
+        let env = ProcessInfo.processInfo.environment["SHOT_DIR"] ?? ""
+        let dir = env.isEmpty
+            ? URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("shots", isDirectory: true)
+            : URL(fileURLWithPath: env, isDirectory: true)
+        guard !env.isEmpty else { throw XCTSkip("沒有 SHOT_DIR，不拍截圖（要拍就設 SHOT_DIR，例如 \(dir.path)）") }
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        return dir
+    }
+
+    /// 今天固定 2026-11-28 中午，不存檔、不寫備份
+    private func makeStore(_ state: AppState, page: Int = 1) throws -> Store {
+        _ = try shotDir()
+        var c = DateComponents()
+        c.year = 2026; c.month = 11; c.day = 28; c.hour = 12
+        let now = try XCTUnwrap(Calendar.current.date(from: c))
+        let s = Store(now: { now }, fileURL: nil, backupDir: nil)
+        s.screenReaderOn = { false }
+        s.state = state
+        s.page = page
+        // 今天記好了的話，這次打開要自動問的那張先用掉，RootView 不會自己再跳一張卡
+        _ = s.takeAsk()
+        return s
+    }
+
+    /// 掛上視窗、等畫完、存成 <name>.png
+    private func shoot<V: View>(_ name: String, store: Store, dark: Bool = false,
+                                prepare: (UIView) -> Void = { _ in },
+                                @ViewBuilder _ content: () -> V) throws {
+        let dir = try shotDir()
+        let host = UIHostingController(rootView: AnyView(
+            content()
+                .environment(store)
+                .safeAreaPadding(ScreenshotTests.safe)
+        ))
+        // 系統的安全區不算，改用上面 safeAreaPadding 給的（跟畫布同一台）
+        host.safeAreaRegions = []
+        let style: UIUserInterfaceStyle = dark ? .dark : .light
+        let window = makeWindow()
+        window.overrideUserInterfaceStyle = style
+        window.rootViewController = host
+        window.makeKeyAndVisible()
+        spin(1.0)
+        // RootView 出現時會照設定的外觀重設每個視窗（VeggieKit 的 Appearance.apply），這裡再蓋回來
+        window.overrideUserInterfaceStyle = style
+        turnPage(store.page, in: host.view)
+        prepare(host.view)
+        spin(1.5)
+        let data = capture(window)
+        if host.presentedViewController != nil { host.dismiss(animated: false) }
+        window.isHidden = true
+        window.rootViewController = nil
+        spin(0.3)
+        let png = try XCTUnwrap(data, "\(name) 沒拍到")
+        try png.write(to: dir.appendingPathComponent("\(name).png"), options: .atomic)
+    }
+
+    private func makeWindow() -> UIWindow {
+        let frame = CGRect(origin: .zero, size: ScreenshotTests.size)
+        let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
+        let window = scene.map { UIWindow(windowScene: $0) } ?? UIWindow(frame: frame)
+        window.frame = frame
+        // 蓋在 app 自己那個視窗上面
+        window.windowLevel = UIWindow.Level(rawValue: UIWindow.Level.normal.rawValue + 1)
+        return window
+    }
+
+    private func spin(_ seconds: TimeInterval) {
+        RunLoop.main.run(until: Date().addingTimeInterval(seconds))
+    }
+
+    private func capture(_ window: UIWindow) -> Data? {
+        let format = UIGraphicsImageRendererFormat()
+        let scale = window.traitCollection.displayScale
+        format.scale = scale > 0 ? scale : 3
+        format.opaque = true
+        let renderer = UIGraphicsImageRenderer(bounds: window.bounds, format: format)
+        let image = renderer.image { _ in
+            _ = window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+        }
+        return image.pngData()
+    }
+
+    /// 分頁是一條橫向 ScrollView（RootView.pager）。scrollPosition 還沒跟上的話，直接把那一頁捲進來
+    private func turnPage(_ page: Int, in root: UIView) {
+        guard let pager = find(UIScrollView.self, in: root, where: { v in
+            v.bounds.width > 0 && v.contentSize.width > v.bounds.width * 2.5
+        }) else { return }
+        let x = CGFloat(page) * pager.bounds.width
+        if abs(pager.contentOffset.x - x) > 1 {
+            pager.setContentOffset(CGPoint(x: x, y: 0), animated: false)
+        }
+    }
+
+    /// 系統分段控制切到某一段：先照字找，找不到就找兩段的那一個。切到了回 true
+    private func pickSegment(_ index: Int, title: String, in root: UIView) -> Bool {
+        let titled = find(UISegmentedControl.self, in: root, where: { seg in
+            (0..<seg.numberOfSegments).contains { seg.titleForSegment(at: $0) == title }
+        })
+        guard let seg = titled ?? find(UISegmentedControl.self, in: root, where: { $0.numberOfSegments == 2 }) else {
+            return false
+        }
+        let i = (0..<seg.numberOfSegments).first { seg.titleForSegment(at: $0) == title } ?? index
+        seg.selectedSegmentIndex = i
+        seg.sendActions(for: .valueChanged)
+        return true
+    }
+
+    private func find<T: UIView>(_ type: T.Type, in view: UIView, where ok: (T) -> Bool) -> T? {
+        if let v = view as? T, ok(v) { return v }
+        for sub in view.subviews {
+            if let hit = find(type, in: sub, where: ok) { return hit }
+        }
+        return nil
+    }
+
+    /// 拍不到、或拍到的跟要的不一樣：寫一行到 _notes.txt，跟截圖一起上傳
+    private func note(_ line: String) throws {
+        let url = try shotDir().appendingPathComponent("_notes.txt")
+        let old = (try? String(contentsOf: url, encoding: .utf8)) ?? ""
+        try (old + line + "\n").write(to: url, atomically: true, encoding: .utf8)
+    }
+}
+
+/// 今天頁切換選單「加一個習慣」整頁蓋上來的那一頁（AddHabitView 的外框），只是對答的 model 由測試給
+private struct ShotAddHabit: View {
+    var model: TalkModel
+
+    var body: some View {
+        TalkView(model: model, firstTime: false, onCancel: {}, onManual: {}, onRestore: {}, onDone: {})
+            .background(Theme.canvas.ignoresSafeArea())
+            .environment(\.domyBottomInset, Sp.s8)
+            .tint(Theme.accent)
+    }
+}
+
+/// 畫面共用規則那一套資料。
+/// 習慣「每天寫作」2026-10-04（星期日）種下，今天 2026-11-28（星期六）。
+/// 11 月：記了 1–8、11、13–15、18–21、23–27；回來 10、17（也算記了）；漏掉 9、16；跳過 12、22；28 還沒記。
+/// 10 月研究檔只給每週天數（一週從星期日算 6、7、5、6），漏掉哪幾天是這裡挑的：7、21、22、28。
+/// 合計 47 節：還沒記是第 47 節，記好是第 48 節。
+enum ShotData {
+    enum Scenario {
+        /// 照共用資料
+        case normal
+        /// 回來卡：其他一樣，只有 11/27 沒記（還沒記第 46 節、記好第 47 節）
+        case back
+        /// 放手中：11/24 開始放手兩週（到 12/8），節數停在第 43 節
+        case letgo
+    }
+
+    static let writeID = "hab-shot-write"
+    static let stretchID = "hab-shot-stretch"
+    static let planted = DayKey(year: 2026, month: 10, day: 4)
+    static let today = DayKey(year: 2026, month: 11, day: 28)
+    static let octoberMissed: Set<Int> = [7, 21, 22, 28]
+    static let novemberDone: [Int] = [1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 13, 14, 15, 17, 18, 19, 20, 21, 23, 24, 25, 26, 27]
+    static let novemberSkips: [Int: String] = [12: "太累", 22: "太忙"]
+    static let letgoStart = DayKey(year: 2026, month: 11, day: 24)
+
+    /// trigger：畫布各張寫的開關不一樣（Main 等是「咖啡端上桌」，Back-A、Skip-Dark 是「起床喝完第一杯水」），照那一張的字
+    /// second：多養一個「睡前伸展」（11/16 種下、每天都記，今天也記了）
+    static func state(_ scenario: Scenario = .normal, trigger: String = "咖啡端上桌", reward: String = "",
+                      doneToday: Bool = false, second: Bool = false) -> AppState {
+        var s = AppState()
+        var n = 0
+        func add(_ habit: String, _ kind: LogKind, _ day: DayKey, _ reason: String? = nil) {
+            n += 1
+            s.records.append(DayRecord(id: "rec-shot-\(n)", habit: habit, kind: kind, day: day,
+                                       at: nil, tz: "Asia/Taipei", source: .hold, reason: reason))
+        }
+
+        s.habit = Habit(floor: "打開檔案寫一句", trigger: trigger, planted: planted,
+                        id: writeID, reward: reward, name: "每天寫作")
+
+        // 10 月
+        for d in 4...31 where !octoberMissed.contains(d) {
+            add(writeID, .done, DayKey(year: 2026, month: 10, day: d))
+        }
+        // 11 月
+        for d in novemberDone {
+            let day = DayKey(year: 2026, month: 11, day: d)
+            switch scenario {
+            case .normal: break
+            case .back: if d == 27 { continue }
+            case .letgo: if day >= letgoStart { continue }
+            }
+            add(writeID, .done, day)
+        }
+        for (d, reason) in novemberSkips.sorted(by: { $0.key < $1.key }) {
+            add(writeID, .leave, DayKey(year: 2026, month: 11, day: d), reason)
+        }
+        if doneToday, scenario != .letgo { add(writeID, .done, today) }
+        if scenario == .letgo {
+            // prior：開始前 14 天（11/10–11/23）記了幾天
+            s.marks.append(Mark(id: "mark-shot-letgo", habit: writeID, kind: .letgoStart, day: letgoStart,
+                                at: nil, tz: "Asia/Taipei", prior: 11))
+        }
+
+        // 看過的兩週週報（田・分析最上面那列）。週報的一週照回顧日（預設星期日）結束
+        s.seen = [
+            ReportSeen(id: "seen-shot-1", habit: writeID, week: DayKey(year: 2026, month: 11, day: 15),
+                       at: nil, tz: nil, from: "review"),
+            ReportSeen(id: "seen-shot-2", habit: writeID, week: DayKey(year: 2026, month: 11, day: 22),
+                       at: nil, tz: nil, from: "review"),
+        ]
+
+        if second {
+            let stretchPlanted = DayKey(year: 2026, month: 11, day: 16)
+            s.others = [Habit(floor: "拉開瑜伽墊伸展一下", trigger: "躺到床上之前", planted: stretchPlanted,
+                              id: stretchID, name: "睡前伸展")]
+            var d = stretchPlanted
+            while d <= today {
+                add(stretchID, .done, d)
+                d = d.adding(1)
+            }
+        }
+        return s
+    }
+}
