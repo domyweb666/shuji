@@ -156,11 +156,7 @@ struct RoundIconButton: View {
         }
         .buttonStyle(DomyPressStyle())
         .accessibilityLabel(label)
-        .accessibilityShowsLargeContentViewer {
-            Image(systemName: systemName)
-        } label: {
-            Text(label)
-        }
+        .accessibilityShowsLargeContentViewer()
     }
 }
 
@@ -489,11 +485,7 @@ struct DomyTabBar: View {
                 .accessibilityLabel(item.title)
                 .accessibilityAddTraits(on ? [.isSelected] : [])
                 // 分頁列字級封頂在 xLarge，大字的人長按看放大版
-                .accessibilityShowsLargeContentViewer {
-                    Image(systemName: on ? item.icon + ".fill" : item.icon)
-                } label: {
-                    Text(item.title)
-                }
+                .accessibilityShowsLargeContentViewer()
             }
         }
         .padding(Sp.s1 + Sp.s1 / 2)

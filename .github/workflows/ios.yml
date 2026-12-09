@@ -81,7 +81,12 @@ jobs:
             -destination "platform=iOS Simulator,id=${{ steps.sim.outputs.id }}" \
             -resultBundlePath build/Tests.xcresult \
             CODE_SIGNING_ALLOWED=NO \
-            | tail -n 200
+            | tee build/xcodebuild-test.log | tail -n 200
+
+      - name: 失敗時列出編譯錯誤與失敗的測試（完整 log 只留最後 200 行看不到位置）
+        if: failure()
+        run: |
+          grep -E ": error:|error: |failed \(|XCTAssert" build/xcodebuild-test.log | sort -u | head -150 || true
 
       - name: 上傳改版截圖
         if: always()
