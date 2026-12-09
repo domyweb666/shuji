@@ -84,7 +84,16 @@ struct SettingsView: View {
                 ForEach(options, id: \.self) { Text(name($0)).tag($0) }
             }
         } label: {
-            row { VeggieRow(icon: icon, title: title, value: name(selection.wrappedValue), accessory: .push) }
+            // 點了是選單不是下一頁：右邊上下箭頭，不用 ›（改版第 9 項，2-16）
+            row {
+                HStack(spacing: Sp.s2) {
+                    VeggieRow(icon: icon, title: title, value: name(selection.wrappedValue), accessory: .none)
+                    Image(systemName: "chevron.up.chevron.down")
+                        .font(Ty.caption.font)
+                        .foregroundStyle(Theme.fg3)
+                        .accessibilityHidden(true)
+                }
+            }
         }
         .buttonStyle(.plain)
     }

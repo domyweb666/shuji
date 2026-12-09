@@ -101,6 +101,14 @@ struct RootView: View {
         }
         .overlay(alignment: .bottom) {
             if !store.state.isFirstRun {
+                // 田、設定是捲動頁：分頁列底下墊一層漸層，捲上來的字不會從分頁列兩側露出來被切一半。今天頁有土，不墊
+                if page.wrappedValue != 1 {
+                    LinearGradient(colors: [Theme.canvas.opacity(0), Theme.canvas], startPoint: .top, endPoint: .bottom)
+                        .frame(height: Theme.tabBarClearance)
+                        .ignoresSafeArea(edges: .bottom)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
                 DomyTabBar(items: RootView.tabs, selection: page)
                     .padding(.bottom, Sz.tabBarBottom)
                     .ignoresSafeArea(.keyboard)
