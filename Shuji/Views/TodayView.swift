@@ -321,8 +321,7 @@ struct TodayView: View {
         }
         // 剝開、炸開、回來開花都播完，才讓 RootView 跳自動問的卡（03 第 3 項）
         let s = store
-        // work/redesign-1209 沒有 HoldFX.swift（在 work/hold-fx）：炸開最長 0.8 秒，比 askDelay 短，先只看 askDelay
-        DispatchQueue.main.asyncAfter(deadline: .now() + TodayView.askDelay) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + max(TodayView.askDelay, HoldFX.burstDuration)) {
             s.readyToAsk()
         }
     }

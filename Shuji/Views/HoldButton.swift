@@ -12,6 +12,8 @@ struct PotatoBody<Label: View>: View {
     var open: CGFloat = 0
     /// 剝開的那塊上面要寫字：紋路不畫
     var written = false
+    /// 按住的時候肚子烤黃到哪（0 到 1）
+    var heat: CGFloat = 0
     @ViewBuilder var label: Label
     @Environment(\.colorScheme) private var scheme
 
@@ -39,7 +41,7 @@ struct PotatoBody<Label: View>: View {
             PotatoArt(open: true, fill: fill, rim: ringColor, mud: mud, written: written)
                 .frame(width: Self.drawSize.width, height: Self.drawSize.height)
                 .opacity(open)
-            PotatoArt(open: false, fill: fill, rim: ringColor, mud: mud, written: written)
+            PotatoArt(open: false, fill: fill, rim: ringColor, mud: mud, written: written, heat: heat)
                 .frame(width: Self.drawSize.width, height: Self.drawSize.height)
                 .opacity(1 - open)
             label
@@ -60,6 +62,8 @@ struct PotatoArt: View {
     var written: Bool
     /// 畫布縮放：土裡那顆是 0.84；nil 就照位子塞滿（給小地瓜用）
     var scale: CGFloat? = 0.84
+    /// 整顆的時候肚子烤黃到哪（0 到 1），按住才有
+    var heat: CGFloat = 0
 
     /// 地瓜身體中心（固定縮放時對準位子中心）
     static let center = CGPoint(x: 194, y: 222)
@@ -103,6 +107,13 @@ struct PotatoArt: View {
         root.addCurve(to: CGPoint(x: 150, y: 106), control1: CGPoint(x: 126, y: 150), control2: CGPoint(x: 152, y: 136))
         g.stroke(root, with: .color(rim.opacity(0.85)), style: StrokeStyle(lineWidth: 3, lineCap: .round))
         g.fill(BShape.body, with: .color(fill))
+        if heat > 0.001 {
+            // 按住的熱：從肚子中間烤出來的橘黃，按滿剛好佔滿整顆（算式同 HoldFX 的原型）
+            var h = g
+            h.clip(to: BShape.body)
+            h.fill(BShape.heat(150 * heat, 64 * heat), with: .color(Theme.bakedFlesh))
+            h.fill(BShape.heat(104 * heat, 40 * heat), with: .color(Theme.bakedCore))
+        }
         g.fill(BShape.shade, with: .color(.black.opacity(0.2)))
         var shine = Path()
         shine.move(to: CGPoint(x: 112, y: 184))
@@ -204,6 +215,11 @@ private enum BShape {
     static let flesh = shrink(boat, 0.86, 0.66)
     /// 黃色肉心，「你回來了」寫在這裡
     static let core = shrink(boat, 0.62, 0.44, dx: -6, dy: 4)
+    /// 按住時烤黃的那一塊：順著身體斜一點的橢圓，rx、ry 是半徑
+    static func heat(_ rx: CGFloat, _ ry: CGFloat) -> Path {
+        Path(ellipseIn: CGRect(x: -rx, y: -ry, width: rx * 2, height: ry * 2))
+            .applying(CGAffineTransform(translationX: 196, y: 214).rotated(by: 0.22))
+    }
 }
 
 /// 從正上方順時針跑的橢圓圈
@@ -272,7 +288,8 @@ struct PotatoSeal: View {
 }
 
 /// 按住土裡那顆地瓜一秒半，外圈跑滿就記一節。放開就縮回去。
-/// 這是整個 app 唯一的核心動作，刻意要「按住」而不是「點一下」。按著的時候地瓜慢慢脹大。
+/// 這是整個 app 唯一的核心動作，刻意要「按住」而不是「點一下」。按著的時候地瓜慢慢脹大、肚子烤黃，
+/// 周圍有光條聚過來；按滿炸開一下（特效在 HoldFX.swift）。
 struct HoldButton: View {
     /// 只給讀屏
     var hint: String
@@ -289,27 +306,33 @@ struct HoldButton: View {
     /// 按滿了：換成「記好了」之前外圈停在滿的，不閃回空圈
     @State private var full = false
     @State private var resetTask: Task<Void, Never>? = nil
+    /// 按滿那一刻：炸開從這裡算時間，收完清掉（清掉畫面才停下來不再重畫）
+    @State private var burstTime: Date? = nil
+    @State private var burstTask: Task<Void, Never>? = nil
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var scheme
 
     private static let duration: TimeInterval = 1.5
     private static let resetDuration: TimeInterval = 0.25
-    /// 按滿時脹大多少
-    private static let swell: CGFloat = 0.08
     private var duration: TimeInterval { HoldButton.duration }
     private var resetDuration: TimeInterval { HoldButton.resetDuration }
 
     var body: some View {
-        TimelineView(.animation(paused: startTime == nil && releaseTime == nil)) { timeline in
+        TimelineView(.animation(paused: startTime == nil && releaseTime == nil && burstTime == nil)) { timeline in
             let p = progress(at: timeline.date)
+            // 粒子照這個時間動。取餘數讓數字保持小，三角函數才準
+            let clock = timeline.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1000)
+            let tb = burstTime.map { max(0, timeline.date.timeIntervalSince($0)) }
+            let shake = reduceMotion || done ? CGSize.zero : HoldFX.tremble(p: Double(p), clock: clock)
             PotatoBody(fill: pressing && !done ? Theme.strong : Theme.accent, ring: done ? 1 : p,
-                       ringColor: Theme.potatoRing(scheme), open: done ? 1 : 0, written: back) {
+                       ringColor: Theme.potatoRing(scheme), open: done ? 1 : 0, written: back,
+                       heat: done ? 1 : p) {
                 ZStack {
                     Text("按住")
                         .domyType(Ty.title1)
                         .tracking(2)
                         .foregroundStyle(Theme.onAccent)
-                        .opacity(done ? 0 : 1)
+                        .opacity(done ? 0 : HoldFX.labelOpacity(Double(p)))
                     Text("你回來了")
                         .domyType(Ty.title3)
                         .lineLimit(1)
@@ -321,8 +344,20 @@ struct HoldButton: View {
                         .opacity(done && back ? 1 : 0)
                 }
             }
-            .scaleEffect(reduceMotion || done ? 1 : 1 + HoldButton.swell * p)
+            .scaleEffect(reduceMotion || done ? 1 : CGFloat(HoldFX.swell(Double(p))))
+            .offset(shake)
             .animation(reduceMotion ? nil : Feel.open, value: done)
+            // 特效不跟著地瓜脹大、發抖：聚氣墊在後面，炸開蓋在上面。沒在按、沒在炸就不放畫布
+            .background {
+                if !done && !reduceMotion && p > 0 {
+                    HoldFXCanvas(layer: .charge, p: Double(p), clock: clock, tb: nil, reduceMotion: false)
+                }
+            }
+            .overlay {
+                if let tb {
+                    HoldFXCanvas(layer: .burst, p: 1, clock: clock, tb: tb, reduceMotion: reduceMotion)
+                }
+            }
         }
         .animation(Feel.press, value: pressing)
         .contentShape(Ellipse())
@@ -385,9 +420,21 @@ struct HoldButton: View {
         releaseTime = nil
         releaseProgress = 0
         full = true
+        startBurst()
         onComplete()
         // 沒記成（按鈕還在）就放回去
         scheduleResetEnd()
+    }
+
+    /// 炸開：記下起點，收完把時間清掉
+    private func startBurst() {
+        burstTask?.cancel()
+        burstTime = Date()
+        burstTask = Task {
+            try? await Task.sleep(for: .seconds(HoldFX.burstDuration + 0.05))
+            guard !Task.isCancelled else { return }
+            burstTime = nil
+        }
     }
 }
 

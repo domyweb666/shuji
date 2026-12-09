@@ -1,0 +1,378 @@
+<!doctype html>
+<html lang="zh-Hant">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>薯記 按住特效原型</title>
+<style>
+  body { margin: 0; font-family: -apple-system, "PingFang TC", "Microsoft JhengHei", sans-serif; background: #e9e9ec; color: #222; }
+  .wrap { display: flex; flex-wrap: wrap; gap: 24px; padding: 20px; align-items: flex-start; }
+  .phone { width: 390px; height: 560px; border-radius: 28px; overflow: hidden; position: relative; touch-action: none; user-select: none; -webkit-user-select: none; }
+  [hidden] { display: none !important; }
+  canvas { display: block; }
+  .side { max-width: 420px; font-size: 15px; line-height: 1.7; }
+  .side h1 { font-size: 20px; margin: 0 0 8px; }
+  .side label { display: block; margin: 6px 0; }
+  button { font-size: 15px; padding: 8px 14px; border-radius: 12px; border: 0; background: #8B5A71; color: #fff; }
+  .strip { display: grid; grid-template-columns: repeat(6, 250px); gap: 6px; padding: 12px; }
+  .strip figure { margin: 0; font-size: 12px; text-align: center; }
+  .strip canvas { border-radius: 10px; }
+</style>
+<body>
+<div id="live" class="wrap">
+  <div class="phone" id="phone"><canvas id="cv"></canvas></div>
+  <div class="side">
+    <h1>按住地瓜 1.5 秒</h1>
+    <div>用滑鼠或手指按住地瓜。中途放開會縮回去，按滿會炸開。</div>
+    <div style="margin-top:10px"><b>強度</b></div>
+    <label><input type="radio" name="style" value="calm"> 收斂（上一版）</label>
+    <label><input type="radio" name="style" value="bold"> 加強</label>
+    <label><input type="radio" name="style" value="wild" checked> 全開（app 用這個）</label>
+    <div style="margin-top:10px"><b>其他</b></div>
+    <label><input type="checkbox" id="dark"> 深色</label>
+    <label><input type="checkbox" id="slow"> 慢動作（四分之一速）</label>
+    <label><input type="checkbox" id="reduce"> 減少動態效果</label>
+    <button id="again">再來一次</button>
+  </div>
+</div>
+<div id="strip" class="strip" hidden></div>
+<script>
+"use strict";
+// 這支原型的 drawCharge／drawBurst／tremble／labelOpacity 跟 Shuji/Views/HoldFX.swift 是同一組算式，
+// 烤黃那塊（drawWhole 的 heat）對 HoldButton.swift 的 BShape.heat。改一邊要改另一邊。
+// 看定格總覽：網址後面加 ?strip=1（深色再加 &dark=1，強度加 &style=calm／bold／wild）。
+
+const RX = 126, RY = 68;            // 外圈橢圓半徑（點）
+const DURATION = 1.5, RESET = 0.25;
+
+/// 三種強度，對 HoldFX.swift 的 Tune。
+/// sparks 光條幾根、sparkLen 長度倍數、sparkW 粗細倍數、sparkFar 從多遠射進來、white 光條用純白、dust 塵點幾顆、
+/// shake 發抖幾點、swell 脹大多少、over 最後兩成再多脹多少、
+/// beams 光束幾道、beamGo 飛多遠、beamLen 多長、beamW 多寬、disc 色塊擴多大、chips 碎屑幾片、chipGo 碎屑飛多遠倍數、
+/// flash 以地瓜為中心閃一團白的濃度、burst 炸開幾秒收完
+const TUNE = {
+  calm: { sparks: 12, sparkLen: 1, sparkW: 1, sparkFar: 1, white: false, dust: 16, shake: 1.6, swell: 0.08, over: 0,
+          beams: 10, beamGo: 190, beamLen: 70, beamW: 12, disc: 70, chips: 14, chipGo: 1, flash: 0, burst: 0.6 },
+  bold: { sparks: 18, sparkLen: 1.7, sparkW: 1.4, sparkFar: 1.3, white: true, dust: 24, shake: 2.4, swell: 0.1, over: 0.08,
+          beams: 14, beamGo: 260, beamLen: 130, beamW: 22, disc: 100, chips: 24, chipGo: 1.4, flash: 0, burst: 0.7 },
+  wild: { sparks: 26, sparkLen: 2.4, sparkW: 1.8, sparkFar: 1.6, white: true, dust: 34, shake: 3.2, swell: 0.12, over: 0.14,
+          beams: 18, beamGo: 340, beamLen: 200, beamW: 34, disc: 140, chips: 40, chipGo: 1.9, flash: 0.35, burst: 0.8 },
+};
+/// 按到 p 的時候地瓜脹多大
+function swell(p, k) { const o = clamp01((p - 0.8) / 0.2); return 1 + k.swell * p + k.over * o * o; }
+
+function palette(dark) {
+  return dark ? {
+    soil: "#5A3D27", accent: "#D7A3BB", strong: "#E7C0D1", onAccent: "#2A1520", ring: "rgb(255,226,196)",
+    bright: "#D9A7BD"
+  } : {
+    soil: "#B88A63", accent: "#8B5A71", strong: "#74485D", onAccent: "#FFFFFF", ring: "rgb(255,236,214)",
+    bright: "#D9A7BD"
+  };
+}
+const BAKED = { rim: "#FFECD6", flesh: "#F0A23A", core: "#FFD27A", line: "#C97A1E" };
+
+// ---------- 跟 Swift 共用的算式 ----------
+function rnd(i, k) { const x = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return x - Math.floor(x); }
+function clamp01(x) { return Math.max(0, Math.min(1, x)); }
+function easeOut(x) { const y = 1 - clamp01(x); return 1 - y * y * y; }
+function lerp(a, b, t) { return a + (b - a) * t; }
+/// 外圈再往外 d 點、角度 a 的位置
+function onRing(a, d) { return [Math.cos(a) * (RX + d), Math.sin(a) * (RY + d)]; }
+
+/// 按住的時候：塵點慢慢往地瓜聚、短光條一根一根射進來。p 越大越多、越長
+function drawCharge(g, p, clock, c, k) {
+  if (p <= 0.001) return;
+  // 塵點
+  for (let j = 0; j < k.dust; j++) {
+    const period = 1.1 + 0.9 * rnd(j, 11);
+    const ph = clock / period + rnd(j, 12);
+    const cyc = Math.floor(ph), u = ph - cyc;
+    const a = 2 * Math.PI * rnd(j * 17 + cyc, 13) + 0.6 * u;
+    const d = lerp(110 - 40 * rnd(j, 14), 14, u * u);
+    const r = 1.2 + 1.6 * rnd(j, 15);
+    const alpha = 0.6 * Math.sin(Math.PI * u) * clamp01(p * 4);
+    const [x, y] = onRing(a, d);
+    g.globalAlpha = alpha;
+    g.fillStyle = j % 3 === 0 ? BAKED.core : c.ring;
+    g.beginPath(); g.arc(x, y, r, 0, 2 * Math.PI); g.fill();
+  }
+  // 光條
+  const n = k.sparks;
+  g.lineCap = "round";
+  for (let i = 0; i < n; i++) {
+    const gate = 0.04 + 0.5 * i / n;
+    if (p <= gate) continue;
+    const period = 0.42 + 0.3 * rnd(i, 1);
+    const ph = clock / period + rnd(i, 2);
+    const cyc = Math.floor(ph), u = ph - cyc;
+    const a = 2 * Math.PI * rnd(i * 31 + cyc, 3);
+    const d = lerp((52 + 30 * rnd(i + cyc, 4)) * k.sparkFar, 5, u * u);
+    const len = (6 + 14 * p) * (0.6 + 0.8 * rnd(i, 5)) * (1 - 0.5 * u) * k.sparkLen;
+    const alpha = Math.pow(Math.sin(Math.PI * u), 0.7) * clamp01((p - gate) * 8);
+    const [x0, y0] = onRing(a, d), [x1, y1] = onRing(a, d + len);
+    g.globalAlpha = alpha;
+    g.strokeStyle = i % 4 === 1 ? BAKED.core : k.white ? "#FFFFFF" : c.ring;
+    g.lineWidth = (2 + 1.5 * p) * k.sparkW;
+    g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke();
+  }
+  g.globalAlpha = 1;
+}
+
+/// 按滿那一下：色塊閃三格變成一圈往外擴、光束射出去、碎屑飛開。tb 是按滿後過了幾秒，k.burst 秒收完
+function drawBurst(g, tb, c, reduce, k) {
+  if (tb < 0 || tb >= k.burst) return;
+  if (reduce) {
+    // 減少動態：只有一圈原地淡掉
+    g.globalAlpha = 0.8 * (1 - tb / k.burst);
+    g.strokeStyle = c.ring; g.lineWidth = 6;
+    g.beginPath(); g.ellipse(0, 0, RX + 8, RY + 8, 0, 0, 2 * Math.PI); g.stroke();
+    g.globalAlpha = 1;
+    return;
+  }
+  // 色塊：先實心，再中間挖洞變成一圈
+  // 以地瓜為中心閃一團白，往外淡掉（只有全開有）
+  if (k.flash > 0 && tb < 0.12) {
+    const glow = g.createRadialGradient(0, 0, 0, 0, 0, 340);
+    glow.addColorStop(0, "rgba(255,255,255," + (k.flash * (1 - tb / 0.12)) + ")");
+    glow.addColorStop(1, "rgba(255,255,255,0)");
+    g.globalAlpha = 1;
+    g.fillStyle = glow; g.beginPath(); g.arc(0, 0, 340, 0, 2 * Math.PI); g.fill();
+  }
+  const grow = easeOut(tb / 0.45);
+  const outer = lerp(6, k.disc, grow);
+  const hole = tb < 0.1 ? 0 : 0.96 * easeOut((tb - 0.1) / 0.3);
+  const fade = tb < 0.3 ? 1 : 1 - clamp01((tb - 0.3) / 0.25);
+  g.globalAlpha = fade;
+  g.fillStyle = tb < 0.06 ? c.ring : tb < 0.12 ? BAKED.core : tb < 0.2 ? c.bright : c.ring;
+  g.beginPath();
+  g.ellipse(0, 0, RX + outer, RY + outer, 0, 0, 2 * Math.PI);
+  if (hole > 0) g.ellipse(0, 0, (RX + outer) * hole, (RY + outer) * hole, 0, 0, 2 * Math.PI);
+  g.fill("evenodd");
+  // 光束：裡窄外寬的楔形
+  const bk = clamp01(tb / (0.35 * k.burst / 0.6));
+  if (bk < 1) {
+    const beams = k.beams;
+    for (let i = 0; i < beams; i++) {
+      const a = 2 * Math.PI * (i + 0.6 * rnd(i, 7)) / beams;
+      const d0 = 10 + k.beamGo * easeOut(bk) * (0.7 + 0.6 * rnd(i, 8));
+      const len = k.beamLen * (1 - bk) + 8;
+      const w = (k.beamW * (1 - bk) + 2) * (0.6 + 0.8 * rnd(i, 9));
+      const [x0, y0] = onRing(a, d0), [x1, y1] = onRing(a, d0 + len);
+      const dx = x1 - x0, dy = y1 - y0, L = Math.hypot(dx, dy) || 1;
+      const nx = -dy / L, ny = dx / L;
+      g.globalAlpha = 1 - bk * bk;
+      g.fillStyle = i % 4 === 1 ? BAKED.core : i % 5 === 2 ? c.bright : c.ring;
+      g.beginPath();
+      g.moveTo(x0 + nx * 1.5, y0 + ny * 1.5);
+      g.lineTo(x1 + nx * w, y1 + ny * w);
+      g.lineTo(x1 - nx * w, y1 - ny * w);
+      g.lineTo(x0 - nx * 1.5, y0 - ny * 1.5);
+      g.closePath(); g.fill();
+    }
+  }
+  // 碎屑
+  const q = tb / k.burst;
+  for (let j = 0; j < k.chips; j++) {
+    const a = 2 * Math.PI * rnd(j, 21);
+    const d = 10 + (70 + 90 * rnd(j, 22)) * k.chipGo * easeOut(q);
+    const [x, y0] = onRing(a, d);
+    const y = y0 + 90 * q * q;
+    const s = 2.5 + 3 * rnd(j, 23);
+    g.globalAlpha = 1 - q;
+    g.fillStyle = j % 3 === 0 ? BAKED.flesh : j % 3 === 1 ? BAKED.core : c.ring;
+    g.save(); g.translate(x, y); g.rotate(a + q * 6); g.fillRect(-s, -s, s * 2, s * 2); g.restore();
+  }
+  g.globalAlpha = 1;
+}
+
+/// 按到後面地瓜微微發抖
+function tremble(p, clock, k) {
+  const amp = k.shake * clamp01((p - 0.55) / 0.45);
+  return [amp * Math.sin(clock * 47), amp * Math.cos(clock * 53)];
+}
+/// 「按住」兩個字什麼時候淡掉
+function labelOpacity(p) { return 1 - clamp01((p - 0.1) / 0.35); }
+
+// ---------- 地瓜（照 HoldButton.swift 的 BShape） ----------
+function curves(g, pts) {
+  g.moveTo(pts[0][0], pts[0][1]);
+  for (let i = 1; i + 2 < pts.length; i += 3) g.bezierCurveTo(pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1], pts[i + 2][0], pts[i + 2][1]);
+  g.closePath();
+}
+const BODY = [[66, 206], [88, 164], [146, 154], [200, 168], [254, 182], [300, 222], [326, 254], [296, 262], [250, 270], [198, 262], [140, 256], [88, 240], [66, 206]];
+const SHADE = [[326, 254], [296, 262], [250, 270], [198, 262], [140, 256], [88, 240], [66, 206], [100, 232], [150, 242], [200, 246], [250, 250], [296, 246], [326, 254]];
+const BOAT = [[60, 210], [94, 170], [150, 160], [198, 168], [254, 178], [304, 222], [330, 256], [294, 266], [248, 276], [196, 270], [130, 264], [80, 240], [60, 210]];
+
+function drawWhole(g, fill, c, heat) {
+  g.strokeStyle = c.ring; g.lineCap = "round";
+  g.globalAlpha = 0.85; g.lineWidth = 3;
+  g.beginPath(); g.moveTo(116, 182); g.bezierCurveTo(126, 150, 152, 136, 150, 106); g.stroke();
+  g.globalAlpha = 1;
+  g.fillStyle = fill; g.beginPath(); curves(g, BODY); g.fill();
+  // 熱：從肚子中間烤出來的橘黃，按滿剛好佔滿整顆
+  if (heat > 0.001) {
+    const e = heat;
+    g.save();
+    g.beginPath(); curves(g, BODY); g.clip();
+    g.fillStyle = BAKED.flesh;
+    g.beginPath(); g.ellipse(196, 214, 150 * e, 64 * e, 0.22, 0, 2 * Math.PI); g.fill();
+    g.fillStyle = BAKED.core;
+    g.beginPath(); g.ellipse(196, 214, 104 * e, 40 * e, 0.22, 0, 2 * Math.PI); g.fill();
+    g.restore();
+  }
+  g.fillStyle = "rgba(0,0,0,0.2)"; g.beginPath(); curves(g, SHADE); g.fill();
+  g.strokeStyle = "rgba(255,255,255,0.3)"; g.lineWidth = 9;
+  g.beginPath(); g.moveTo(112, 184); g.bezierCurveTo(140, 166, 200, 164, 236, 186); g.stroke();
+  g.strokeStyle = c.ring; g.globalAlpha = 0.75; g.lineWidth = 2.5;
+  for (const q of [[146, 252, 142, 266, 134, 280], [224, 262, 228, 274, 236, 284], [276, 220, 286, 212, 298, 210]]) {
+    g.beginPath(); g.moveTo(q[0], q[1]); g.quadraticCurveTo(q[2], q[3], q[4], q[5]); g.stroke();
+  }
+  g.globalAlpha = 1;
+}
+
+function shrunk(g, sx, sy, dx, dy, color) {
+  g.save();
+  g.translate(196 + dx, 222 + dy); g.scale(sx, sy); g.translate(-196, -222);
+  g.fillStyle = color; g.beginPath(); curves(g, BOAT); g.fill();
+  g.restore();
+}
+function drawOpen(g, fill, c) {
+  g.strokeStyle = c.ring; g.lineWidth = 5; g.lineCap = "round";
+  for (const x of [158, 196, 234]) {
+    const top = x === 196 ? 150 : 156;
+    g.beginPath(); g.moveTo(x, top);
+    g.quadraticCurveTo(x - 10, top - 11, x, top - 22);
+    g.quadraticCurveTo(x + 10, top - 33, x, top - 44); g.stroke();
+  }
+  g.fillStyle = fill; g.beginPath(); curves(g, BOAT); g.fill();
+  g.fillStyle = "rgba(0,0,0,0.2)"; g.beginPath(); curves(g, BOAT); g.fill();
+  shrunk(g, 0.93, 0.8, 0, 0, BAKED.rim);
+  shrunk(g, 0.86, 0.66, 0, 0, BAKED.flesh);
+  shrunk(g, 0.62, 0.44, -6, 4, BAKED.core);
+  g.strokeStyle = BAKED.line; g.globalAlpha = 0.6; g.lineWidth = 3;
+  for (const q of [[162, 218, 176, 224, 190, 220], [196, 226, 210, 232, 226, 228], [178, 236, 190, 240, 202, 237]]) {
+    g.beginPath(); g.moveTo(q[0], q[1]); g.quadraticCurveTo(q[2], q[3], q[4], q[5]); g.stroke();
+  }
+  g.globalAlpha = 1;
+}
+
+/// 一格畫面。s：{p, clock, pressing, done, openK(0..1 剝開程度), tb(按滿後秒數或 -1), dark, reduce}
+function drawScene(g, W, H, cx, cy, s) {
+  const c = palette(s.dark);
+  const k = TUNE[s.style] || TUNE.calm;
+  g.fillStyle = c.soil; g.fillRect(0, 0, W, H);
+  g.save();
+  g.translate(cx, cy);
+  const motion = !s.reduce;
+  // 按住的聚氣在地瓜後面
+  if (motion && !s.done) drawCharge(g, s.p, s.clock, c, k);
+  // 地瓜
+  g.save();
+  const [tx, ty] = motion && !s.done ? tremble(s.p, s.clock, k) : [0, 0];
+  g.translate(tx, ty);
+  const sc = s.done || s.reduce ? 1 + 0.06 * (1 - s.openK) * (s.done ? 1 : 0) : swell(s.p, k);
+  g.scale(sc, sc);
+  // 外圈
+  if (s.openK < 1) {
+    g.globalAlpha = 0.45 * (1 - s.openK); g.strokeStyle = c.ring; g.lineWidth = 3.5;
+    g.beginPath(); g.ellipse(0, 0, RX, RY, 0, 0, 2 * Math.PI); g.stroke();
+    g.globalAlpha = 1 - s.openK; g.lineWidth = 7; g.lineCap = "round";
+    const pr = s.done ? 1 : s.p;
+    if (pr > 0) { g.beginPath(); g.ellipse(0, 0, RX, RY, 0, -Math.PI / 2, -Math.PI / 2 + 2 * Math.PI * pr); g.stroke(); }
+    g.globalAlpha = 1;
+  }
+  g.save();
+  g.scale(0.84, 0.84); g.translate(-194, -222);
+  const fill = s.pressing && !s.done ? c.strong : c.accent;
+  if (s.openK < 1) { g.globalAlpha = 1 - s.openK; drawWhole(g, fill, c, s.done ? 1 : s.p); }
+  if (s.openK > 0) { g.globalAlpha = s.openK; drawOpen(g, c.accent, c); }
+  g.globalAlpha = 1;
+  g.restore();
+  if (!s.done) {
+    g.globalAlpha = labelOpacity(s.p);
+    g.fillStyle = c.onAccent; g.font = "700 28px -apple-system, 'PingFang TC', 'Microsoft JhengHei', sans-serif";
+    g.textAlign = "center"; g.textBaseline = "middle";
+    g.fillText("按 住", 0, 0);
+    g.globalAlpha = 1;
+  }
+  g.restore();
+  // 炸開蓋在地瓜上面
+  if (s.tb >= 0) drawBurst(g, s.tb, c, s.reduce, k);
+  g.restore();
+}
+
+// ---------- 定格總覽：?strip=1 ----------
+const qs = new URLSearchParams(location.search);
+function setup(canvas, w, h) {
+  const dpr = window.devicePixelRatio || 1;
+  canvas.width = w * dpr; canvas.height = h * dpr;
+  canvas.style.width = w + "px"; canvas.style.height = h + "px";
+  const g = canvas.getContext("2d"); g.scale(dpr, dpr); return g;
+}
+if (qs.get("strip")) {
+  document.getElementById("live").hidden = true;
+  const strip = document.getElementById("strip"); strip.hidden = false;
+  const dark = qs.get("dark") === "1";
+  const style = qs.get("style") || "wild";
+  const frames = [];
+  for (const p of [0.08, 0.25, 0.45, 0.65, 0.85, 1.0]) frames.push({ label: "按住 " + Math.round(p * 100) + "%", s: { p, clock: 3 + p * DURATION, pressing: true, done: false, openK: 0, tb: -1, dark, style } });
+  for (const tb of [0.02, 0.08, 0.15, 0.24, 0.36, 0.52]) frames.push({ label: "按滿後 " + tb.toFixed(2) + " 秒", s: { p: 1, clock: 5, pressing: false, done: true, openK: clamp01(tb / 0.18), tb, dark, style } });
+  for (const f of frames) {
+    const fig = document.createElement("figure");
+    const cv = document.createElement("canvas");
+    const g = setup(cv, 250, 250);
+    g.scale(250 / 440, 250 / 440);
+    drawScene(g, 440, 440, 220, 230, f.s);
+    fig.appendChild(cv);
+    const cap = document.createElement("figcaption"); cap.textContent = f.label; fig.appendChild(cap);
+    strip.appendChild(fig);
+  }
+} else {
+  // ---------- 可以按的版本 ----------
+  const W = 390, H = 560, CX = 195, CY = 330;
+  const cv = document.getElementById("cv");
+  const g = setup(cv, W, H);
+  const $ = id => document.getElementById(id);
+  let scaled = 0, last = performance.now();
+  let start = null, release = null, releaseP = 0, done = false, doneAt = null, pressing = false;
+  function hit(e) {
+    const r = cv.getBoundingClientRect();
+    const x = (e.clientX - r.left - CX) / RX, y = (e.clientY - r.top - CY) / RY;
+    return x * x + y * y <= 1.1;
+  }
+  cv.addEventListener("pointerdown", e => {
+    if (done || !hit(e)) return;
+    try { cv.setPointerCapture(e.pointerId); } catch (_) {}
+    pressing = true; start = scaled; release = null;
+  });
+  function up() {
+    if (!pressing) return;
+    pressing = false;
+    if (start !== null) { releaseP = Math.min(1, (scaled - start) / DURATION); release = scaled; start = null; }
+  }
+  cv.addEventListener("pointerup", up); cv.addEventListener("pointercancel", up);
+  $("again").onclick = () => { done = false; doneAt = null; start = null; release = null; pressing = false; };
+  function tick(now) {
+    const dt = (now - last) / 1000; last = now;
+    scaled += dt * ($("slow").checked ? 0.25 : 1);
+    let p = 0;
+    if (start !== null) {
+      p = Math.min(1, (scaled - start) / DURATION);
+      if (p >= 1) { done = true; doneAt = scaled; start = null; pressing = false; }
+    } else if (release !== null) {
+      p = releaseP * (1 - Math.min(1, (scaled - release) / RESET));
+      if (p <= 0) release = null;
+    }
+    const tb = done && doneAt !== null ? scaled - doneAt : -1;
+    drawScene(g, W, H, CX, CY, {
+      p: done ? 1 : p, clock: scaled, pressing, done, openK: done ? clamp01(tb < 0 ? 1 : tb / 0.18) : 0,
+      tb, dark: $("dark").checked, reduce: $("reduce").checked,
+      style: document.querySelector("input[name=style]:checked").value
+    });
+    requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+}
+</script>
+</body>
+</html>
