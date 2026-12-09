@@ -5,6 +5,8 @@ import UIKit
 
 /// 顏色對比用 WCAG 2.x 相對亮度公式算（多米 iOS 開發準則 3-34）。
 /// 改善項目第 10 項的每個數字：圖形、元件邊界 3:1，17pt 以下的字 4.5:1。色值一改就重跑。
+/// @MainActor：ChipFlow、DayCountPicker、UnfitSheet 是 View，它們的 static 在主執行緒上
+@MainActor
 final class ContrastTests: XCTestCase {
 
     // MARK: 工具

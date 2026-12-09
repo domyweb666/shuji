@@ -21,8 +21,9 @@ struct LogNodeIntent: AppIntent {
         if id == nil {
             let open = store.loggableHabits.map(HabitEntity.init)
             if open.count > 1 {
-                let picked = try await $habit.requestDisambiguation(among: open.map { Optional($0) },
-                                                                    dialog: IntentDialog("要記哪個？"))
+                // 參數是可選的：系統的簽名不管是收 [HabitEntity?] 還是 [HabitEntity]，這樣寫都對得上
+                let picked: HabitEntity? = try await $habit.requestDisambiguation(among: open,
+                                                                                  dialog: IntentDialog("要記哪個？"))
                 id = picked?.id
             }
         }

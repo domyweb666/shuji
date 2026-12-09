@@ -18,7 +18,7 @@ struct PlantFlow: View {
     var onDone: () -> Void = {}
     @State private var model = TalkModel()
     /// 有值就是自己填那兩格；答過的、第 1 步打的字帶過去（第 2 項改法 1、2、5）
-    @State private var seed: TalkModel.ManualSeed?
+    @State private var seed: TalkModel.ManualSeed? = nil
     @State private var loaded = false
     @State private var showRestore = false
 

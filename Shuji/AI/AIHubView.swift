@@ -15,7 +15,7 @@ struct AIHubView: View {
     @State private var shopping = false
     @State private var opened = false
     /// 連線中的那一次，按「取消」就停掉
-    @State private var job: Task<Void, Never>?
+    @State private var job: Task<Void, Never>? = nil
     /// 第幾次連。取消之後晚收尾的那一次不要把新的「連線中⋯」關掉
     @State private var attempt = 0
     @FocusState private var typing: Bool
