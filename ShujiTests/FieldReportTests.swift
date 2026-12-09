@@ -92,7 +92,8 @@ final class FieldReportTests: XCTestCase {
         var p = Plot(planted: T.adding(-20))
         p.fill(to: T)
         XCTAssertEqual(p.cards.week?.rows.count, 3)
-        XCTAssertEqual(p.cards.week?.from, "三週前")
+        // 這週算第 0 週，三條直條最左邊是兩週前（改版跟「七週前」同一個算法）
+        XCTAssertEqual(p.cards.week?.from, "二週前")
     }
 
     // MARK: 哪幾天常漏掉
