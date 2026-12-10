@@ -5,7 +5,7 @@ import SwiftUI
 /// 收掉就當作不說，同一段不再問。卡照內容高，標題 title2 置中。
 /// 說了理由、還沒想過不順的時候怎麼辦，就接著問要不要幫忙想（QC-0011）；
 /// 按「幫我想」同一張卡換成不順的時候的內容，不疊卡。
-/// 卡上不寫「你回來了」：記好的地瓜肉心上已經寫了（同一刻出現，改這一處最保守）。
+/// 卡上不寫「你回來了」：記好的地瓜肉心上已經打勾了，不再多一句（2026-12-10 肉心的字改成打勾）。
 struct BackSheet: View {
     @Environment(Store.self) private var store
     @Environment(\.dismiss) private var dismiss

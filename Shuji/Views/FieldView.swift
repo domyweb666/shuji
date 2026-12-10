@@ -40,6 +40,7 @@ struct FieldView: View {
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
+                if let e = store.state.fieldEstimate(today: t) { estimateCard(e) }
                 switch side {
                 case .month: monthSide
                 case .charts: chartSide
@@ -70,6 +71,7 @@ struct FieldView: View {
                     .foregroundStyle(Theme.fg)
                     .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 0)
+                achievementButton
                 basketButton
             }
             // 兩個以上習慣才寫是哪一個
@@ -82,6 +84,20 @@ struct FieldView: View {
         }
         // DomyScreen 沒有標題時頂端只留 8，這裡補到 pageTop
         .padding(.top, Theme.pageTop - Sp.s2)
+    }
+
+    /// 成就：圓的小鈕，在竹籃左邊
+    private var achievementButton: some View {
+        Button { store.route = [.achievements] } label: {
+            Image(systemName: "trophy")
+                .font(Ty.callout.font)
+                .foregroundStyle(Theme.fg)
+                .frame(width: Sz.touch, height: Sz.touch)
+                .background(Theme.surface, in: Circle())
+                .contentShape(Circle())
+        }
+        .buttonStyle(DomyPressStyle())
+        .accessibilityLabel("成就，解鎖了 \(store.achievements.count) 個")
     }
 
     /// 竹籃、排隊、種到一半的都在裡面。膠囊先不放數字（多米定）
@@ -98,6 +114,60 @@ struct FieldView: View {
         }
         .buttonStyle(DomyPressStyle())
         .accessibilityLabel("竹籃與排隊")
+    }
+
+    // MARK: 預計
+
+    /// 預計幾天、現在第幾天、記了幾節、大概哪天走完，加兩句現在這段的分析（多米 2026-12-10）
+    private func estimateCard(_ e: FieldEstimate) -> some View {
+        Card {
+            VStack(alignment: .leading, spacing: Sp.s3) {
+                HStack(alignment: .firstTextBaseline, spacing: Sp.s2) {
+                    Text("第 \(e.dayNumber) 天")
+                        .domyType(Ty.title2)
+                        .monospacedDigit()
+                        .foregroundStyle(Theme.fg)
+                        .contentTransition(.numericText())
+                    Text(e.stageName)
+                        .domyType(Ty.footnote)
+                        .fontWeight(.semibold)
+                        .foregroundStyle(Theme.strong)
+                        .padding(.horizontal, Sp.s2)
+                        .padding(.vertical, Sp.s1 / 2)
+                        .background(Theme.soft, in: Capsule())
+                    Spacer(minLength: 0)
+                    Text(e.guessed ? "預計約 \(e.total) 天" : "預計 \(e.total) 天")
+                        .domyType(Ty.subheadline)
+                        .monospacedDigit()
+                        .foregroundStyle(Theme.fg2)
+                }
+                VStack(alignment: .leading, spacing: Sp.s2) {
+                    FillBar(value: max(e.progress, 0.02), color: Theme.accent, height: Sp.s2)
+                    HStack {
+                        Text("記了 \(e.done) 節")
+                        Spacer(minLength: 0)
+                        if let f = e.finish {
+                            Text("照最近的速度，大概 \(f.short) 走完")
+                        } else if e.done >= e.total {
+                            Text("走完了")
+                        }
+                    }
+                    .domyType(Ty.footnote)
+                    .monospacedDigit()
+                    .foregroundStyle(Theme.fg2)
+                }
+                VStack(alignment: .leading, spacing: Sp.s1) {
+                    Text(e.stageNote)
+                    Text(e.paceNote)
+                }
+                .domyType(Ty.subheadline)
+                .foregroundStyle(Theme.fg)
+                .fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(Sp.s4)
+        }
+        .accessibilityElement(children: .combine)
     }
 
     // MARK: 月曆

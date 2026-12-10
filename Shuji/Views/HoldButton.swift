@@ -10,7 +10,7 @@ struct PotatoBody<Label: View>: View {
     var ringColor: Color
     /// 記好了：1 是剝開，0 是原本的樣子
     var open: CGFloat = 0
-    /// 剝開的那塊上面要寫字：紋路不畫
+    /// 剝開的那塊上面有打勾：紋路不畫
     var written = false
     /// 按住的時候肚子烤黃到哪（0 到 1）
     var heat: CGFloat = 0
@@ -38,6 +38,11 @@ struct PotatoBody<Label: View>: View {
             }
             .frame(width: Self.ringSize.width, height: Self.ringSize.height)
             .opacity(1 - open)
+            if open > 0.01 {
+                SteamWisps(color: ringColor, active: open > 0.99)
+                    .frame(width: Self.drawSize.width, height: Self.drawSize.height)
+                    .opacity(open)
+            }
             PotatoArt(open: true, fill: fill, rim: ringColor, mud: mud, written: written)
                 .frame(width: Self.drawSize.width, height: Self.drawSize.height)
                 .opacity(open)
@@ -128,14 +133,7 @@ struct PotatoArt: View {
     }
 
     private func drawOpen(_ g: inout GraphicsContext) {
-        var steam = Path()
-        for x in [158.0, 196.0, 234.0] {
-            let top = x == 196 ? 150.0 : 156.0
-            steam.move(to: CGPoint(x: x, y: top))
-            steam.addQuadCurve(to: CGPoint(x: x, y: top - 22), control: CGPoint(x: x - 10, y: top - 11))
-            steam.addQuadCurve(to: CGPoint(x: x, y: top - 44), control: CGPoint(x: x + 10, y: top - 33))
-        }
-        g.stroke(steam, with: .color(rim), style: StrokeStyle(lineWidth: 5, lineCap: .round))
+        // 熱氣不畫在這裡：原本三條粗的 S 線多米嫌「有點鳥」（2026-12-10），改成 SteamWisps 慢慢往上飄
         g.fill(BShape.boat, with: .color(fill))
         g.fill(BShape.boat, with: .color(.black.opacity(0.2)))
         g.fill(BShape.cream, with: .color(Theme.bakedRim))
@@ -213,7 +211,7 @@ private enum BShape {
     static let cream = shrink(boat, 0.93, 0.8)
     /// 烤好的肉
     static let flesh = shrink(boat, 0.86, 0.66)
-    /// 黃色肉心，「你回來了」寫在這裡
+    /// 黃色肉心，記好了的打勾放在這裡
     static let core = shrink(boat, 0.62, 0.44, dx: -6, dy: 4)
     /// 按住時烤黃的那一塊：順著身體斜一點的橢圓，rx、ry 是半徑
     static func heat(_ rx: CGFloat, _ ry: CGFloat) -> Path {
@@ -295,7 +293,7 @@ struct HoldButton: View {
     var hint: String
     /// 今天記好了：同一顆地瓜烤好剝開，按了沒反應。用同一個 view，變形才接得起來
     var done = false
-    /// 今天是回來的那一節：剝開的地方寫「你回來了」，整天都在
+    /// 今天是回來的那一節：只差在讀屏說法，畫面跟平常一樣打勾
     var back = false
     var onComplete: () -> Void
 
@@ -325,7 +323,7 @@ struct HoldButton: View {
             let tb = burstTime.map { max(0, timeline.date.timeIntervalSince($0)) }
             let shake = reduceMotion || done ? CGSize.zero : HoldFX.tremble(p: Double(p), clock: clock)
             PotatoBody(fill: pressing && !done ? Theme.strong : Theme.accent, ring: done ? 1 : p,
-                       ringColor: Theme.potatoRing(scheme), open: done ? 1 : 0, written: back,
+                       ringColor: Theme.potatoRing(scheme), open: done ? 1 : 0, written: true,
                        heat: done ? 1 : p) {
                 ZStack {
                     Text("按住")
@@ -333,15 +331,15 @@ struct HoldButton: View {
                         .tracking(2)
                         .foregroundStyle(Theme.onAccent)
                         .opacity(done ? 0 : HoldFX.labelOpacity(Double(p)))
-                    Text("你回來了")
-                        .domyType(Ty.title3)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.6)
+                    // 記好了：黃色肉心上一個打勾。原本回來那天寫「你回來了」，多米說看不懂在幹嘛，改打勾（2026-12-10）
+                    Image(systemName: "checkmark")
+                        .domyType(Ty.title1)
+                        .fontWeight(.heavy)
                         .foregroundStyle(Theme.bakedInk)
-                        .frame(maxWidth: PotatoBody<EmptyView>.bodySize.width * 0.8)
                         // 放在黃色肉心正中間（B 的肉心比身體中心偏左下一點）
                         .offset(x: -3, y: 3) // domy-ignore: 插畫位置
-                        .opacity(done && back ? 1 : 0)
+                        .scaleEffect(done ? 1 : 0.4)
+                        .opacity(done ? 1 : 0)
                 }
             }
             .scaleEffect(reduceMotion || done ? 1 : CGFloat(HoldFX.swell(Double(p))))
@@ -383,7 +381,7 @@ struct HoldButton: View {
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(done ? (back ? "你回來了，今天記好了" : "今天記好了") : "按住一秒半，記一節")
+        .accessibilityLabel(done ? (back ? "接回來了，今天記好了" : "今天記好了") : "按住一秒半，記一節")
         // 地瓜大小固定，上面的「按住」最大到 xxxLarge（34），再大會撐出地瓜
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .accessibilityHint(done ? "" : hint)
@@ -459,5 +457,71 @@ extension EnvironmentValues {
     var potatoTrackHidden: Bool {
         get { self[PotatoTrackHiddenKey.self] }
         set { self[PotatoTrackHiddenKey.self] = newValue }
+    }
+}
+
+/// 烤好的地瓜冒的熱氣：三縷細細的煙從肉上面慢慢往上飄、越高越淡，彼此錯開不同步。
+/// 取代原本三條粗的 S 線（多米 2026-12-10：「三條熱氣線有點鳥」）。座標照 PotatoArt 的畫布。
+/// 減少動態時停在一格不動。
+struct SteamWisps: View {
+    var color: Color
+    /// 地瓜完全剝開才動；剝開到一半就畫靜態一格
+    var active = true
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// 三縷煙的起點 x、底部 y、各自的相位（畫布座標）
+    private static let wisps: [(x: Double, base: Double, phase: Double)] = [
+        (164, 166, 0.0), (198, 160, 0.37), (232, 168, 0.71),
+    ]
+    /// 一縷煙往上飄多高
+    private static let rise = 66.0
+    /// 一縷從冒出來到散掉幾秒
+    private static let cycle = 3.2
+
+    var body: some View {
+        let still = reduceMotion || !active
+        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: still)) { tl in
+            let t = still ? 1.1 : tl.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1000)
+            Canvas { ctx, size in
+                var g = ctx
+                let (s, a) = PotatoArt.fit(size, scale: 0.84)
+                g.translateBy(x: size.width / 2, y: size.height / 2)
+                g.scaleBy(x: s, y: s)
+                g.translateBy(x: -a.x, y: -a.y)
+                for w in Self.wisps { draw(&g, w, t: t) }
+            }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    /// 一縷煙：沿一條會左右擺的線往上，切成小段，各段照高度和這一輪的進度給透明度
+    private func draw(_ g: inout GraphicsContext, _ w: (x: Double, base: Double, phase: Double), t: Double) {
+        let u = (t / Self.cycle + w.phase).truncatingRemainder(dividingBy: 1)
+        // 這一輪煙頭飄到哪：從底部往上，整縷一起往上移、慢慢拉長
+        let head = 12 + Self.rise * u
+        let tail = max(0, head - 44)
+        let steps = 14
+        var prev: CGPoint? = nil
+        for i in 0...steps {
+            let k = Double(i) / Double(steps)
+            let h = tail + (head - tail) * k
+            // 越高擺越開，擺動隨時間往上流
+            let sway = (2 + h * 0.12) * sin(h * 0.11 - t * 2.4 + w.phase * 6)
+            let pt = CGPoint(x: w.x + sway, y: w.base - h)
+            if let p0 = prev {
+                var seg = Path()
+                seg.move(to: p0)
+                seg.addLine(to: pt)
+                // 剛冒出來淡、飄到半空最濃、越高越散；一輪的頭尾也淡進淡出
+                let alongHeight = max(0, 1 - h / (Self.rise + 12))
+                let inCycle = sin(Double.pi * u)
+                let fadeEnds = sin(Double.pi * k)
+                let alpha = 0.55 * alongHeight * inCycle * (0.35 + 0.65 * fadeEnds)
+                g.stroke(seg, with: .color(color.opacity(alpha)),
+                         style: StrokeStyle(lineWidth: 3.2 - 1.6 * h / Self.rise, lineCap: .round))
+            }
+            prev = pt
+        }
     }
 }

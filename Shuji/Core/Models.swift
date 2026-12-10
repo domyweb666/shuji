@@ -46,6 +46,8 @@ struct Habit: Codable, Equatable {
     var block: String
     /// 做完馬上給自己的小犒賞，記好時顯示
     var reward: String
+    /// 哪幾欄還是 app 自動補上的預設（HabitPresets.Field 的 rawValue）。自己挑過、寫過就拿掉（2026-12-10 起，舊資料是空）
+    var presets: [String] = []
 
     init(floor: String, trigger: String, planted: DayKey,
          travelFloor: String = "", obstacle: String = "", backup: String = "", why: String = "",
@@ -68,7 +70,7 @@ struct Habit: Codable, Equatable {
         self.reward = reward
     }
 
-    enum CodingKeys: String, CodingKey { case id, name, floor, trigger, travelFloor, obstacle, backup, why, planted, plantedAt, tz, estimatedDays, rival, block, reward }
+    enum CodingKeys: String, CodingKey { case id, name, floor, trigger, travelFloor, obstacle, backup, why, planted, plantedAt, tz, estimatedDays, rival, block, reward, presets }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -87,6 +89,7 @@ struct Habit: Codable, Equatable {
         rival = try c.decodeIfPresent(String.self, forKey: .rival) ?? ""
         block = try c.decodeIfPresent(String.self, forKey: .block) ?? ""
         reward = try c.decodeIfPresent(String.self, forKey: .reward) ?? ""
+        presets = try c.decodeIfPresent([String].self, forKey: .presets) ?? []
     }
 }
 

@@ -100,7 +100,7 @@ struct SettingsView: View {
 
     // MARK: 這個習慣
 
-    /// 沒有習慣時只留「跳過的理由」「AI」（03 第 1 項改法 4）
+    /// 沒有習慣時只留「跳過的理由」「成就」（03 第 1 項改法 4；AI 那列 2026-12-10 拿掉）
     private var habitSection: some View {
         DomySection {
             if let habit {
@@ -120,7 +120,9 @@ struct SettingsView: View {
                 }
             }
             RowSep()
-            pushRow("sparkles", "AI", value: AIClient.shared.bridge == nil ? Credits.shared.balanceText : "已連電腦") { store.route = [.ai] }
+            // 原本這裡是「AI」那一列，多米 2026-12-10 要拿掉、放於無形：AI 的建議混在我的習慣的選項裡，
+            // 連電腦、點數還是從對話規劃的「⋯」進得去。這格換成成就
+            pushRow("trophy", "成就", value: store.achievements.summary) { store.route = [.achievements] }
         }
     }
 
