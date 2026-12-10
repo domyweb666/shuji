@@ -23,6 +23,8 @@ enum Route: Hashable {
     case family
     case skipReasons
     case ai
+    /// 成就（2026-12-10）
+    case achievements
 }
 
 /// 整個 app 唯一的狀態容器。動作都在這裡，畫面只負責畫。
@@ -65,6 +67,8 @@ final class Store {
     private let fileURL: URL?
     /// 自動備份檔放哪（挖地瓜、還原之前會寫一份）。預設是 Documents，檔案 app 看得到。
     private let backupDir: URL?
+    /// 成就本（蔬菜家族共用元件，Achievements/VeggieAchievements.swift）。測試沒有存檔位置，只放記憶體
+    let achievements: VeggieAchievementBook
     @ObservationIgnored private var toastTask: Task<Void, Never>?
     @ObservationIgnored var onSaved: ((AppState, DayKey) -> Void)?
     /// 編號產生器（測試時換成固定的）
@@ -78,12 +82,20 @@ final class Store {
         self.timeZone = timeZone
         self.fileURL = fileURL
         self.backupDir = backupDir
+        self.achievements = VeggieAchievementBook(app: "shuji", all: ShujiAchievements.all,
+                                                  defaults: fileURL == nil ? nil : .standard)
         self.state = Store.load(from: fileURL)
         self.state.migrateFields()
         #if !DEBUG
         self.state.dayOffset = 0
         #endif
         endTravel()
+        syncAchievements()
+    }
+
+    /// 存檔後對一次成就：新達成的記下來、跳提示（第一次對只記不跳）
+    func syncAchievements() {
+        achievements.sync(earned: ShujiAchievements.earned(state, today: today), now: now())
     }
 
     /// 旅行中這個狀態拿掉了（2026-11-25，改成跳過一次）：還停在旅行中的舊資料補一筆結束
@@ -176,6 +188,7 @@ final class Store {
             }
         }
         onSaved?(state, today)
+        syncAchievements()
     }
 
     func exportJSON() -> String {
@@ -262,9 +275,12 @@ final class Store {
         if state.marks.last(where: { $0.kind.isReminder })?.kind == .remindOff { state.settings.check = true }
         state.justDug = nil
         vineGrow = false
-        state.habit = Habit(floor: floor, trigger: trigger, planted: t, id: makeID("hab"), plantedAt: st.at, tz: st.tz,
-                            estimatedDays: estimatedDays, rival: rival, block: block, reward: reward,
-                            name: name.trimmingCharacters(in: .whitespacesAndNewlines))
+        var fresh = Habit(floor: floor, trigger: trigger, planted: t, id: makeID("hab"), plantedAt: st.at, tz: st.tz,
+                          estimatedDays: estimatedDays, rival: rival, block: block, reward: reward,
+                          name: name.trimmingCharacters(in: .whitespacesAndNewlines))
+        // 一開始就全部設定好：規劃時沒想到的欄位照這類習慣補上預設，我的習慣頁點一下就能換（多米 2026-12-10）
+        HabitPresets.fillEmpty(&fresh)
+        state.habit = fresh
         if let i = state.queue.firstIndex(of: floor) { state.queue.remove(at: i) }
         save()
         show("種下去了。做完最小一步，就按住。")
@@ -524,7 +540,7 @@ final class Store {
 
     /// 要不要在回來卡後面問「下次怎麼辦」：還沒想過、最近兩週也沒問過
     var shouldOfferBackup: Bool {
-        guard let h = state.habit, h.backup.isEmpty else { return false }
+        guard let h = state.habit, !h.isOwn(.backup) else { return false }
         guard let last = UserDefaults.standard.string(forKey: Store.backupKey(h.id)).flatMap({ DayKey($0) }) else { return true }
         return abs(DayKey.days(from: last, to: today)) >= 14
     }
@@ -727,6 +743,10 @@ final class Store {
         guard var h = state.habit else { return }
         let before = h
         change(&h)
+        // 改過的欄位就是自己的了，不再算 app 補的預設
+        for f in HabitPresets.Field.allCases where before.presetValue(f) != h.presetValue(f) {
+            h.presets.removeAll { $0 == f.rawValue }
+        }
         state.habit = h
         let source = pendingVia ?? via
         pendingVia = nil
@@ -739,6 +759,16 @@ final class Store {
             }
         }
         save()
+    }
+
+    /// 我的習慣頁：從選項挑一個（或自己寫一句）。挑了跟預設一樣的也算自己選過
+    func setHabitField(_ f: HabitPresets.Field, _ value: String) {
+        let v = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !v.isEmpty else { return }
+        updateHabit {
+            $0.setPresetValue(f, v)
+            $0.presets.removeAll { $0 == f.rawValue }
+        }
     }
 
     func setTravel(_ on: Bool) {
@@ -767,6 +797,7 @@ final class Store {
     }
 
     func wipe() {
+        achievements.reset()
         state = AppState()
         save()
         page = 1

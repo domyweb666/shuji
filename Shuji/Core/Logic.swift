@@ -141,8 +141,11 @@ extension AppState {
         guard var h = habit else { return }
         if h.backup.isEmpty, !h.obstacle.isEmpty {
             h.backup = h.obstacle
-            habit = h
         }
+        // 2026-12-10 起：習慣的每一欄一開始就設定好。舊習慣空著的欄位補上預設，填過的不動
+        HabitPresets.fillEmpty(&h)
+        habit = h
+        for i in others.indices { HabitPresets.fillEmpty(&others[i]) }
     }
 
     /// 一次建好目前習慣的每一天（共用定義）

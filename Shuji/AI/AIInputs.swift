@@ -17,7 +17,7 @@ extension AppState {
     /// 種下去滿 7 天、「不順的時候」還空著：今天記好之後浮出「這週有被打斷過嗎？」
     func obstaclePromptReady(today t: DayKey) -> Bool {
         guard let h = habit, letgo == nil else { return false }
-        return plantedDays(today: t) >= 7 && h.backup.isEmpty
+        return plantedDays(today: t) >= 7 && !h.isOwn(.backup)
     }
 
     // 任務 5「這週看什麼」已拿掉（.analytics/00 閘門 0）：週回顧改由程式照字串表寫「這週的田」。
