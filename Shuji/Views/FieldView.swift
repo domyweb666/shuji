@@ -52,7 +52,7 @@ struct FieldView: View {
             dayPick = nil
             back = 0
         }
-        .sheet(item: $dayPick) { pick in DaySheet(day: pick.day) }
+        .sheet(item: $dayPick) { pick in RecordDayCard(day: pick.day) }
         .sheet(item: $openWeek) { w in
             WeekVineView(report: store.state.pastWeekReport(end: w.end, today: t),
                          close: { openWeek = nil }, readOnly: true)
@@ -313,7 +313,7 @@ struct FieldView: View {
 }
 
 /// 點月曆一天跳的小卡：那天怎樣，加補記（昨天有做／跳過）或復原。跳過就在同一張卡換成選理由
-private struct DaySheet: View {
+private struct RecordDayCard: View {
     var day: DayKey
     @Environment(Store.self) private var store
     @Environment(\.dismiss) private var dismiss
