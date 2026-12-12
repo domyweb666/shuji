@@ -175,7 +175,7 @@ final class ScreenshotTests: XCTestCase {
         st.queue = ["早上喝一杯水", "每週打給爸媽", "出門前做五下深蹲"]
         let s = try makeStore(st, page: 0)
         try shoot("Basket-All", store: s) {
-            NavigationStack { BasketView() }
+            NavigationStack { RouteView(route: .basket) }
         }
     }
 
