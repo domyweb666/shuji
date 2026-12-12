@@ -2,23 +2,24 @@ import SwiftUI
 import UIKit
 import VeggieKit
 
-/// 三頁：田｜今天｜設定。下面是 iOS 內建的分頁列（2026-12-10 從懸浮膠囊換回來）。
+/// 三頁：田｜今天｜設定，左右滑換頁，下面沒有分頁列（多米 2026-12-13：「不用下面選單了，改用左右滑」）。
+/// 最下面只留三個小點告訴你在第幾頁。
 /// 從沒種過（第一次用）才是整頁的首次設定；收起最後一個之後三頁照舊在，今天頁換成空狀態（03 第 1 項）。
 struct RootView: View {
     @Environment(Store.self) private var store
+    @State private var bottomSafe: CGFloat = 0
+    /// 畫面上停在哪一頁，跟 store.page 互相同步
+    @State private var shown: Int? = 1
     /// 自動跳出來的那一張
     @State private var ask: AutoAsk? = nil
     @Environment(\.scenePhase) private var scenePhase
     private static let minute = Timer.publish(every: 60, on: .main, in: .common).autoconnect()
 
-    private static let tabs: [(title: String, icon: String)] = [
-        (title: "田", icon: "chart.bar"),
-        (title: "今天", icon: "sun.max"),
-        (title: "設定", icon: "gearshape"),
-    ]
+    /// 三頁的名字（小點的讀屏用）
+    private static let pageNames = ["田", "今天", "設定"]
 
-    /// 分頁列在不在：第一次用（首次設定）和推進第二層時不在
-    private var tabBarShown: Bool { !store.state.isFirstRun && store.route.isEmpty }
+    /// 頁點在不在：第一次用（首次設定）和推進第二層時不在
+    private var dotsShown: Bool { !store.state.isFirstRun && store.route.isEmpty }
 
     var body: some View {
         @Bindable var store = store
@@ -36,8 +37,8 @@ struct RootView: View {
                 ToastView(text: text, icon: store.toastIcon, action: store.toastAction,
                           perform: { store.tapToastAction() }, close: { store.dismissToast() })
                     .id(store.toastSerial)
-                    // 疊在系統分頁列上面一點
-                    .padding(.bottom, tabBarShown ? Sz.tabBar : Sp.s8)
+                    // 疊在頁點上面
+                    .padding(.bottom, dotsShown ? PageDots.clearance : Sp.s8)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
@@ -84,38 +85,106 @@ struct RootView: View {
                 OnboardingView()
                     .transition(.opacity)
             } else {
-                tabView(page: page)
+                pager(page: page)
             }
         }
         .overlay(alignment: .top) {
             // 捲上去的字不要疊在時間上
             Theme.canvas.frame(height: 0).background(Theme.canvas.ignoresSafeArea(edges: .top)) // domy-ignore: 只借安全區那一條，自己不佔高
         }
-    }
-
-    /// 三頁用 iOS 內建的分頁列（多米 2026-12-10：「改回原來的 iOS 選單」，指最下面那排）。
-    /// 原本是自己畫的懸浮膠囊（DomyTabBar）加左右滑；換成系統的就不能左右滑，點下面的分頁換頁
-    private func tabView(page: Binding<Int>) -> some View {
-        TabView(selection: page) {
-            FieldView()
-                .tabItem { Label(RootView.tabs[0].title, systemImage: RootView.tabs[0].icon) }
-                .tag(0)
-            todayTab
-                .tabItem { Label(RootView.tabs[1].title, systemImage: RootView.tabs[1].icon) }
-                .tag(1)
-            SettingsView()
-                .tabItem { Label(RootView.tabs[2].title, systemImage: RootView.tabs[2].icon) }
-                .tag(2)
+        .background {
+            // 不算鍵盤，只要手勢條那一段
+            GeometryReader { geo in
+                Color.clear.onChange(of: geo.safeAreaInsets.bottom, initial: true) { _, v in bottomSafe = v }
+            }
+            .ignoresSafeArea(.keyboard)
         }
-        .onChange(of: page.wrappedValue) { _, _ in Haptic.select() }
+        .overlay(alignment: .bottom) {
+            if dotsShown {
+                PageDots(count: RootView.pageNames.count, names: RootView.pageNames, selection: page)
+                    .padding(.bottom, bottomSafe > 0 ? 0 : Sp.s2)
+                    .ignoresSafeArea(.keyboard)
+            }
+        }
     }
 
-    /// 今天頁的土要鋪到螢幕最底（分頁列底下也是土），地瓜照舊讓出分頁列的高度
-    private var todayTab: some View {
-        GeometryReader { geo in
-            TodayView()
-                .environment(\.domyBottomInset, geo.safeAreaInsets.bottom + Sp.s4)
-                .ignoresSafeArea(.container, edges: .bottom)
+    /// 左右滑的三頁（2026-12-13 從系統分頁列換回來，分頁列整條拿掉）。
+    /// 不用 TabView(.page)：它的頁面只有安全區那麼高，忽略安全區之後內容會上下置中、標題跑掉
+    private func pager(page: Binding<Int>) -> some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: 0) {
+                pageBox(0, page.wrappedValue) { FieldView() }
+                pageBox(1, page.wrappedValue) { TodayView() }
+                pageBox(2, page.wrappedValue) { SettingsView() }
+            }
+            .scrollTargetLayout()
+        }
+        .scrollTargetBehavior(.paging)
+        .scrollPosition(id: $shown)
+        // 起始停在中間那頁（今天），不靠 scrollPosition 的起始值
+        .defaultScrollAnchor(.center)
+        .onAppear { shown = page.wrappedValue }
+        .onChange(of: shown) { _, v in
+            if let v, v != page.wrappedValue {
+                page.wrappedValue = v
+                Haptic.select()
+            }
+        }
+        .onChange(of: page.wrappedValue) { _, v in
+            if shown != v { withAnimation(Feel.transition) { shown = v } }
+        }
+        .scrollIndicators(.hidden)
+        // 底下只讓出頁點那一條
+        .environment(\.domyBottomInset, PageDots.height + Sp.s2 + bottomSafe)
+        // 內容鋪到螢幕最底，土不會在手勢條上面斷掉
+        .ignoresSafeArea(.container, edges: .bottom)
+    }
+
+    private func pageBox<Content: View>(_ tag: Int, _ current: Int, @ViewBuilder _ content: () -> Content) -> some View {
+        content()
+            .containerRelativeFrame(.horizontal)
+            .accessibilityHidden(tag != current)
+            .id(tag)
+    }
+}
+
+/// 最下面三個小點：在第幾頁。讀屏是一個可以上下滑調整的元件
+struct PageDots: View {
+    var count: Int
+    var names: [String]
+    @Binding var selection: Int
+
+    /// 小點那一條的高度（含上下留白）
+    static let height: CGFloat = Sz.touch
+    /// 提示條要墊多高才不蓋到小點
+    static var clearance: CGFloat { height + Sp.s2 }
+    private static let dot: CGFloat = 7 // domy-ignore: 頁點大小
+
+    var body: some View {
+        HStack(spacing: Sp.s2) {
+            ForEach(0..<count, id: \.self) { i in
+                Circle()
+                    .fill(i == selection ? Theme.fg : Theme.fg.opacity(0.28))
+                    .frame(width: PageDots.dot, height: PageDots.dot)
+                    .scaleEffect(i == selection ? 1.15 : 1)
+            }
+        }
+        .padding(.horizontal, Sp.s3)
+        .padding(.vertical, Sp.s2)
+        .background(.ultraThinMaterial, in: Capsule())
+        .frame(height: PageDots.height)
+        // 只是告訴你在哪一頁，手指照樣滑得到底下的土
+        .allowsHitTesting(false)
+        .animation(Feel.change, value: selection)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("頁面")
+        .accessibilityValue(names.indices.contains(selection) ? "\(names[selection])，第 \(selection + 1) 頁，共 \(count) 頁" : "")
+        .accessibilityAdjustableAction { dir in
+            switch dir {
+            case .increment: selection = min(count - 1, selection + 1)
+            case .decrement: selection = max(0, selection - 1)
+            @unknown default: break
+            }
         }
     }
 }
