@@ -156,13 +156,7 @@ struct FieldView: View {
                     .monospacedDigit()
                     .foregroundStyle(Theme.fg2)
                 }
-                VStack(alignment: .leading, spacing: Sp.s1) {
-                    Text(e.stageNote)
-                    Text(e.paceNote)
-                }
-                .domyType(Ty.subheadline)
-                .foregroundStyle(Theme.fg)
-                .fixedSize(horizontal: false, vertical: true)
+                // 階段與速度那兩句拿掉（多米 2026-12-13：太囉唆）
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(Sp.s4)

@@ -335,7 +335,8 @@ struct HoldButton: View {
                     Image(systemName: "checkmark")
                         .domyType(Ty.title1)
                         .fontWeight(.heavy)
-                        .foregroundStyle(Theme.bakedInk)
+                        // 綠色打勾（多米 2026-12-13），跟藤葉同一個綠
+                        .foregroundStyle(Theme.garden(scheme).leafDark)
                         // 放在黃色肉心正中間（B 的肉心比身體中心偏左下一點）
                         .offset(x: -3, y: 3) // domy-ignore: 插畫位置
                         .scaleEffect(done ? 1 : 0.4)

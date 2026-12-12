@@ -104,8 +104,8 @@ struct SettingsView: View {
     private var habitSection: some View {
         DomySection {
             if let habit {
-                // 右邊寫現在的習慣名，看得出在改哪一個（1-10）
-                pushRow("text.quote", "我的習慣", value: habit.title) { store.route = [.sentence] }
+                // 右邊不寫習慣名（多米 2026-12-13：紅框那裡不要有字）
+                pushRow("text.quote", "我的習慣") { store.route = [.sentence] }
                 RowSep()
                 pushRow("arrow.triangle.2.circlepath", "重新規劃習慣") { replanning = true }
                 RowSep()
