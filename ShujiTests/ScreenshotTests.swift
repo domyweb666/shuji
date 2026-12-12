@@ -162,6 +162,23 @@ final class ScreenshotTests: XCTestCase {
         }
     }
 
+    /// 全部習慣（地瓜收藏卡片＋之後想養的小籤，2026-12-13 方向 B）
+    func testBasketAll() throws {
+        var st = ShotData.state(second: true)
+        let d = DayKey(year: 2026, month: 9, day: 30)
+        st.basket = [
+            Potato(floor: "穿上跑鞋出門", trigger: "下班回到家", nodes: 58, ret: 3, days: 66,
+                   planted: d.adding(-66), dug: d, id: "pot-shot-1"),
+            Potato(floor: "讀一頁書", trigger: "躺上床", nodes: 41, ret: 1, days: 48,
+                   planted: d.adding(-120), dug: d.adding(-70), id: "pot-shot-2"),
+        ]
+        st.queue = ["早上喝一杯水", "每週打給爸媽", "出門前做五下深蹲"]
+        let s = try makeStore(st, page: 0)
+        try shoot("Basket-All", store: s) {
+            NavigationStack { BasketView() }
+        }
+    }
+
     // MARK: 工具
 
     /// 截圖放哪：讀 SHOT_DIR；沒設就整組跳過（本機與一般測試不拍）
@@ -186,6 +203,8 @@ final class ScreenshotTests: XCTestCase {
         s.state = state
         // 直接塞的資料沒經過存檔，成就要自己對一次（正式 app 存檔後會對）
         s.syncAchievements()
+        // 塞資料那一下會跳「拿到新貼紙」那一條，會蓋住大標；截圖先收掉（「新」標籤留著）
+        while s.achievements.banner != nil { s.achievements.dismissBanner() }
         s.page = page
         // 今天記好了的話，這次打開要自動問的那張先用掉，RootView 不會自己再跳一張卡
         _ = s.takeAsk()
