@@ -307,6 +307,15 @@ extension AppState {
 
     /// 最近 84 天有寫理由的跳過，次數多的在前，一樣多的取比較近的
     private func skipCard(_ l: Ledger, today t: DayKey) -> SkipCard? {
+        let list = skipCounts(l, today: t)
+        let total = list.reduce(0) { $0 + $1.n }
+        guard let top = list.first, total >= Threshold.skipMin else { return nil }
+        let items = list.map { Copy.t(.f4item, ["reason": $0.reason, "k": $0.n]) }
+        return SkipCard(answer: top.reason, list: items.joined(separator: "、"))
+    }
+
+    /// 最近 84 天有寫理由的跳過，每個理由幾次，多的在前，一樣多的取比較近的
+    private func skipCounts(_ l: Ledger, today t: DayKey) -> [SkipCount] {
         let from = t.adding(-(Threshold.skipWindow - 1))
         var counts: [String: (n: Int, last: DayKey)] = [:]
         for r in l.byDay.values.sorted(by: { $0.day < $1.day }) where r.kind == .leave && r.day >= from && r.day <= t {
@@ -314,10 +323,7 @@ extension AppState {
             if !reason.isEmpty { counts[reason] = ((counts[reason]?.n ?? 0) + 1, r.day) }
         }
         let list = counts.sorted { ($0.value.n, $0.value.last) > ($1.value.n, $1.value.last) }
-        let total = list.reduce(0) { $0 + $1.value.n }
-        guard let top = list.first, total >= Threshold.skipMin else { return nil }
-        let items = list.map { Copy.t(.f4item, ["reason": $0.key, "k": $0.value.n]) }
-        return SkipCard(answer: top.key, list: items.joined(separator: "、"))
+        return list.map { SkipCount(reason: $0.key, n: $0.value.n) }
     }
 
     /// 三張裡最早看得到的那一張
@@ -397,4 +403,119 @@ extension AppState {
         }
         return nil
     }
+}
+
+// MARK: - 紀錄頁（2026-12-13 多米選：頁名「紀錄」、月曆 A、分析 B）
+
+/// 每個跳過理由幾次
+struct SkipCount: Equatable {
+    var reason: String
+    var n: Int
+}
+
+/// 分析 B 最上面那張：每週做了幾天的直條、淡色帶是平常範圍，底下三個數字
+struct RecordChart: Equatable {
+    /// 由舊到新，最後一條是這週，最多 4 條
+    var rows: [WeekBarData]
+    /// 平常一週幾天（前 4 週的完整週，最少到最多）；看不出來是 nil
+    var usualLo: Int?
+    var usualHi: Int?
+    /// 這週到現在做了幾天
+    var thisWeek: Int
+    /// 這個習慣總共做了幾天
+    var total: Int
+
+    static let weeks = 4
+
+    /// 「4–5」；一樣多寫「5」；看不出來是 nil，畫面就不出那一格
+    var usualText: String? {
+        guard let lo = usualLo, let hi = usualHi else { return nil }
+        return lo == hi ? "\(lo)" : "\(lo)–\(hi)"
+    }
+}
+
+/// 星期幾那張小圖的一條：那個星期幾，能比的日子裡做了幾天
+struct WeekdayRate: Equatable {
+    /// 0 是星期日
+    var weekday: Int
+    var days: Int
+    var done: Int
+    /// 比別天明顯少，圖上用深色
+    var low: Bool
+
+    var rate: Double { days > 0 ? Double(done) / Double(days) : 0 }
+    var name: String { DayKey.weekNames[weekday] }
+}
+
+extension AppState {
+    /// 右上「全部習慣」膠囊的數字：竹籃裡長好的＋種到一半收起來的＋排隊的。0 就不寫數字
+    var allHabitsCount: Int { basket.count + unfinished.count + queue.count }
+
+    /// 分析 B 的大圖。沒有在種的是 nil
+    func recordChart(today t: DayKey) -> RecordChart? {
+        guard habit != nil else { return nil }
+        let l = ledger(today: t)
+        let e = currentWeekEnd(today: t)
+        let u = l.usualRange(before: e)
+        return RecordChart(rows: weekBars(today: t, count: RecordChart.weeks), usualLo: u?.lo, usualHi: u?.hi,
+                           thisWeek: l.week(end: e).done, total: doneKeys.filter { $0 <= t }.count)
+    }
+
+    private static let weekdayWindow = 84
+    /// 每個星期幾至少要有幾天能比，圖才出
+    private static let weekdayMinDays = 2
+    /// 最多跟最少差多少才標深色
+    private static let weekdayGap = 0.2
+    /// 跟最少的差不到這麼多的也算少
+    private static let weekdayNear = 0.05
+
+    /// 星期一排到星期日。看最近 12 週能比的日子（跳過、放手、停下來、旅行、今天還沒記都不算）
+    func weekdayRates(today t: DayKey) -> [WeekdayRate]? {
+        guard habit != nil else { return nil }
+        let l = ledger(today: t)
+        var days = Array(repeating: 0, count: 7)
+        var done = Array(repeating: 0, count: 7)
+        var d = max(l.planted, t.adding(-(AppState.weekdayWindow - 1)))
+        while d <= t {
+            if l.isComparable(d) && !l.isTravel(d) {
+                days[d.weekday] += 1
+                if l.isDone(d) { done[d.weekday] += 1 }
+            }
+            d = d.adding(1)
+        }
+        guard days.allSatisfy({ $0 >= AppState.weekdayMinDays }) else { return nil }
+        var out = [1, 2, 3, 4, 5, 6, 0].map { WeekdayRate(weekday: $0, days: days[$0], done: done[$0], low: false) }
+        let rates = out.map(\.rate)
+        if let lo = rates.min(), let hi = rates.max(), hi - lo >= AppState.weekdayGap {
+            for i in out.indices where out[i].rate <= lo + AppState.weekdayNear { out[i].low = true }
+        }
+        return out
+    }
+
+    /// 每個理由幾次（最近 84 天、有寫理由的）
+    func skipCounts(today t: DayKey) -> [SkipCount] {
+        skipCounts(ledger(today: t), today: t)
+    }
+
+    /// 分析頁「跳過原因」那一列的右邊：「加班 2・出門 1」，最多三個。總數不到門檻不出
+    func skipLine(today t: DayKey) -> String? {
+        let list = skipCounts(today: t)
+        guard list.reduce(0, { $0 + $1.n }) >= Threshold.skipMin else { return nil }
+        return list.prefix(3).map { "\($0.reason) \($0.n)" }.joined(separator: "・")
+    }
+}
+
+extension UsualTime {
+    /// 圓圈中間下面那行：「早上」（跟 text 同一套說法）
+    var dayPart: String { String(text.split(separator: " ").first ?? "") }
+
+    /// 圓圈中間那個大字：「7 點」
+    var hourLabel: String {
+        let parts = text.split(separator: " ")
+        return parts.count >= 2 ? "\(parts[1]) 點" : text
+    }
+
+    /// 多半在做的那兩小時，換成一天的比例：0 是半夜 12 點，從頂端順時針
+    var clockStart: Double { Double((start + 240) % 1440) / 1440 }
+    var clockLength: Double { Double(UsualTime.window) / 1440 }
 }
