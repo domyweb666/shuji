@@ -74,6 +74,20 @@ struct PotatoArt: View {
     static let center = CGPoint(x: 194, y: 222)
     /// 整顆含細根與鬚的範圍（畫布座標），塞滿時用
     static let whole = CGRect(x: 60, y: 104, width: 274, height: 182)
+    /// 往上那根細根的根尖（畫布座標）。今天頁藤的根接到這裡，整顆、剝開都一樣（多米 2026-12-13：要連起來）
+    static let rootTip = CGPoint(x: 150, y: 106)
+    /// 土裡那顆（縮 0.84）的根尖，離地瓜位子中心多遠
+    static var rootTipFromCenter: CGSize {
+        CGSize(width: (rootTip.x - center.x) * 0.84, height: (rootTip.y - center.y) * 0.84)
+    }
+
+    /// 往上的那根細根，畫在身體後面（起點藏在身體裡）
+    private func drawRoot(_ g: inout GraphicsContext) {
+        var root = Path()
+        root.move(to: CGPoint(x: 116, y: 182))
+        root.addCurve(to: Self.rootTip, control1: CGPoint(x: 126, y: 150), control2: CGPoint(x: 152, y: 136))
+        g.stroke(root, with: .color(rim.opacity(0.85)), style: StrokeStyle(lineWidth: 3, lineCap: .round))
+    }
 
     /// 畫布座標換到位子裡：回傳縮放和畫布中心要對到的點
     static func fit(_ size: CGSize, scale: CGFloat?) -> (s: CGFloat, anchor: CGPoint) {
@@ -106,11 +120,7 @@ struct PotatoArt: View {
     }
 
     private func drawWhole(_ g: inout GraphicsContext) {
-        // 往上的那根細根，畫在身體後面
-        var root = Path()
-        root.move(to: CGPoint(x: 116, y: 182))
-        root.addCurve(to: CGPoint(x: 150, y: 106), control1: CGPoint(x: 126, y: 150), control2: CGPoint(x: 152, y: 136))
-        g.stroke(root, with: .color(rim.opacity(0.85)), style: StrokeStyle(lineWidth: 3, lineCap: .round))
+        drawRoot(&g)
         g.fill(BShape.body, with: .color(fill))
         if heat > 0.001 {
             // 按住的熱：從肚子中間烤出來的橘黃，按滿剛好佔滿整顆（算式同 HoldFX 的原型）
@@ -134,6 +144,8 @@ struct PotatoArt: View {
 
     private func drawOpen(_ g: inout GraphicsContext) {
         // 熱氣不畫在這裡：原本三條粗的 S 線多米嫌「有點鳥」（2026-12-10），改成 SteamWisps 慢慢往上飄
+        // 剝開了根還在，藤的根才接得上（2026-12-13）
+        drawRoot(&g)
         g.fill(BShape.boat, with: .color(fill))
         g.fill(BShape.boat, with: .color(.black.opacity(0.2)))
         g.fill(BShape.cream, with: .color(Theme.bakedRim))

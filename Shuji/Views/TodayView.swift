@@ -18,8 +18,6 @@ struct TodayView: View {
     /// 土面到地瓜那一塊：留給根。字多、畫面矮的時候先縮這裡，地瓜的位置不動
     private static let rootGap: CGFloat = 76 // domy-ignore: 插畫畫布高度
     private static let rootGapMin: CGFloat = 36 // domy-ignore: 插畫畫布高度
-    /// 佔的位子上緣到地瓜頂（造型 D，根接在這裡）
-    private static let ringInset: CGFloat = 8 // domy-ignore: 插畫尺寸
 
     enum TodaySheet: String, Identifiable {
         case skip
@@ -266,7 +264,7 @@ struct TodayView: View {
         let fixed = TodayView.vineAbove + PotatoBody<EmptyView>.frameSize.height + Sp.s2 + bottomInset
         return GeometryReader { geo in
             let top = TodayView.vineAbove + geo.size.height - fixed
-            VineView(soilTop: TodayView.vineAbove, potatoTop: top + TodayView.ringInset, baked: baked,
+            VineView(soilTop: TodayView.vineAbove, potatoCenter: top + PotatoBody<EmptyView>.frameSize.height / 2,
                      covered: sheet != nil)
                 .overlay(alignment: .top) {
                     potato
@@ -287,11 +285,6 @@ struct TodayView: View {
     /// 鬆土只在能按的時候畫（10 第 1 項 A 版）：記好、跳過、放手中不畫；深色不畫
     private var looseSoil: Bool {
         scheme == .light && store.state.letgoDaysLeft(today: t) == nil && store.state.log(on: t) == nil
-    }
-
-    /// 今天記好了，地瓜烤好剝開
-    private var baked: Bool {
-        store.state.letgoDaysLeft(today: t) == nil && store.state.log(on: t)?.t == .done
     }
 
     @ViewBuilder
