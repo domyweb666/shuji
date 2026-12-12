@@ -2,7 +2,7 @@ import SwiftUI
 import UIKit
 import VeggieKit
 
-/// 設定（2026-11-25 多米選 A）：四張卡都不放標題，app 專屬 → 一般 → 資料與購買 → 支援與關於 → 頁尾。
+/// 設定（2026-11-25 多米選 A）：四張卡都不放標題，成就（深色卡，2026-12-13）→ app 專屬 → 一般 → 資料與購買 → 支援與關於 → 頁尾。
 /// 列一律是「圖示＋名稱＋右邊的狀態或箭頭」（VeggieKit），不放常駐說明（3-4）。
 /// 開關句要打字的欄位收進 SentenceView。
 struct SettingsView: View {
@@ -28,6 +28,11 @@ struct SettingsView: View {
 
     var body: some View {
         DomyScreen(title: "設定") {
+            // 成就（2026-12-13 多米：照豆鍵，設定頁最上面一張深色卡，貼紙一排可以橫滑）
+            AchievementsEntry(book: store.achievements,
+                              progress: ShujiAchievements.progress(store.state, today: store.today)) {
+                store.route = [.achievements]
+            }
             habitSection
             generalSection
             dataSection
@@ -100,7 +105,7 @@ struct SettingsView: View {
 
     // MARK: 這個習慣
 
-    /// 沒有習慣時只留「跳過的理由」「成就」（03 第 1 項改法 4；AI 那列 2026-12-10 拿掉）
+    /// 沒有習慣時只留「跳過的理由」（03 第 1 項改法 4；AI 那列 2026-12-10 拿掉，成就 2026-12-13 移到最上面那張卡）
     private var habitSection: some View {
         DomySection {
             if let habit {
@@ -119,10 +124,8 @@ struct SettingsView: View {
                     timeRow
                 }
             }
-            RowSep()
-            // 原本這裡是「AI」那一列，多米 2026-12-10 要拿掉、放於無形：AI 的建議混在我的習慣的選項裡，
-            // 連電腦、點數還是從對話規劃的「⋯」進得去。這格換成成就
-            pushRow("trophy", "成就", value: store.achievements.summary) { store.route = [.achievements] }
+            // 原本最後一列是「AI」，多米 2026-12-10 拿掉（AI 的建議混在我的習慣的選項裡，
+            // 連電腦、點數從對話規劃的「⋯」進得去）；之後換成「成就」，2026-12-13 成就改成最上面那張卡
         }
     }
 

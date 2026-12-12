@@ -26,16 +26,31 @@ enum ShujiAchievements {
         .init(id: "potato3", title: "一籃地瓜", detail: "竹籃裡有 3 顆地瓜", icon: "basket.fill", group: "竹籃"),
     ]
 
+    /// 成就頁分組標題旁邊的小字
+    static let groupNotes: [String: String] = [
+        "一節一節": "記了幾節",
+        "回來": "斷了又接上",
+        "田": "習慣長得怎樣",
+        "竹籃": "挖出來的地瓜",
+    ]
+
+    /// 一節一節那六張要幾節（達成和進度環共用這一張表）
+    static let nodeGoals: [(id: String, goal: Int)] = [
+        ("node1", 1), ("node7", 7), ("node30", 30), ("node66", 66), ("node100", 100), ("node365", 365),
+    ]
+    static let returnGoal = 5
+    static let basketGoal = 3
+
     /// 現在已經達成的成就
     static func earned(_ s: AppState, today t: DayKey) -> Set<String> {
         var e = Set<String>()
         let nodes = totalNodes(s)
-        for (id, n) in [("node1", 1), ("node7", 7), ("node30", 30), ("node66", 66), ("node100", 100), ("node365", 365)] where nodes >= n {
-            e.insert(id)
+        for g in nodeGoals where nodes >= g.goal {
+            e.insert(g.id)
         }
         let returns = totalReturns(s, today: t)
         if returns >= 1 { e.insert("return1") }
-        if returns >= 5 { e.insert("return5") }
+        if returns >= returnGoal { e.insert("return5") }
         if s.records.contains(where: { $0.isActive && $0.kind == .leave && !($0.reason ?? "").isEmpty }) { e.insert("skipReason") }
         // 預計天數：現在在養的任何一個走到一半、走完
         for h in s.growing {
@@ -49,8 +64,40 @@ enum ShujiAchievements {
         if s.marks.contains(where: { $0.kind == .letgoEnd && $0.pass == true }) { e.insert("letgoPass") }
         if s.growing.count >= 2 { e.insert("twoHabits") }
         if s.basket.count >= 1 { e.insert("potato1") }
-        if s.basket.count >= 3 { e.insert("potato3") }
+        if s.basket.count >= basketGoal { e.insert("potato3") }
         return e
+    }
+
+    /// 累積型的成就數到哪（成就貼紙的進度環）：代號 → 數到多少／目標多少。
+    /// 做過一次就算的（第一節、接回來了、第一顆地瓜…）和看有沒有的（兩塊田、開始四問…）不在裡面。
+    /// 走了一半、走完預計看在養的裡面走最遠的那一個；沒有預計天數就沒有這兩張的進度。純計算
+    static func progress(_ s: AppState, today t: DayKey) -> [String: VeggieProgress] {
+        var p: [String: VeggieProgress] = [:]
+        let nodes = totalNodes(s)
+        for g in nodeGoals where g.goal > 1 {
+            p[g.id] = VeggieProgress(value: nodes, goal: g.goal)
+        }
+        p["return5"] = VeggieProgress(value: totalReturns(s, today: t), goal: returnGoal)
+        p["potato3"] = VeggieProgress(value: s.basket.count, goal: basketGoal)
+        if let best = furthestEstimate(s, today: t) {
+            // 走了一半：記的天數兩倍到預計天數，跟 earned 的 done * 2 >= total 同一條
+            p["halfway"] = VeggieProgress(value: best.done, goal: (best.total + 1) / 2)
+            p["estimate"] = VeggieProgress(value: best.done, goal: best.total)
+        }
+        return p
+    }
+
+    /// 在養的裡面走最遠的（記了幾天／預計幾天的比例最高）
+    static func furthestEstimate(_ s: AppState, today t: DayKey) -> (done: Int, total: Int)? {
+        var best: (done: Int, total: Int)? = nil
+        for h in s.growing {
+            var one = s
+            one.habit = h
+            guard let p = one.estimateProgress(today: t), p.total > 0 else { continue }
+            if let b = best, b.done * p.total >= p.done * b.total { continue }
+            best = p
+        }
+        return best
     }
 
     /// 所有習慣加起來記了幾節：同一個習慣同一天只算一次，看那天最後一筆

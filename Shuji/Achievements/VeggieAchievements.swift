@@ -1,27 +1,28 @@
-import SwiftUI
+import Foundation
 import UIKit
 import Observation
 import VeggieKit
 
 // 蔬菜家族共用的成就系統（2026-12-10 先放在薯記裡，規格見 docs/成就系統-共用規格.md）。
-// 這個檔只用 SwiftUI 和 VeggieKit 的 VeggieStyle／VeggieHaptics，不碰薯記自己的型別和代號，
+// 這個檔只放資料：成就、進度、成就本（解鎖記錄、新拿到的、提示排隊），不碰薯記自己的型別和代號，
 // 整檔搬進 VeggieKit 不用改內容（搬的時候把型別、init、方法加上 public）。
+// 畫面（貼紙、成就頁、詳情、拿到那一條）2026-12-13 改成照豆鍵的貼紙樣子，各 app 自己畫：
+// 薯記的在同資料夾的 Achievement*.swift 與 StickerArt.swift。
 //
 // 各 app 只要做兩件事：
 // 1. 列出自己的成就（VeggieAchievement 陣列）
 // 2. 資料存檔之後，算出「現在已經達成的 id」丟給 book.sync(earned:)
-// 解鎖提示、成就頁、存在哪裡、第一次同步不洗版，都在這裡處理好。
 // 原則：只數做了的，不數連續（不做連續天數、斷了就歸零那種）。
 
 /// 一個成就
 struct VeggieAchievement: Identifiable, Hashable {
-    /// 存檔用的代號，定了就不要改
+    /// 存檔用的代號，定了就不要改（貼紙圖也用它：Assets 裡的 "Sticker-<id>"）
     let id: String
     /// 解鎖後顯示的名字
     let title: String
     /// 怎麼拿到（沒解鎖也看得到，除非 hidden）
     let detail: String
-    /// SF Symbol
+    /// SF Symbol（舊的徽章用；貼紙版不用，留著給還沒換貼紙的 app）
     let icon: String
     /// 成就頁分組的標題
     let group: String
@@ -29,7 +30,22 @@ struct VeggieAchievement: Identifiable, Hashable {
     var hidden = false
 }
 
-/// 一個 app 的成就本：記哪些解鎖了、什麼時候，負責排隊跳提示。
+/// 累積型成就數到哪（進度環用）。目標 1 的（做過一次就算）不給進度
+struct VeggieProgress: Hashable {
+    var value: Int
+    var goal: Int
+
+    /// 0 到 100，數超過也只到 100
+    var percent: Int {
+        guard goal > 0 else { return 0 }
+        return min(100, max(0, value) * 100 / goal)
+    }
+
+    /// 畫面上寫的數字：超過目標的只寫到目標
+    var shownValue: Int { min(max(0, value), goal) }
+}
+
+/// 一個 app 的成就本：記哪些解鎖了、什麼時候、哪些還沒點開看過，負責排隊跳提示。
 /// defaults 傳 nil 就只放在記憶體（測試用）
 @MainActor
 @Observable
@@ -38,6 +54,8 @@ final class VeggieAchievementBook {
     let all: [VeggieAchievement]
     /// 解鎖的 id → 解鎖時間
     private(set) var unlocked: [String: Date] = [:]
+    /// 拿到了還沒點開看過（卡片右上角的「新」、詳情頁的「啪」貼上來）
+    private(set) var fresh: Set<String> = []
     /// 現在要跳的那個提示
     private(set) var banner: VeggieAchievement? = nil
     @ObservationIgnored private var queue: [VeggieAchievement] = []
@@ -46,6 +64,7 @@ final class VeggieAchievementBook {
 
     private var key: String { "veggie.achievements.\(app)" }
     private var syncedKey: String { "veggie.achievements.\(app).synced" }
+    private var freshKey: String { "veggie.achievements.\(app).fresh" }
 
     init(app: String, all: [VeggieAchievement], defaults: UserDefaults? = .standard) {
         self.app = app
@@ -56,6 +75,9 @@ final class VeggieAchievementBook {
             if let raw = d.dictionary(forKey: key) as? [String: Double] {
                 unlocked = raw.mapValues { Date(timeIntervalSince1970: $0) }
             }
+            if let list = d.stringArray(forKey: freshKey) {
+                fresh = Set(list)
+            }
         }
     }
 
@@ -65,6 +87,7 @@ final class VeggieAchievementBook {
 
     func isUnlocked(_ id: String) -> Bool { unlocked[id] != nil }
     func unlockedAt(_ id: String) -> Date? { unlocked[id] }
+    func isFresh(_ id: String) -> Bool { fresh.contains(id) }
 
     /// 分組，照 all 的順序
     var groups: [(title: String, items: [VeggieAchievement])] {
@@ -77,18 +100,25 @@ final class VeggieAchievementBook {
         return order.map { ($0, map[$0] ?? []) }
     }
 
-    /// 把現在達成的丟進來，新解鎖的記下時間、排隊跳提示。
-    /// 第一次同步（剛更新、剛裝好）只記不跳，免得舊使用者一次跳一整排
+    /// 把現在達成的丟進來，新解鎖的記下時間、排隊跳提示、標成「新」。
+    /// 第一次同步（剛更新、剛裝好）只記不跳也不標新，免得舊使用者一次跳一整排
     func sync(earned: Set<String>, now: Date = Date()) {
-        let fresh = all.filter { earned.contains($0.id) && unlocked[$0.id] == nil }
-        guard !fresh.isEmpty || !synced else { return markSynced() }
-        for a in fresh { unlocked[a.id] = now }
+        let newly = all.filter { earned.contains($0.id) && unlocked[$0.id] == nil }
+        guard !newly.isEmpty || !synced else { return markSynced() }
+        for a in newly { unlocked[a.id] = now }
         if synced {
-            queue.append(contentsOf: fresh)
+            fresh.formUnion(newly.map(\.id))
+            queue.append(contentsOf: newly)
             if banner == nil { showNext() }
         }
         markSynced()
         persist()
+    }
+
+    /// 點開看過了：拿掉「新」
+    func markSeen(_ id: String) {
+        guard fresh.remove(id) != nil else { return }
+        defaults?.set(Array(fresh).sorted(), forKey: freshKey)
     }
 
     /// 提示收掉，換下一個
@@ -100,9 +130,27 @@ final class VeggieAchievementBook {
     /// 清掉（app 的「全部清除」用）
     func reset() {
         unlocked = [:]
+        fresh = []
         queue = []
         banner = nil
         persist()
+    }
+
+    /// 設定頁那一排：新拿到的、最近拿到的幾張、快拿到的幾張（照豆鍵的原型）。
+    /// 什麼都還沒有（剛開始用）就放最前面幾張還沒拿到的，那一排才不會空著
+    func strip(progress: [String: VeggieProgress], each limit: Int = 3) -> [VeggieAchievement] {
+        let newOnes = all.filter { fresh.contains($0.id) && unlocked[$0.id] != nil }
+        let recent = all
+            .filter { unlocked[$0.id] != nil && !fresh.contains($0.id) }
+            .sorted { (unlocked[$0.id] ?? .distantPast) > (unlocked[$1.id] ?? .distantPast) }
+            .prefix(limit)
+        let near = all
+            .filter { unlocked[$0.id] == nil && !$0.hidden && (progress[$0.id]?.percent ?? 0) > 0 }
+            .sorted { (progress[$0.id]?.percent ?? 0) > (progress[$1.id]?.percent ?? 0) }
+            .prefix(limit)
+        let list = newOnes + Array(recent) + Array(near)
+        if !list.isEmpty { return list }
+        return Array(all.filter { unlocked[$0.id] == nil && !$0.hidden }.prefix(limit))
     }
 
     private func showNext() {
@@ -119,195 +167,6 @@ final class VeggieAchievementBook {
 
     private func persist() {
         defaults?.set(unlocked.mapValues { $0.timeIntervalSince1970 }, forKey: key)
-    }
-}
-
-// MARK: - 畫面
-
-/// 間距、大小（套件裡沒有代號，照 VeggieKit 的 VeggieSpace 那幾種）
-private enum AchievementLayout {
-    static let small: CGFloat = 4
-    static let medium: CGFloat = 12
-    static let large: CGFloat = 16
-    static let section: CGFloat = 24
-    static let badge: CGFloat = 56
-    static let bannerBadge: CGFloat = 36
-    static let corner: CGFloat = 20
-    static let minCell: CGFloat = 96
-}
-
-/// 一枚徽章：圓底＋圖示。沒解鎖是淡的，旁邊一把小鎖
-struct VeggieAchievementBadge: View {
-    var item: VeggieAchievement
-    var on: Bool
-    var size: CGFloat = AchievementLayout.badge
-    @Environment(\.veggieStyle) private var style
-
-    var body: some View {
-        ZStack {
-            Circle()
-                .fill(on ? style.accent.opacity(0.16) : style.textTertiary.opacity(0.12))
-            Circle()
-                .strokeBorder(on ? style.accent : style.textTertiary.opacity(0.4), lineWidth: on ? 2 : 1)
-            Image(systemName: on || !item.hidden ? item.icon : "questionmark")
-                .font(.system(size: size * 0.42, weight: .semibold))
-                .foregroundStyle(on ? style.accent : style.textTertiary)
-        }
-        .frame(width: size, height: size)
-        .overlay(alignment: .bottomTrailing) {
-            if !on {
-                Image(systemName: "lock.fill")
-                    .font(.system(size: size * 0.2, weight: .bold))
-                    .foregroundStyle(style.textTertiary)
-                    .padding(size * 0.06)
-                    .background(style.surface, in: Circle())
-            }
-        }
-        .accessibilityHidden(true)
-    }
-}
-
-/// 成就頁：上面「已解鎖 N／M」和進度條，下面分組三欄徽章
-struct VeggieAchievementsView: View {
-    var book: VeggieAchievementBook
-    @Environment(\.veggieStyle) private var style
-    private let columns = [GridItem(.adaptive(minimum: AchievementLayout.minCell), spacing: AchievementLayout.medium, alignment: .top)]
-
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: AchievementLayout.section) {
-                header
-                ForEach(book.groups, id: \.title) { g in
-                    VStack(alignment: .leading, spacing: AchievementLayout.medium) {
-                        Text(g.title)
-                            .font(style.headline)
-                            .foregroundStyle(style.textPrimary)
-                            .accessibilityAddTraits(.isHeader)
-                        LazyVGrid(columns: columns, alignment: .leading, spacing: AchievementLayout.large) {
-                            ForEach(g.items) { cell($0) }
-                        }
-                        .padding(AchievementLayout.large)
-                        .background(style.surface, in: RoundedRectangle(cornerRadius: AchievementLayout.corner, style: .continuous))
-                    }
-                }
-                Text("只數做了的，不數連續。斷了也不會拿走。")
-                    .font(style.footnote)
-                    .foregroundStyle(style.textSecondary)
-            }
-            .padding(.horizontal, AchievementLayout.section - AchievementLayout.small)
-            .padding(.vertical, AchievementLayout.large)
-        }
-        .background(style.canvas)
-        .navigationTitle("成就")
-    }
-
-    private var header: some View {
-        VStack(alignment: .leading, spacing: AchievementLayout.medium) {
-            HStack(alignment: .firstTextBaseline) {
-                Text("已解鎖")
-                    .font(style.subheadline)
-                    .foregroundStyle(style.textSecondary)
-                Spacer()
-                Text("\(book.count) / \(book.total)")
-                    .font(style.headline)
-                    .monospacedDigit()
-                    .foregroundStyle(style.textPrimary)
-            }
-            GeometryReader { geo in
-                ZStack(alignment: .leading) {
-                    Capsule().fill(style.textTertiary.opacity(0.2))
-                    Capsule().fill(style.accent)
-                        .frame(width: book.total == 0 ? 0 : geo.size.width * CGFloat(book.count) / CGFloat(book.total))
-                }
-            }
-            .frame(height: 8)
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("已解鎖 \(book.count) 個，共 \(book.total) 個")
-    }
-
-    private func cell(_ a: VeggieAchievement) -> some View {
-        let on = book.isUnlocked(a.id)
-        let secret = a.hidden && !on
-        return VStack(spacing: AchievementLayout.small * 2) {
-            VeggieAchievementBadge(item: a, on: on)
-            Text(secret ? "？？？" : a.title)
-                .font(style.subheadline.weight(.semibold))
-                .foregroundStyle(on ? style.textPrimary : style.textSecondary)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-            Text(secret ? "做著做著就知道了" : a.detail)
-                .font(style.footnote)
-                .foregroundStyle(style.textSecondary)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-            if let d = book.unlockedAt(a.id) {
-                Text(d.formatted(.dateTime.year().month().day()))
-                    .font(style.footnote)
-                    .monospacedDigit()
-                    .foregroundStyle(style.textTertiary)
-            }
-        }
-        .frame(maxWidth: .infinity)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(on ? "已解鎖：\(a.title)，\(a.detail)" : (secret ? "還沒解鎖的驚喜成就" : "還沒解鎖：\(a.title)，\(a.detail)"))
-    }
-}
-
-/// 解鎖時從上面滑下來的提示，三秒自己收，點一下也收
-struct VeggieAchievementBannerModifier: ViewModifier {
-    var book: VeggieAchievementBook
-    @Environment(\.veggieStyle) private var style
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    func body(content: Content) -> some View {
-        content.overlay(alignment: .top) {
-            if let a = book.banner {
-                banner(a)
-                    .padding(.horizontal, AchievementLayout.large)
-                    .padding(.top, AchievementLayout.small)
-                    .transition(reduceMotion ? .opacity : .move(edge: .top).combined(with: .opacity))
-                    .task(id: a.id) {
-                        try? await Task.sleep(for: .seconds(3))
-                        withAnimation(.smooth) { book.dismissBanner() }
-                    }
-                    .zIndex(10)
-            }
-        }
-        .animation(.smooth, value: book.banner?.id)
-    }
-
-    private func banner(_ a: VeggieAchievement) -> some View {
-        Button {
-            withAnimation(.smooth) { book.dismissBanner() }
-        } label: {
-            HStack(spacing: AchievementLayout.medium) {
-                VeggieAchievementBadge(item: a, on: true, size: AchievementLayout.bannerBadge)
-                VStack(alignment: .leading, spacing: AchievementLayout.small / 2) {
-                    Text("解鎖成就")
-                        .font(style.footnote)
-                        .foregroundStyle(style.textSecondary)
-                    Text(a.title)
-                        .font(style.headline)
-                        .foregroundStyle(style.textPrimary)
-                }
-                Spacer(minLength: 0)
-            }
-            .padding(.horizontal, AchievementLayout.large)
-            .padding(.vertical, AchievementLayout.medium)
-            .background(style.surface, in: Capsule())
-            .overlay(Capsule().strokeBorder(style.accent.opacity(0.35), lineWidth: 1))
-            .shadow(color: .black.opacity(0.12), radius: 12, y: 6)
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("解鎖成就：\(a.title)")
-        .accessibilityHint("點兩下收起來")
-    }
-}
-
-extension View {
-    /// 在畫面最外層掛一次：有新成就就從上面跳提示
-    func veggieAchievementBanner(_ book: VeggieAchievementBook) -> some View {
-        modifier(VeggieAchievementBannerModifier(book: book))
+        defaults?.set(Array(fresh).sorted(), forKey: freshKey)
     }
 }
