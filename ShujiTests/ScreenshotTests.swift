@@ -154,6 +154,14 @@ final class ScreenshotTests: XCTestCase {
         try shoot("Settings-Main", store: s) { RootView() }
     }
 
+    /// 所有成就（貼紙，2026-12-13）
+    func testAchievementsAll() throws {
+        let s = try makeStore(ShotData.state(second: true), page: 2)
+        try shoot("Achievements-All", store: s) {
+            NavigationStack { VeggieAchievementsView(book: s.achievements) }
+        }
+    }
+
     // MARK: 工具
 
     /// 截圖放哪：讀 SHOT_DIR；沒設就整組跳過（本機與一般測試不拍）
@@ -176,6 +184,8 @@ final class ScreenshotTests: XCTestCase {
         let s = Store(now: { now }, fileURL: nil, backupDir: nil)
         s.screenReaderOn = { false }
         s.state = state
+        // 直接塞的資料沒經過存檔，成就要自己對一次（正式 app 存檔後會對）
+        s.syncAchievements()
         s.page = page
         // 今天記好了的話，這次打開要自動問的那張先用掉，RootView 不會自己再跳一張卡
         _ = s.takeAsk()

@@ -188,8 +188,12 @@ private struct StickerProgressRing: View {
                 .stroke(AchievementPalette.gold, style: StrokeStyle(lineWidth: line, lineCap: .round))
                 .rotationEffect(.degrees(-90))
             Text(verbatim: "\(percent)%")
-                .font(.system(size: size * 0.14, weight: .bold).monospacedDigit()) // domy-ignore: 插畫
+                .font(.system(size: size * 0.12, weight: .bold).monospacedDigit()) // domy-ignore: 插畫
                 .foregroundStyle(AchievementPalette.cream)
+                // 字放大時「100%」不折成兩行
+                .lineLimit(1)
+                .minimumScaleFactor(0.5)
+                .padding(.horizontal, size * 0.05) // domy-ignore: 插畫
         }
         .frame(width: size * 0.42, height: size * 0.42)
         .offset(y: size * 0.02)
