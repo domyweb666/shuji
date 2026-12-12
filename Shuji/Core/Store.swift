@@ -667,7 +667,7 @@ final class Store {
         vineGrow = false
         lastShelve = ShelveUndo(habit: h, addedToPast: added, markID: markID, trials: trials)
         save()
-        show("收進竹籃了", icon: "tray.and.arrow.down", action: "復原") { [weak self] in self?.undoShelve() }
+        show("收進全部習慣了", icon: "tray.and.arrow.down", action: "復原") { [weak self] in self?.undoShelve() }
     }
 
     /// 提示條「復原」：剛收起的那個回到現在看的，換上來的那個放回一起養的最前面

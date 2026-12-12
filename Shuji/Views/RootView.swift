@@ -197,7 +197,7 @@ struct RouteView: View {
     var body: some View {
         switch route {
         case .sentence: SentenceView()
-        case .basket: BasketView().navigationTitle("竹籃")
+        case .basket: BasketView().navigationTitle("全部習慣")
         case .family: VeggieFamilyView(config: .shuji)
         case .skipReasons: SkipReasonsView().navigationTitle("跳過的理由")
         case .ai: AIHubView()

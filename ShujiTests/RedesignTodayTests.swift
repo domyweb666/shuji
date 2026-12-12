@@ -30,8 +30,8 @@ final class RedesignTodayTests: XCTestCase {
     func testToastWithActionRunsOnceAndClears() {
         let s = makeStore()
         var ran = 0
-        s.show("收進竹籃了", icon: "tray.and.arrow.down", action: "復原") { ran += 1 }
-        XCTAssertEqual(s.toast, "收進竹籃了")
+        s.show("收進全部習慣了", icon: "tray.and.arrow.down", action: "復原") { ran += 1 }
+        XCTAssertEqual(s.toast, "收進全部習慣了")
         XCTAssertEqual(s.toastIcon, "tray.and.arrow.down")
         XCTAssertEqual(s.toastAction, "復原")
         s.tapToastAction()
@@ -64,7 +64,7 @@ final class RedesignTodayTests: XCTestCase {
         let second = s.state.habit!.id
         s.shelveHabit()
         XCTAssertEqual(s.state.habit?.id, first, "換到下一個")
-        XCTAssertEqual(s.toast, "收進竹籃了")
+        XCTAssertEqual(s.toast, "收進全部習慣了")
         XCTAssertEqual(s.toastAction, "復原")
         XCTAssertEqual(s.state.unfinished.map(\.id), [second], "沒記過一節也進種到一半的")
         s.tapToastAction()

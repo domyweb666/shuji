@@ -61,7 +61,7 @@ struct SettingsView: View {
             }
             Button("取消", role: .cancel) {}
         } message: {
-            Text("藤、竹籃、排隊、設定都會刪掉。先匯出備份比較穩。")
+            Text("藤、全部習慣、設定都會刪掉。先匯出備份比較穩。")
         } // 只有 Debug 測試區按得到；正式版照原型，不給清
     }
 

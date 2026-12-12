@@ -21,9 +21,9 @@ enum ShujiAchievements {
         .init(id: "review1", title: "開始四問", detail: "做完一次開始四問", icon: "checklist", group: "田"),
         .init(id: "letgoPass", title: "放手也會做", detail: "放手測試那幾天照樣做了", icon: "hand.thumbsup", group: "田"),
         .init(id: "twoHabits", title: "兩塊田", detail: "同時養兩個習慣", icon: "square.split.2x1", group: "田"),
-        // 竹籃：挖出來的地瓜
-        .init(id: "potato1", title: "第一顆地瓜", detail: "挖出第一顆地瓜", icon: "basket", group: "竹籃"),
-        .init(id: "potato3", title: "一籃地瓜", detail: "竹籃裡有 3 顆地瓜", icon: "basket.fill", group: "竹籃"),
+        // 養成了：挖出來的地瓜（2026-12-13 竹籃改名全部習慣，分組跟著改）
+        .init(id: "potato1", title: "第一顆地瓜", detail: "挖出第一顆地瓜", icon: "basket", group: "養成了"),
+        .init(id: "potato3", title: "三顆地瓜", detail: "養成 3 個習慣", icon: "basket.fill", group: "養成了"),
     ]
 
     /// 成就頁分組標題旁邊的小字
@@ -31,7 +31,7 @@ enum ShujiAchievements {
         "一節一節": "記了幾節",
         "回來": "斷了又接上",
         "田": "習慣長得怎樣",
-        "竹籃": "挖出來的地瓜",
+        "養成了": "長好的習慣",
     ]
 
     /// 一節一節那六張要幾節（達成和進度環共用這一張表）
