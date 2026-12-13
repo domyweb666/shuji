@@ -1,6 +1,6 @@
 # Handoff：習慣地瓜 12-13 回饋，分支 work/digua-1213（全做完、CI 綠，等看截圖與多米真機）
 
-> 2026-12-13。repo `E:\習慣地瓜\shuji`，分支 `work/digua-1213`（從 GitHub 的 `work/digua-item2-1210` 開，已 push），沒併 main、沒出 TestFlight。
+> 2026-12-13。repo `E:\習慣地瓜\shuji`，分支 `work/digua-1213`（從 GitHub 的 `work/digua-item2-1210` 開，已 push），沒併 main。2026-12-13 從這個分支出了 TestFlight 1.0（17）（run 49044704668），等多米真機。
 > 上一份在 `.vibe/handoff/archive/2026-12-13-before-digua-1213.md`。
 > 本機原本留著 12/9 改版會話的未提交檔（內容 ≈ `work/redesign-holdfx`），收進 `git stash`（訊息「2026-12-13 保留…」），沒丟。
 
@@ -21,11 +21,11 @@
 - 已回報多米：跟畫布不同的地方（全部習慣用小導覽標題、分析 B 拿掉開始四問折線與平日週末比較、週報直排）。
 
 ## 下一步
-1. 等多米回答下面 3、4、6。
+1. 等多米真機測 1.0（17）（看下面 5），並回答 3、4。
 3. 還沒統一的字：UnfinishedSheet「排進排隊」「會收進種到一半的」、Store「已經在排隊了。」，畫布改叫「之後想養的／先停下來的」，等多米說要不要改。
 4. 貼紙自評還不夠好的 5 張（review1、node365、return5、estimate、skipReason），重生要再買點數，先問多米。
 5. 真機要看：左右滑換頁、設定頁貼紙那排橫滑會不會搶換頁、紀錄頁點日子小卡、根線。
-6. 多米說要才出 TestFlight：`gh workflow run testflight.yml --ref work/digua-1213`。
+6. 1.0（17）已出（2026-12-13）。下一版一樣 `gh workflow run testflight.yml --ref <分支>`，建置編號自動用 run 編號。
 
 ## 坑
 - 子代理盲寫 Swift 容易撞名（這次 FieldView 的 private DaySheet 撞 Sheets.swift 的 DaySheet）。推之前跑：`grep -rhoE "^(private |fileprivate )?(struct|enum|class) [A-Za-z0-9_]+" Shuji Shared --include=*.swift | awk '{print $NF}' | sort | uniq -d`。
