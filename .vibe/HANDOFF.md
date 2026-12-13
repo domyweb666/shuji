@@ -14,9 +14,14 @@
 7. 全部習慣頁（原「竹籃」）：方向 B 地瓜收藏卡片（BasketView.swift、BasketCards.swift），之後想養的改換行小籤；app 裡給人看的「竹籃」字樣都改了。
 - 設計畫布 https://claude.ai/artifact/1W1pC1UhYpMuYnHV4HxDXa ，多米選：紀錄、全部習慣、月曆 A、分析 B、全部習慣 B。
 
+## 12-13 早上補的（接續會話）
+- 截圖看過：紀錄月曆、分析、設定、所有成就都對；沒拿到的貼紙剪影是照貼紙本身輪廓遮的，形狀不同是正常的。
+- 截圖測試塞資料會跳「拿到新貼紙」提示條蓋住大標，`makeStore` 改成先收掉（只影響測試）。
+- 補全部習慣頁截圖 `Basket-All`（CI 49042407865 綠，看過）（`RouteView(route: .basket)`，兩顆挖好的＋兩顆在長＋三個之後想養的）。
+- 已回報多米：跟畫布不同的地方（全部習慣用小導覽標題、分析 B 拿掉開始四問折線與平日週末比較、週報直排）。
+
 ## 下一步
-1. 看最後一輪截圖（還沒看）：`gh run download 49038709161 -n screenshots -D <scratchpad>`，重點 Settings-Main、Achievements-All、Field-Calendar、Field-Analysis。全部習慣頁沒有截圖測試，要的話在 ShujiTests/ScreenshotTests.swift 加一個（`NavigationStack { BasketView() }`）。
-2. 跟多米回報上一段沒講的：紀錄頁與全部習慣頁的截圖、跟畫布不同的地方（全部習慣用小導覽標題不是大標；分析 B 拿掉了開始四問折線與平日週末比較；週報改直排列在稽核上面）。
+1. 等多米回答下面 3、4、6。
 3. 還沒統一的字：UnfinishedSheet「排進排隊」「會收進種到一半的」、Store「已經在排隊了。」，畫布改叫「之後想養的／先停下來的」，等多米說要不要改。
 4. 貼紙自評還不夠好的 5 張（review1、node365、return5、estimate、skipReason），重生要再買點數，先問多米。
 5. 真機要看：左右滑換頁、設定頁貼紙那排橫滑會不會搶換頁、紀錄頁點日子小卡、根線。
