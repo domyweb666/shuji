@@ -6,13 +6,59 @@
 	<false/>
 	<key>NSPrivacyTrackingDomains</key>
 	<array/>
+	<!-- 2026-12-20 加支援對話：使用者自己按傳送時，把寫的字、附的截圖、
+	     app 版本／build／iOS 版本／機型代號／語言送到 domyweb.org，給多米看和回覆。
+	     對話靠 app 自己產生的隨機代碼辨認（存在 Keychain），不要名字、信箱、帳號；
+	     但同一支手機的訊息都掛在同一串代碼底下，照 Apple 的定義不算去識別，所以四項都填連結身分（不用於追蹤）。
+	     沒用過支援對話的人，支援對話不會送出任何東西。 -->
 	<key>NSPrivacyCollectedDataTypes</key>
 	<array>
 		<dict>
+			<!-- 使用者寫給多米的訊息（支援對話） -->
+			<key>NSPrivacyCollectedDataType</key>
+			<string>NSPrivacyCollectedDataTypeCustomerSupport</string>
+			<key>NSPrivacyCollectedDataTypeLinked</key>
+			<true/>
+			<key>NSPrivacyCollectedDataTypeTracking</key>
+			<false/>
+			<key>NSPrivacyCollectedDataTypePurposes</key>
+			<array>
+				<string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>
+			</array>
+		</dict>
+		<dict>
+			<!-- 使用者自己選的截圖（支援對話） -->
+			<key>NSPrivacyCollectedDataType</key>
+			<string>NSPrivacyCollectedDataTypePhotosorVideos</string>
+			<key>NSPrivacyCollectedDataTypeLinked</key>
+			<true/>
+			<key>NSPrivacyCollectedDataTypeTracking</key>
+			<false/>
+			<key>NSPrivacyCollectedDataTypePurposes</key>
+			<array>
+				<string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>
+			</array>
+		</dict>
+		<dict>
+			<!-- 原本就有：送去 AI 的文字（原本填沒連結身分）。
+			     2026-12-20 支援對話的訊息文字也算這一類，而且連結身分，同一類只能填一次，所以改成連結身分＝是 -->
 			<key>NSPrivacyCollectedDataType</key>
 			<string>NSPrivacyCollectedDataTypeOtherUserContent</string>
 			<key>NSPrivacyCollectedDataTypeLinked</key>
+			<true/>
+			<key>NSPrivacyCollectedDataTypeTracking</key>
 			<false/>
+			<key>NSPrivacyCollectedDataTypePurposes</key>
+			<array>
+				<string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>
+			</array>
+		</dict>
+		<dict>
+			<!-- app 版本、build、iOS 版本、機型代號、語言（支援對話） -->
+			<key>NSPrivacyCollectedDataType</key>
+			<string>NSPrivacyCollectedDataTypeOtherDiagnosticData</string>
+			<key>NSPrivacyCollectedDataTypeLinked</key>
+			<true/>
 			<key>NSPrivacyCollectedDataTypeTracking</key>
 			<false/>
 			<key>NSPrivacyCollectedDataTypePurposes</key>
@@ -21,6 +67,7 @@
 			</array>
 		</dict>
 	</array>
+	<!-- UserDefaults：@AppStorage 存 app 自己的設定，支援對話的未讀數也存在 UserDefaults.standard → CA92.1（原本就有） -->
 	<key>NSPrivacyAccessedAPITypes</key>
 	<array>
 		<dict>

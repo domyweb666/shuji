@@ -202,6 +202,11 @@ struct RouteView: View {
         case .skipReasons: SkipReasonsView().navigationTitle("跳過的理由")
         case .ai: AIHubView()
         case .achievements: VeggieAchievementsView(book: store.achievements)
+        case .support:
+            // 走 route 推進來，頁點才會藏起來（對話頁最下面是輸入列）；這款 app 沒有浮動分頁列，onChatVisible 不用接
+            if let chat = SupportChatSetup.config {
+                SupportChatListView(config: chat, style: SupportChatSetup.style)
+            }
         }
     }
 }

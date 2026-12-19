@@ -16,6 +16,10 @@ struct ShujiApp: App {
         WindowGroup {
             RootView()
                 .environment(store)
+                // 打開時問一次支援對話有沒有新回覆（還沒送過訊息就不連網）
+                .task {
+                    await SupportChatSetup.refreshUnread()
+                }
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
@@ -23,6 +27,10 @@ struct ShujiApp: App {
                 store.refreshToday()
                 store.settleReminder()
                 CheckNotification.reschedule(state: store.state, today: store.today)
+                // 支援對話：問一次有沒有新回覆，設定頁那一列才會亮
+                Task {
+                    await SupportChatSetup.refreshUnread()
+                }
             } else if phase == .background {
                 // 存檔在背景佇列寫，進背景前等它寫完，被系統收掉也不掉資料
                 Store.flush()

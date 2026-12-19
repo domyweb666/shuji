@@ -16,6 +16,8 @@ struct SettingsView: View {
     @AppStorage(VeggieHaptics.storageKey) private var hapticsOn = true
     @AppStorage("shuji.ai.devToken") private var devToken = ""
     @AppStorage("shuji.ai.baseURL") private var aiBaseURL = ""
+    /// 多米回了幾則還沒讀，所有回報加起來（App 回到前景時問官網、清單頁撈到時加總，SupportChatUnread 存的）
+    @AppStorage(SupportChatSetup.unreadKey) private var supportUnread = 0
     private let purchases = Purchases.shared
     private let config = VeggieConfig.shuji
 
@@ -229,9 +231,17 @@ struct SettingsView: View {
 
     // MARK: 支援與關於
 
-    /// 評分、分享要有 Apple ID 才出現（還沒上架，分享出去也找不到）
+    /// 評分、分享要有 Apple ID 才出現（還沒上架，分享出去也找不到）。
+    /// 支援對話放第一列，寄信的「意見回饋」留在它下面；有未讀時右邊寫「1 則新回覆」
     private var supportSection: some View {
         DomySection {
+            if SupportChatSetup.config != nil {
+                pushRow("bubble.left", SupportChatText.title,
+                        value: supportUnread > 0 ? SupportChatText.unreadBadge(supportUnread) : nil) {
+                    store.route = [.support]
+                }
+                RowSep()
+            }
             Button { writeFeedback() } label: {
                 row { VeggieRow(icon: "envelope", title: VeggieText.feedback, accessory: .push) }
             }

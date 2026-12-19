@@ -54,6 +54,7 @@
 			membershipExceptions = (
 				Info.plist,
 				Shuji.entitlements,
+				SupportChat/README.md,
 			);
 			target = 5A00000000000000000000B0 /* Shuji */;
 		};

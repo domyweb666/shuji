@@ -25,6 +25,8 @@ enum Route: Hashable {
     case ai
     /// 成就（2026-12-10）
     case achievements
+    /// 支援對話的「我的回報」清單（2026-12-20）
+    case support
 }
 
 /// 整個 app 唯一的狀態容器。動作都在這裡，畫面只負責畫。
