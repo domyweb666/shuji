@@ -4,6 +4,12 @@
 > 上一份在 `.vibe/handoff/archive/2026-12-13-before-digua-1213.md`。
 > 本機原本留著 12/9 改版會話的未提交檔（內容 ≈ `work/redesign-holdfx`），收進 `git stash`（訊息「2026-12-13 保留…」），沒丟。
 
+## 12-20 支援對話（分支 support-chat，從 work/digua-1213 接著做，沒併 main）
+- 設定頁多了「支援對話」，走 `Route.support`。共用那包在 `Shuji/SupportChat/`（跟豆鍵同一份，改要一起改），接線在 `Shuji/App/SupportChatSetup.swift`，代號 `shuji`。
+- TestFlight 1.0（18）已上傳（run 50548442988，程式 commit ba31a82）。流程不查 Apple 處理狀態，要到 App Store Connect 的 TestFlight 頁看。
+- 編譯、單元測試（run 50545592302）、淺色／深色／最大字級截圖（run 50545593105）都過；雲端上沒按過傳送。
+- 真機要測：送一則文字、附一張截圖、官網後台回覆後設定頁出現「1 則新回覆」、點進去看得到回覆、關掉 app 再開還在、沒網路時送出會標沒送出去並能重送。
+
 ## 已做完（最後一次 CI run 49038709161 全綠）
 1. 設定「我的習慣」右邊不寫字。
 2. 藤的根接到地瓜細根根尖（`PotatoArt.rootTip`、VineView 參數 `potatoCenter`），剝開也畫細根。截圖看過，接上了。
