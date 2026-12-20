@@ -197,12 +197,31 @@ final class ScreenshotTests: XCTestCase {
         try shoot("Update-Card-Dark", store: s, dark: true, prepare: { _ in notice.pretendUpdate() }) { RootView() }
     }
 
-    /// 「新功能」頁：更新後第一次打開升起來的那張（這一版還沒寫內容，拍的是示範文字）
+    /// 「新功能」頁：更新後第一次打開升起來的那張（這一版還沒寫內容，拍的是示範文字）。
+    /// 畫面出來之後才升起來，多等一下讓它停住；升到哪裡記一行在 _notes.txt（最下面的「好」要在視窗裡）
     func testUpdateWhatsNew() throws {
         let s = try makeStore(ShotData.state(second: true))
         let notice = UpdateNoticeSetup.notice
         defer { notice.whatsNew = nil }
-        try shoot("Update-WhatsNew", store: s, prepare: { _ in notice.pretendUpdated() }) { RootView() }
+        var seen = "沒有升起來"
+        try shoot("Update-WhatsNew", store: s, settle: 3, prepare: { _ in notice.pretendUpdated() }, inspect: { host in
+            guard let sheet = host.presentedViewController?.view else { return }
+            let box = sheet.convert(sheet.bounds, to: nil)
+            seen = "那一頁在視窗裡 y=\(Int(box.minY))…\(Int(box.maxY))，視窗高 \(Int(ScreenshotTests.size.height))"
+        }) { RootView() }
+        try note("Update-WhatsNew：\(seen)")
+    }
+
+    /// 設定頁往下捲一段：「一般」那張卡最後一列是「產品更新」開關
+    func testSettingsGeneral() throws {
+        let s = try makeStore(ShotData.state(second: true), page: 2)
+        try shoot("Settings-General", store: s, prepare: { root in self.scrollPage(in: root, to: 320) }) { RootView() }
+    }
+
+    /// 設定頁捲到最下面：更新提示的測試區三顆鈕（開發版和 TestFlight 才有）
+    func testSettingsBottom() throws {
+        let s = try makeStore(ShotData.state(second: true), page: 2)
+        try shoot("Settings-Bottom", store: s, prepare: { root in self.scrollPage(in: root, to: nil) }) { RootView() }
     }
 
     // MARK: 工具
@@ -238,8 +257,9 @@ final class ScreenshotTests: XCTestCase {
     }
 
     /// 掛上視窗、等畫完、存成 <name>.png
-    private func shoot<V: View>(_ name: String, store: Store, dark: Bool = false,
+    private func shoot<V: View>(_ name: String, store: Store, dark: Bool = false, settle: TimeInterval = 1.5,
                                 prepare: (UIView) -> Void = { _ in },
+                                inspect: (UIViewController) -> Void = { _ in },
                                 @ViewBuilder _ content: () -> V) throws {
         let dir = try shotDir()
         let host = UIHostingController(rootView: AnyView(
@@ -259,7 +279,8 @@ final class ScreenshotTests: XCTestCase {
         window.overrideUserInterfaceStyle = style
         turnPage(store.page, in: host.view)
         prepare(host.view)
-        spin(1.5)
+        spin(settle)
+        inspect(host)
         let data = capture(window)
         if host.presentedViewController != nil { host.dismiss(animated: false) }
         window.isHidden = true
@@ -304,6 +325,23 @@ final class ScreenshotTests: XCTestCase {
         if abs(pager.contentOffset.x - x) > 1 {
             pager.setContentOffset(CGPoint(x: x, y: 0), animated: false)
         }
+    }
+
+    /// 畫面上那一頁的直向捲動：捲到 y（nil 是捲到最底）。三頁各有一條，只動看得到的那一條
+    private func scrollPage(in root: UIView, to y: CGFloat?) {
+        var all: [UIScrollView] = []
+        collect(UIScrollView.self, in: root, into: &all)
+        for v in all where v.contentSize.height > v.bounds.height + 1 {
+            let mid = v.convert(v.bounds, to: nil).midX
+            guard mid > 0, mid < ScreenshotTests.size.width else { continue }
+            let bottom = max(0, v.contentSize.height - v.bounds.height + v.adjustedContentInset.bottom)
+            v.setContentOffset(CGPoint(x: 0, y: min(y ?? bottom, bottom)), animated: false)
+        }
+    }
+
+    private func collect<T: UIView>(_ type: T.Type, in view: UIView, into list: inout [T]) {
+        if let v = view as? T { list.append(v) }
+        for sub in view.subviews { collect(type, in: sub, into: &list) }
     }
 
     /// 系統分段控制切到某一段：先照字找，找不到就找兩段的那一個。切到了回 true
