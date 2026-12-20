@@ -1,10 +1,10 @@
-# Handoff：習慣地瓜，最新分支 work/update-notice-1220（更新提示模組寫完，等 push 跑 CI）
+# Handoff：習慣地瓜，最新分支 work/update-notice-1220（更新提示模組做完、CI 綠，還沒出 TestFlight）
 
 > 2026-12-13。repo `E:\習慣地瓜\shuji`，分支 `work/digua-1213`（從 GitHub 的 `work/digua-item2-1210` 開，已 push），沒併 main。2026-12-13 從這個分支出了 TestFlight 1.0（17）（run 49044704668），等多米真機。
 > 上一份在 `.vibe/handoff/archive/2026-12-13-before-digua-1213.md`。
 > 本機原本留著 12/9 改版會話的未提交檔（內容 ≈ `work/redesign-holdfx`），收進 `git stash`（訊息「2026-12-13 保留…」），沒丟。
 
-## 12-20 更新提示模組（分支 work/update-notice-1220，從 support-chat 開，本機 commit、還沒 push、還沒編譯）
+## 12-20 更新提示模組（分支 work/update-notice-1220，從 support-chat 開，已 push，CI run 50574193364 全綠，沒併 main、沒出 TestFlight）
 - 來源：main 的 `docs/handoff/`（已帶進這條分支）。三件事只做了第 1 件「更新提示模組」；手感六個點子還沒做；遊戲層（史萊姆農場）沒定案，動工前要先問多米。
 - 模組在 `Shuji/UpdateNotice/`（五個檔），整包從茄記（`E:\茄記\qieji-support-chat`，CI 綠、已上 TestFlight）搬來，改了兩處：`UpdateNoticeStyle` 多 `edge`／`edgeGap`（卡片可以從上面出來）、`UpdateLookup.storePage` 沒有數字 ID 時開 App Store 首頁。
 - 接線在 `Shuji/App/UpdateNoticeSetup.swift`；新功能文字在 `Shuji/App/WhatsNew.swift`（現在是空的：1.0 沒上架過，沒有更新上來的人）。
@@ -14,7 +14,9 @@
 - 測試：`ShujiTests/UpdateNoticeTests.swift`（版本比較、一天一次、一版一次、開關、新功能頁）；截圖多三張 `Update-Card`、`Update-Card-Dark`、`Update-WhatsNew`。
 - 薯記還沒上架：iTunes Lookup 會回 0 筆，正式流程什麼都不跳，要看效果只能用測試鈕。上架後把 `VeggieSetup.swift` 的 `appStoreID` 填上，測試鈕才會開到薯記自己的頁面。
 - 每次發版多米要改：升 `MARKETING_VERSION`；在 `WhatsNew.swift` 的 `all` 最上面加這一版（最多三句）。
-- 下一步：多米說可以 push 之後 `gh workflow run ios.yml --ref work/update-notice-1220`，看編譯、測試、三張截圖；過了再出 TestFlight。
+- CI：327 個測試全過；截圖 `Update-Card`、`Update-Card-Dark`、`Update-WhatsNew`、`Settings-General`、`Settings-Bottom` 都看過。新功能頁第一輪沒拍到「好」是還在往上升就拍了，多等就有。
+- 真機要測：三顆測試鈕、按「前往 App Store」、飛航模式啟動、刪掉重裝第一次開。
+- 下一步：多米 2026-12-20 說「只推跑 CI」，出 TestFlight 要再問；手感六個點子等多米說要不要做。
 
 ## 12-20 支援對話（分支 support-chat，從 work/digua-1213 接著做，沒併 main）
 - 設定頁多了「支援對話」，走 `Route.support`。共用那包在 `Shuji/SupportChat/`（跟豆鍵同一份，改要一起改），接線在 `Shuji/App/SupportChatSetup.swift`，代號 `shuji`。
