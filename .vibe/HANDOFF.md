@@ -13,9 +13,9 @@
 - 十隻身體圖在 `Shuji/Assets.xcassets/Slime-*.imageset`，用 `tools/slime/capture.py` 從捏捏史萊姆網頁版 v2.68 拍的（白底、黑底相減得到透明底）。布丁用亂數種子 123、600 格那張，其他是 5000、240 格。捏捏史萊姆那邊只讀，不准改。
 
 ## 🧩 剩下的工作
-- [ ] A：核心、測試、一年模擬（`Shuji/Core/Slime.swift`、`Models.swift`、`Store.swift`、`ShujiTests/SlimeTests.swift`、`tools/slime/sim.mjs`、`docs/史萊姆-數值模擬.md`）｜子代理做
-- [ ] B：畫面（`SlimeArt.swift`、`NurseryView.swift`、`SlimeFamilyView.swift`、`TodayView.swift`、`RootView.swift`、`SettingsView.swift`、`ScreenshotTests.swift`）｜子代理做
-- [ ] C：對介面、看 diff、`node tools/check-ui-tokens.mjs`，提交後推上去，`gh workflow run ios.yml --ref work/slime-1221`
+- [x] A：核心、測試、一年模擬（`Shuji/Core/Slime.swift`、`Models.swift`、`Store.swift`、`ShujiTests/SlimeTests.swift`、`tools/slime/sim.mjs`、`docs/史萊姆-數值模擬.md`）｜子代理做
+- [x] B：畫面（`SlimeArt.swift`、`NurseryView.swift`、`SlimeFamilyView.swift`、`TodayView.swift`、`RootView.swift`、`SettingsView.swift`、`ScreenshotTests.swift`）｜子代理做
+- [ ] C：已推上去，完整的 run 是 50662406200（核心先編的那次是 50662237377）。有編譯錯誤就修，修完再跑
 - [ ] D：下載截圖（`gh run download <run> -n screenshots`）逐張看：間距、深淺色、開關關掉跟之前一樣
 - [ ] E：`gh workflow run testflight.yml --ref work/slime-1221`，確認建置號
 - [ ] F：回報，附模擬表；數值等多米看過再定
@@ -23,6 +23,8 @@
 ## 🚧 等多米
 - 1.0（19）真機回饋。
 - 史萊姆數值（模擬表）；五個農場區域是第二批，沒做。
+- 週末固定不做的人一年畢業 0 隻：漏記讓四問延後，下次離不到 6 天就不問，變兩週一次，湊不齊 21 天內三次。改 `Logic.swift` 的 `reviewPending` 門檻 6 → 4 天，模擬變一年 4.6 隻，`quickDays` 要跟著 77 → 70。這是 app 原本就有的規則，沒動，等多米決定。
+- 鉛筆配件幾乎拿不到（時機選項沒有提到公司的句子）、花紋 61% 會滿 6 朵，可改成回來 3 次一朵。沒動。
 - 12-13 留下的：「排進排隊」等字要不要統一；5 張貼紙要不要買點數重生。
 
 ## 坑
