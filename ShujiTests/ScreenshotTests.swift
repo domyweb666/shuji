@@ -235,13 +235,22 @@ final class ScreenshotTests: XCTestCase {
     /// 回來那一節：花瓣正在一片一片打開。模擬器起步慢約半秒，記好後等 1.7 秒拍到的是開到一半
     func testFeelBloom() throws {
         let s = try makeStore(ShotData.state(.back))
-        try shoot("Feel-Bloom", store: s, settle: 1.7, prepare: { _ in _ = s.logToday() }) { RootView() }
+        try shoot("Feel-Bloom", store: s, settle: 1.7, prepare: { _ in self.comeBack(s) }) { RootView() }
+    }
+
+    /// 記下回來那一節。假紀錄的時區先換成這台模擬器的：不一樣的話，漏掉的那天會被當成換時區跳過，就不算回來、不開花
+    private func comeBack(_ s: Store) {
+        s.state.records = s.state.records.map {
+            DayRecord(id: $0.id, habit: $0.habit, kind: $0.kind, day: $0.day, at: $0.at,
+                      tz: TimeZone.current.identifier, source: $0.source, reason: $0.reason)
+        }
+        XCTAssertTrue(s.logToday(), "要算回來的那一節")
     }
 
     /// 花全開、還沒收回來
     func testFeelBloomFull() throws {
         let s = try makeStore(ShotData.state(.back))
-        try shoot("Feel-Bloom-Full", store: s, settle: 2.3, prepare: { _ in _ = s.logToday() }) { RootView() }
+        try shoot("Feel-Bloom-Full", store: s, settle: 2.3, prepare: { _ in self.comeBack(s) }) { RootView() }
     }
 
     /// 記好了：沉下去、打勾加「明天見」（深色）
