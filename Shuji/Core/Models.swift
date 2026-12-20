@@ -491,6 +491,8 @@ struct Settings: Codable, Equatable {
     var weekCard: Bool = true
     /// 跳過的理由（今天頁跳過時點的那一排）
     var skipReasons: [String] = Settings.defaultSkipReasons
+    /// 史萊姆的畫面開關（2026-12-21）。關掉只是不畫，資料照樣維護
+    var slimeOn: Bool = true
 
     static let defaultSkipReasons = ["旅行", "生病", "太累", "太忙"]
     static let maxSkipReasons = 8
@@ -508,7 +510,7 @@ struct Settings: Codable, Equatable {
 
     init() {}
 
-    enum CodingKeys: String, CodingKey { case sound, reviewDay, leave, check, checkHour, checkMinute, weekCard, skipReasons }
+    enum CodingKeys: String, CodingKey { case sound, reviewDay, leave, check, checkHour, checkMinute, weekCard, skipReasons, slimeOn }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -521,6 +523,8 @@ struct Settings: Codable, Equatable {
         weekCard = try c.decodeIfPresent(Bool.self, forKey: .weekCard) ?? true
         let reasons: [String]? = try? c.decodeIfPresent([String].self, forKey: .skipReasons)
         skipReasons = reasons.map { Settings.cleanSkipReasons($0) } ?? Settings.defaultSkipReasons
+        let slime: Bool? = try? c.decodeIfPresent(Bool.self, forKey: .slimeOn)
+        slimeOn = slime ?? true
     }
 }
 
@@ -550,6 +554,10 @@ struct AppState: Codable, Equatable {
     var basket: [Potato] = []
     var queue: [String] = []
     var justDug: Potato? = nil
+    /// 每個習慣一隻史萊姆：派哪一隻、帶著誰的基因（Slime.swift）。照派的先後
+    var slimes: [SlimeBirth] = []
+    /// 下一顆蛋要帶的基因。種下去就清掉
+    var nextGene: GeneRef? = nil
     var settings: Settings = Settings()
     /// 測試區「往後 N 天」。正式版永遠是 0。
     var dayOffset: Int = 0
@@ -558,7 +566,7 @@ struct AppState: Codable, Equatable {
 
     enum CodingKeys: String, CodingKey {
         case v, habit, others, pastHabits, records, reviews, marks, changes, observations, trials, seen,
-             gaps, checks, basket, queue, justDug, settings, dayOffset
+             gaps, checks, basket, queue, justDug, slimes, nextGene, settings, dayOffset
     }
 
     init(from decoder: Decoder) throws {
@@ -585,6 +593,10 @@ struct AppState: Codable, Equatable {
         basket = try c.decodeIfPresent([Potato].self, forKey: .basket) ?? []
         queue = try c.decodeIfPresent([String].self, forKey: .queue) ?? []
         justDug = try c.decodeIfPresent(Potato.self, forKey: .justDug)
+        // 史萊姆壞掉的只丟那一筆，Store 打開時會重新派一隻
+        let births: [Lenient<SlimeBirth>]? = try? c.decodeIfPresent([Lenient<SlimeBirth>].self, forKey: .slimes)
+        slimes = births?.compactMap(\.value) ?? []
+        nextGene = try? c.decodeIfPresent(GeneRef.self, forKey: .nextGene)
         settings = try c.decodeIfPresent(Settings.self, forKey: .settings) ?? Settings()
         dayOffset = Int(try c.decodeIfPresent(Double.self, forKey: .dayOffset) ?? 0)
     }

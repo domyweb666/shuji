@@ -27,6 +27,9 @@ enum Route: Hashable {
     case achievements
     /// 支援對話的「我的回報」清單（2026-12-20）
     case support
+    /// 史萊姆的苗圃、家譜（2026-12-21）
+    case nursery
+    case slimeFamily
 }
 
 /// 整個 app 唯一的狀態容器。動作都在這裡，畫面只負責畫。
@@ -92,6 +95,8 @@ final class Store {
         self.state.dayOffset = 0
         #endif
         endTravel()
+        // 舊存檔還沒有史萊姆的補上，有補才存
+        if state.ensureSlimes() { save() }
         syncAchievements()
     }
 
@@ -218,6 +223,7 @@ final class Store {
         state.dayOffset = 0
         #endif
         endTravel()
+        state.ensureSlimes()
         save()
         if hadData {
             // 蓋掉之前有東西：提示條給「復原」，讀那份還原前的備份回來（4-05）
@@ -243,6 +249,7 @@ final class Store {
         }
         state = back
         state.migrateFields()
+        state.ensureSlimes()
         save()
     }
 
@@ -265,6 +272,9 @@ final class Store {
         let st = stamp()
         let alongside = addingHabit && canAddHabit
         addingHabit = false
+        // 前面的先補齊，才知道哪幾隻用過了
+        state.ensureSlimes()
+        let inherit = state.nextInherit(today: t)
         if alongside, let current = state.habit {
             state.others.append(current)
         } else if let old = state.habit {
@@ -283,6 +293,8 @@ final class Store {
         // 一開始就全部設定好：規劃時沒想到的欄位照這類習慣補上預設，我的習慣頁點一下就能換（多米 2026-12-10）
         HabitPresets.fillEmpty(&fresh)
         state.habit = fresh
+        state.addSlime(for: fresh, inherit: inherit)
+        state.nextGene = nil
         if let i = state.queue.firstIndex(of: floor) { state.queue.remove(at: i) }
         save()
         show("種下去了。做完最小一步，就按住。")
@@ -606,6 +618,12 @@ final class Store {
         page = 1
     }
 
+    /// 家譜上選：下一顆蛋帶這個基因
+    func chooseNextGene(_ ref: GeneRef) {
+        state.nextGene = ref
+        save()
+    }
+
     private func stopTrials(of habit: String) {
         for i in state.trials.indices where state.trials[i].habit == habit && state.trials[i].status == .running {
             state.trials[i].status = .stopped
@@ -910,6 +928,7 @@ final class Store {
 
     func loadDemo() {
         state = AppState.demo(today: today, settings: state.settings, dayOffset: state.dayOffset)
+        state.ensureSlimes()
         save()
         page = 1
         show("載入示範資料：種了 45 天。")
