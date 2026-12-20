@@ -1,53 +1,31 @@
-# Handoff：習慣地瓜，更新提示＋手感六點做完，TestFlight 1.0（19）等多米真機
+# Handoff：習慣地瓜，史萊姆（孵育加家譜）進行中
 
-> 產出時間：2026-12-20（上下文到交接線，自動交接）
-> repo `E:\習慣地瓜\shuji`，分支 `work/feel-1220`（已 push）。分支順序：`work/digua-1213` → `support-chat` → `work/update-notice-1220` → `work/feel-1220`，都沒併 main。
-> 較細的舊紀錄：`.vibe/handoff/archive/2026-12-20-feel-before-ci.md`（手感、更新提示、支援對話、12-13 回饋的細節與坑）。
+> 更新時間：2026-12-21。repo `E:\習慣地瓜\shuji`，分支 `work/slime-1221`（從 `work/feel-1220` 開），都沒併 main。
+> 上一份：`.vibe/handoff/archive/2026-12-21-slime-before.md`（手感六點、更新提示、TestFlight 1.0（19）真機要測的清單）。
 
-## ✅ 這次完成了什麼
-- 更新提示模組：`Shuji/UpdateNotice/`，整包從茄記搬來。CI run 50574193364 綠，截圖看過。
-- 手感六點：commit 0758880，已 push，CI 綠。
+## 多米 2026-12-21 說的
+- 遊戲層先做「孵育加家譜」。史萊姆用 `E:\捏捏史萊姆` 裡的。
+- `work/slime-1221` 可以推上 GitHub（repo 公開，圖跟著公開也可以）。不併 main。
+- 雲端測試全過、截圖看過，就直接出 TestFlight 1.0（20），不用再問。
 
-## ⏭️ 下一步從哪繼續
-1. 等多米真機測 1.0（19）（run 50585301646 上傳成功，程式 commit 0d4ffce）。之後的提交只改截圖測試和這份檔。
-2. 多米回報問題就從 `work/feel-1220` 接著修。
-3. 都沒問題，問多米要不要把這條分支併進 main（main 的程式停在 11/27）。
-4. CI run 50587295535 全綠，338 個測試過，手感五張截圖都看過（含開花全開、收回）。
-
-## 📌 關鍵決策
-- 每個動作最多震一次：按下去那一下、回來開花那一下都拿掉，三段漸強算同一次。
-- 「啵」在按滿那一刻響，不等放開。
-- 烤好剝開和綠勾是多米之前選的，留著，「明天見」加在旁邊。
-- 「挖地瓜」按鈕只在開了讀屏或切換控制時出現。
-- 更新提示卡片放上面，下面是要按住的地瓜。`WhatsNew.swift` 先空著，1.0 沒上架過。
-
-## 🚧 待決定（等多米）
-- 遊戲層（史萊姆農場）：`docs/handoff/gamified-changes.md`，沒定案，動工前先問做哪幾項。
-  - 2026-12-20 晚對過程式，設計稿有四處跟現在的 app 對不上，建議都照 app 現況：
-    1. 設計稿一次只養一隻；app 已經能同時養好幾個（`AppState.others`）。建議一個習慣一隻，畫面只顯示現在看的那隻。
-    2. 設計稿四問 5.5 加放手測試才畢業；app 是 `Signals.grown`（最近三次相差 0.5 以內、平均 4 以上，再過壓力週或放手測試其中一個）。建議畢業＝挖地瓜，不另立門檻。
-    3. 韌性基因要算備案用過幾次，app 沒有記這件事。建議第一版不做這個基因。
-    4. 設計稿每月問居民還在嗎；app 的竹籃已經每週問一句（`BasketCheck`）。建議沿用。
-  - 建議第一批做孵育加家譜（雙軸成長、畢業、四種基因、設定可整個關掉），五個區域第二批再做。等多米點頭。
-- 12-13 留下的：「排進排隊」等字要不要統一；5 張貼紙要不要買點數重生。
-
-## 📱 真機要測（回報時給多米）
-- 三段震動強弱；左右滑換頁有沒有被影響；拔地瓜時卡片會不會跟著動；四問橫滑和直捲；記過再點會晃。
-- 更新提示三顆測試鈕（設定頁最下面）；飛航模式啟動沒有錯誤；刪掉重裝第一次開不跳新功能頁。
-- 支援對話：送一則、附截圖、後台回覆後出現「1 則新回覆」。
-
-## 📂 重要檔案
-- `Shuji/Core/FeelMath.swift`、`Shuji/Views/Tendril.swift`、`PullPotato.swift`、`HoldButton.swift`、`VineView.swift`、`WeekView.swift`（SevenCells）
-- `ShujiTests/FeelTests.swift`、`ShujiTests/ScreenshotTests.swift`
+## 規格與素材
+- `docs/史萊姆-規格.md`：全部定案都在這份。跟設計稿不同的地方以它為準。
+- 十隻身體圖在 `Shuji/Assets.xcassets/Slime-*.imageset`，用 `tools/slime/capture.py` 從捏捏史萊姆網頁版 v2.68 拍的（白底、黑底相減得到透明底）。布丁用亂數種子 123、600 格那張，其他是 5000、240 格。捏捏史萊姆那邊只讀，不准改。
 
 ## 🧩 剩下的工作
-- [x] A：CI 綠、截圖看完
-- [x] B：TestFlight 1.0（19）已上傳並回報
-- [ ] C：真機回饋修正｜多米說可以｜看回饋｜等多米
-- [ ] D：遊戲層｜多米先定做哪幾項｜未定｜等多米
+- [ ] A：核心、測試、一年模擬（`Shuji/Core/Slime.swift`、`Models.swift`、`Store.swift`、`ShujiTests/SlimeTests.swift`、`tools/slime/sim.mjs`、`docs/史萊姆-數值模擬.md`）｜子代理做
+- [ ] B：畫面（`SlimeArt.swift`、`NurseryView.swift`、`SlimeFamilyView.swift`、`TodayView.swift`、`RootView.swift`、`SettingsView.swift`、`ScreenshotTests.swift`）｜子代理做
+- [ ] C：對介面、看 diff、`node tools/check-ui-tokens.mjs`，提交後推上去，`gh workflow run ios.yml --ref work/slime-1221`
+- [ ] D：下載截圖（`gh run download <run> -n screenshots`）逐張看：間距、深淺色、開關關掉跟之前一樣
+- [ ] E：`gh workflow run testflight.yml --ref work/slime-1221`，確認建置號
+- [ ] F：回報，附模擬表；數值等多米看過再定
+
+## 🚧 等多米
+- 1.0（19）真機回饋。
+- 史萊姆數值（模擬表）；五個農場區域是第二批，沒做。
+- 12-13 留下的：「排進排隊」等字要不要統一；5 張貼紙要不要買點數重生。
 
 ## 坑
-- repo 是公開的，新分支第一次推之前先問多米（這條已經問過）。
-- 提交只 add 自己的檔，不用 `commit -a`；`.claude/` 不提交。
-- `git stash` 裡有一份 12-13 留的舊檔，不要動。
-- 截圖測試的假紀錄時區是台北，雲端模擬器不是：要測「回來」得先換成 `TimeZone.current`（`comeBack`），不然漏掉那天會被當成時區跳過日。
+- 提交只 add 自己的檔，不用 `commit -a`；`.claude/` 不提交。`git stash` 有一份 12-13 的舊檔，不要動。
+- 這台沒有 Swift 編譯器，只能靠雲端編。非 main 分支 push 不會自動跑，要手動 `gh workflow run`。
+- 截圖測試的假紀錄時區要用 `TimeZone.current`（`comeBack`），不然「回來」不算。
