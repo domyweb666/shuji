@@ -117,7 +117,8 @@ struct TodayView: View {
                     .padding(.top, Theme.pageTop)
                     .frame(maxWidth: Theme.contentMaxWidth)
                     .fixedSize(horizontal: false, vertical: true)
-                    Spacer(minLength: Sp.s2)
+                    // 史萊姆的頭會高出藤那一塊一點，字多的時候多讓一些
+                    Spacer(minLength: store.state.settings.slimeOn ? Sp.s8 : Sp.s2)
                     soil
                 }
                 .frame(minHeight: geo.size.height)
@@ -267,6 +268,10 @@ struct TodayView: View {
             let center = top + PotatoBody<EmptyView>.frameSize.height / 2
             VineView(soilTop: TodayView.vineAbove, potatoCenter: center,
                      sink: doneToday ? FeelMath.sink : 0, covered: sheet != nil)
+                .modifier(SlimeSpot(slime: slime, soilTop: TodayView.vineAbove, done: doneToday,
+                                    back: doneToday && store.state.isReturn(t), moving: slimeWatched) {
+                    store.route = [.nursery]
+                })
                 .overlay(alignment: .top) {
                     potato(node: nextNode(width: geo.size.width, center: center))
                         .background {
@@ -281,6 +286,17 @@ struct TodayView: View {
         }
         .frame(minHeight: fixed + TodayView.rootGapMin, maxHeight: fixed + TodayView.rootGap)
         .layoutPriority(1)
+    }
+
+    /// 現在看的這個習慣的史萊姆；設定關掉就是 nil，什麼都不畫
+    private var slime: SlimeProfile? {
+        guard store.state.settings.slimeOn, let h = store.state.habit else { return nil }
+        return store.state.slimeProfile(h.id, today: t)
+    }
+
+    /// 看著今天頁才動：跟藤同一套條件（別頁、上面有表單、推進子頁都停）
+    private var slimeWatched: Bool {
+        store.page == 1 && store.route.isEmpty && sheet == nil && !adding && !paywall
     }
 
     /// 鬆土只在能按的時候畫（10 第 1 項 A 版）：記好、跳過、放手中不畫；深色不畫
@@ -385,13 +401,23 @@ struct DugView: View {
     var body: some View {
         SwitcherScreen(title: "挖出來了", sub: store.today.long, canShelve: false, onAdd: onAdd) {
             if let p = store.state.justDug {
+                let slime = graduate(p)
                 VStack(spacing: Sp.s3) {
-                    PotatoView(width: 140) // domy-ignore: 插畫尺寸
-                        .padding(.vertical, Sp.s4)
+                    if let slime {
+                        // 草帽高出位子，上面多留一截
+                        SlimeView(look: slime.look, width: DugView.slimeWidth,
+                                  moving: store.page == 1 && store.route.isEmpty)
+                            .padding(.top, DugView.slimeWidth * SlimeView.headroom)
+                            .padding(.bottom, Sp.s3)
+                    } else {
+                        PotatoView(width: 140) // domy-ignore: 插畫尺寸
+                            .padding(.vertical, Sp.s4)
+                    }
                     Text(p.floor)
                         .domyType(Ty.title2)
                         .foregroundStyle(Theme.fg)
                         .multilineTextAlignment(.center)
+                    if let slime, !slime.own.isEmpty { genes(slime) }
                 }
                 .frame(maxWidth: .infinity)
                 DomyStatGrid(items: [
@@ -405,6 +431,29 @@ struct DugView: View {
                 store.plantNext()
             }
         }
+    }
+
+    private static let slimeWidth: CGFloat = 160 // domy-ignore: 插畫尺寸
+
+    /// 畢業的那隻。開關關著、舊地瓜對不到習慣：nil，照舊畫地瓜
+    private func graduate(_ p: Potato) -> SlimeProfile? {
+        guard store.state.settings.slimeOn else { return nil }
+        return store.state.slimeProfile(p.habit ?? "", today: store.today)
+    }
+
+    /// 留下的基因：排得下就一排置中，排不下才換行
+    private func genes(_ slime: SlimeProfile) -> some View {
+        let spoken = "留下的基因：" + slime.own.map { "\($0.label)，\($0.why(days: slime.days))" }.joined(separator: "、")
+        return ViewThatFits(in: .horizontal) {
+            HStack(spacing: Sp.s2) {
+                ForEach(Array(slime.own.enumerated()), id: \.offset) { _, trait in
+                    Chip(trait.label).fixedSize()
+                }
+            }
+            SlimeTraitChips(traits: slime.own, spoken: spoken)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(spoken)
     }
 }
 

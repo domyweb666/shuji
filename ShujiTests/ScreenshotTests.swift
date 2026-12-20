@@ -268,6 +268,83 @@ final class ScreenshotTests: XCTestCase {
         }
     }
 
+    // MARK: 史萊姆（2026-12-21）
+
+    /// 今天・還沒記：藤右邊站一隻
+    func testSlimeToday() throws {
+        let s = try makeStore(ShotData.slimeNow())
+        try shoot("Slime-Today", store: s) { RootView() }
+    }
+
+    func testSlimeTodayDark() throws {
+        let s = try makeStore(ShotData.slimeNow())
+        try shoot("Slime-Today-Dark", store: s, dark: true) { RootView() }
+    }
+
+    /// 記好了在打盹，是回來的那一節：頭上一朵花。等藤上的花瓣散完才拍
+    func testSlimeTodayDone() throws {
+        let s = try makeStore(ShotData.state(.back))
+        try shoot("Slime-Today-Done", store: s, settle: 4.5, prepare: { _ in self.comeBack(s) }) { RootView() }
+    }
+
+    /// 剛種下去還沒記：一顆蛋
+    func testSlimeEgg() throws {
+        var st = ShotData.slimeFamily()
+        let now = st.habit?.id
+        st.records.removeAll { $0.habit == now }
+        st.reviews.removeAll { $0.habit == now }
+        st.habit?.planted = ShotData.today
+        let s = try makeStore(st)
+        try shoot("Slime-Egg", store: s) { RootView() }
+    }
+
+    func testSlimeNursery() throws {
+        let s = try makeStore(ShotData.slimeFamily())
+        try shoot("Slime-Nursery", store: s) { NavigationStack { RouteView(route: .nursery) } }
+    }
+
+    func testSlimeNurseryDark() throws {
+        let s = try makeStore(ShotData.slimeFamily())
+        try shoot("Slime-Nursery-Dark", store: s, dark: true) { NavigationStack { RouteView(route: .nursery) } }
+    }
+
+    /// 三代：早睡 → 讀一頁書 → 每天寫作
+    func testSlimeFamily() throws {
+        let s = try makeStore(ShotData.slimeFamily())
+        XCTAssertEqual(s.state.slimeFamily(today: s.today).map(\.generation), [1, 2, 3])
+        try shoot("Slime-Family", store: s) { NavigationStack { RouteView(route: .slimeFamily) } }
+    }
+
+    /// 只有一隻：沒有線，也沒有「下一顆蛋帶著」
+    func testSlimeFamilyOne() throws {
+        let s = try makeStore(ShotData.state())
+        try shoot("Slime-Family-One", store: s) { NavigationStack { RouteView(route: .slimeFamily) } }
+    }
+
+    /// 挖出來那頁：戴草帽，下面一排留下的基因
+    func testSlimeDug() throws {
+        var st = ShotData.slimeFamily()
+        let book = try XCTUnwrap(st.basket.first)
+        st.habit = st.pastHabits.first { $0.id == book.habit }
+        st.justDug = book
+        let s = try makeStore(st)
+        try shoot("Slime-Dug", store: s) { RootView() }
+    }
+
+    /// 開關關掉：今天頁跟沒有史萊姆的時候一樣（對 Main）
+    func testSlimeOff() throws {
+        var st = ShotData.state(second: true)
+        st.settings.slimeOn = false
+        let s = try makeStore(st)
+        try shoot("Slime-Off", store: s) { RootView() }
+    }
+
+    /// 十隻乘五階段
+    func testSlimeSheet() throws {
+        let s = try makeStore(ShotData.state())
+        try shoot("Slime-Sheet", store: s) { ShotSlimeSheet() }
+    }
+
     // MARK: 工具
 
     /// 截圖放哪：讀 SHOT_DIR；沒設就整組跳過（本機與一般測試不拍）
@@ -290,6 +367,8 @@ final class ScreenshotTests: XCTestCase {
         let s = Store(now: { now }, fileURL: nil, backupDir: nil)
         s.screenReaderOn = { false }
         s.state = state
+        // 正式 app 打開時會補上史萊姆
+        s.state.ensureSlimes()
         // 直接塞的資料沒經過存檔，成就要自己對一次（正式 app 存檔後會對）
         s.syncAchievements()
         // 塞資料那一下會跳「拿到新貼紙」那一條，會蓋住大標；截圖先收掉（「新」標籤留著）
@@ -430,6 +509,42 @@ private struct ShotAddHabit: View {
     }
 }
 
+/// 史萊姆總表：一列一隻，由左到右是蛋、幼體、少年、成體、畢業，特徵輪著放
+private struct ShotSlimeSheet: View {
+    private static let times: [SlimeTrait] = [.morning, .day, .night]
+    private static let places: [SlimeTrait] = [.home, .road, .work]
+    private static let eases: [Double] = [0, 0.2, 0.6, 1, 1]
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ForEach(Array(SlimeKind.allCases.enumerated()), id: \.offset) { row, kind in
+                HStack(spacing: 0) {
+                    ForEach(SlimeStage.allCases, id: \.rawValue) { stage in
+                        cell(kind, stage, row: row)
+                    }
+                }
+                .frame(maxHeight: .infinity)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Theme.surface.ignoresSafeArea())
+    }
+
+    private func cell(_ kind: SlimeKind, _ stage: SlimeStage, row: Int) -> some View {
+        let col = stage.rawValue
+        var traits: [SlimeTrait] = [ShotSlimeSheet.times[(row + col) % 3]]
+        if stage >= .teen {
+            traits.append(ShotSlimeSheet.places[(row + col) % 3])
+            traits.append(.flowers(row % 6 + 1))
+        }
+        let look = SlimeLook(kind: kind, stage: stage, ease: ShotSlimeSheet.eases[col], traits: traits)
+        return SlimeView(look: look, width: SlimeView.fitted(kind, width: 60, height: 56),
+                         asleep: stage == .adult && row % 4 == 1, moving: false)
+            .padding(.top, 14)
+            .frame(maxWidth: .infinity)
+    }
+}
+
 /// 畫面共用規則那一套資料。
 /// 習慣「每天寫作」2026-10-04（星期日）種下，今天 2026-11-28（星期六）。
 /// 11 月：記了 1–8、11、13–15、18–21、23–27；回來 10、17（也算記了）；漏掉 9、16；跳過 12、22；28 還沒記。
@@ -511,6 +626,69 @@ enum ShotData {
                 d = d.adding(1)
             }
         }
+        return s
+    }
+}
+
+// MARK: - 史萊姆的假資料
+
+extension ShotData {
+    /// 共用資料加一次開始四問：成體、顏色到一半
+    static func slimeNow() -> AppState {
+        var s = state(second: true)
+        s.reviews.append(WeeklyReview(date: today.adding(-6), scores: [3, 3, 3, 3], id: "rev-shot-now", habit: writeID))
+        return s
+    }
+
+    /// 三代：早睡（仙草，畢業）→ 讀一頁書（蝶豆，畢業）→ 每天寫作（芋圓，31 節、少年）
+    static func slimeFamily() -> AppState {
+        var s = AppState()
+        // 假紀錄的時區跟這台模擬器一樣，漏掉的那天才算得出「回來」
+        let zone = TimeZone.current.identifier
+        func log(_ habit: String, from: DayKey, to: DayKey, missing: Set<Int>) {
+            var d = from
+            var i = 0
+            while d <= to {
+                if !missing.contains(i) {
+                    s.records.append(DayRecord(id: "\(habit)-\(i)", habit: habit, kind: .done, day: d,
+                                               at: nil, tz: zone, source: .hold))
+                }
+                d = d.adding(1)
+                i += 1
+            }
+        }
+        func retire(_ h: Habit, dug: DayKey, nodes: Int, ret: Int) {
+            s.pastHabits.append(h)
+            // 竹籃最新的排最前面，跟 Store.dig 一樣
+            s.basket.insert(Potato(floor: h.floor, trigger: h.trigger, nodes: nodes, ret: ret,
+                                   days: DayKey.days(from: h.planted, to: dug) + 1, planted: h.planted, dug: dug,
+                                   id: "pot-\(h.id)", habit: h.id), at: 0)
+            s.reviews.append(WeeklyReview(date: dug.adding(-7), scores: [5, 5, 4, 5], id: "rev-\(h.id)", habit: h.id))
+        }
+
+        let sleep = Habit(floor: "把手機放到客廳", trigger: "躺上床", planted: DayKey(year: 2026, month: 5, day: 1),
+                          id: "hab-shot-sleep", name: "早睡")
+        let sleepDug = sleep.planted.adding(57)
+        log(sleep.id, from: sleep.planted, to: sleepDug, missing: [12, 13, 30])
+        retire(sleep, dug: sleepDug, nodes: 55, ret: 2)
+
+        let read = Habit(floor: "讀一頁書", trigger: "坐上捷運", planted: DayKey(year: 2026, month: 7, day: 5),
+                         id: "hab-shot-read")
+        let readDug = read.planted.adding(95)
+        log(read.id, from: read.planted, to: readDug, missing: [9, 20, 33, 51, 70])
+        retire(read, dug: readDug, nodes: 91, ret: 5)
+
+        let write = Habit(floor: "打開檔案寫一句", trigger: "咖啡端上桌", planted: today.adding(-31),
+                          id: writeID, name: "每天寫作")
+        log(write.id, from: write.planted, to: today.adding(-1), missing: [])
+        s.habit = write
+        s.reviews.append(WeeklyReview(date: today.adding(-6), scores: [3, 3, 3, 3], id: "rev-shot-write", habit: writeID))
+
+        s.slimes = [
+            SlimeBirth(habit: sleep.id, kind: .xiancao),
+            SlimeBirth(habit: read.id, kind: .diedou, inherit: GeneRef(habit: sleep.id, gene: .time)),
+            SlimeBirth(habit: writeID, kind: .taro, inherit: GeneRef(habit: read.id, gene: .flower)),
+        ]
         return s
     }
 }

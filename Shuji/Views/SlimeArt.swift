@@ -1,0 +1,777 @@
+import SwiftUI
+
+// 史萊姆的長相（docs/史萊姆-規格.md）。身體是圖（Assets 的 Slime-<id>），眼睛、花、配件、草帽、蛋由這裡畫。
+// 座標單位一律是「身體寬的 1/100」，原點在身體那張圖的左上角；樣子先在網頁草稿調好再搬過來。
+
+/// 插畫用的顏色。只有這個檔用，介面不准拿
+private enum SlimeInk {
+    // 時段的光
+    static let morning = Theme.hex(0xFF8E72) // domy-ignore: 插畫色
+    static let day = Theme.hex(0xFFC531) // domy-ignore: 插畫色
+    static let night = Theme.hex(0x4A68E0) // domy-ignore: 插畫色
+    // 小花
+    static let petal = Theme.hex(0xF59DBB) // domy-ignore: 插畫色
+    static let core = Theme.hex(0xFFD35C) // domy-ignore: 插畫色
+    // 小芽
+    static let stem = Theme.hex(0x5E9A3C) // domy-ignore: 插畫色
+    static let leafLeft = Theme.hex(0x7CC25A) // domy-ignore: 插畫色
+    static let leafRight = Theme.hex(0x5FAE45) // domy-ignore: 插畫色
+    // 小旗子
+    static let pole = Theme.hex(0xB58456) // domy-ignore: 插畫色
+    static let flag = Theme.hex(0xF2805F) // domy-ignore: 插畫色
+    static let knob = Theme.hex(0xFFD36A) // domy-ignore: 插畫色
+    // 鉛筆
+    static let eraser = Theme.hex(0xF29AAE) // domy-ignore: 插畫色
+    static let metal = Theme.hex(0xC9CED6) // domy-ignore: 插畫色
+    static let pencil = Theme.hex(0xF9BE3C) // domy-ignore: 插畫色
+    static let pencilDark = Theme.hex(0xE79F24) // domy-ignore: 插畫色
+    static let wood = Theme.hex(0xF6DDB8) // domy-ignore: 插畫色
+    static let lead = Theme.hex(0x4A3B36) // domy-ignore: 插畫色
+    // 草帽
+    static let brimUnder = Theme.hex(0xC9903F) // domy-ignore: 插畫色
+    static let brim = Theme.hex(0xEBC073) // domy-ignore: 插畫色
+    static let strawLight = Theme.hex(0xF8DA98) // domy-ignore: 插畫色
+    static let strawDark = Theme.hex(0xE2B162) // domy-ignore: 插畫色
+    static let weave = Theme.hex(0xB0762C) // domy-ignore: 插畫色
+    static let ribbon = Theme.hex(0x8B5A71) // domy-ignore: 插畫色
+    // 影子
+    static let shade = Theme.hex(0x46281C) // domy-ignore: 插畫色
+}
+
+/// 一隻的尺寸和顏色。眼睛位置、R、眼睛大小照規格的表；位置都是圖寬高的比例
+struct SlimeShape {
+    /// 圖高／圖寬
+    let ratio: Double
+    let eyes: [CGPoint]
+    let eyeSize: Double
+    /// 身體半徑占圖寬多少
+    let radius: Double
+    /// 身體下緣
+    let bottom: Double
+    /// 頭頂：配件、草帽放這裡；headTurn 是度數
+    let head: CGPoint
+    let headTurn: Double
+    let ink: Color
+    // 蛋殼、斑點、亮面
+    let shell: Color
+    let spot: Color
+    let lite: Color
+    /// 六朵花放哪，避開眼睛、腮紅、珍珠
+    let flowers: [CGPoint]
+
+    private static func p(_ x: Double, _ y: Double) -> CGPoint { CGPoint(x: x, y: y) }
+
+    static func of(_ kind: SlimeKind) -> SlimeShape {
+        switch kind {
+        case .honey: return honey
+        case .mint: return mint
+        case .taro: return taro
+        case .peach: return peach
+        case .xiancao: return xiancao
+        case .diedou: return diedou
+        case .qishui: return qishui
+        case .buding: return buding
+        case .tangyuan: return tangyuan
+        case .zhennai: return zhennai
+        }
+    }
+
+    private static let honey = SlimeShape(
+        ratio: 402.0 / 452, eyes: [p(0.373, 0.515), p(0.622, 0.515)], eyeSize: 1, radius: 0.470, bottom: 0.971,
+        head: p(0.60, 0.035), headTurn: 0, ink: Theme.hex(0x3A2614), // domy-ignore: 插畫色
+        shell: Theme.hex(0xFFD969), spot: Theme.hex(0xEDAF3E), lite: Theme.hex(0xFFF0B0), // domy-ignore: 插畫色
+        flowers: [p(0.82, 0.74), p(0.20, 0.72), p(0.50, 0.85), p(0.62, 0.26), p(0.40, 0.29), p(0.80, 0.35)])
+
+    private static let mint = SlimeShape(
+        ratio: 386.0 / 476, eyes: [p(0.297, 0.529), p(0.546, 0.491)], eyeSize: 0.95, radius: 0.446, bottom: 0.970,
+        head: p(0.44, 0.035), headTurn: 0, ink: Theme.hex(0x173F33), // domy-ignore: 插畫色
+        shell: Theme.hex(0x96F3D4), spot: Theme.hex(0x58CFA8), lite: Theme.hex(0xCFFBEC), // domy-ignore: 插畫色
+        flowers: [p(0.79, 0.72), p(0.22, 0.76), p(0.48, 0.86), p(0.46, 0.28), p(0.25, 0.30), p(0.70, 0.30)])
+
+    private static let taro = SlimeShape(
+        ratio: 385.0 / 473, eyes: [p(0.335, 0.528), p(0.573, 0.516)], eyeSize: 0.88, radius: 0.449, bottom: 0.970,
+        head: p(0.40, 0.035), headTurn: 0, ink: Theme.hex(0x2E2350), // domy-ignore: 插畫色
+        shell: Theme.hex(0xD2C0FF), spot: Theme.hex(0xA78AEC), lite: Theme.hex(0xEAE0FF), // domy-ignore: 插畫色
+        flowers: [p(0.79, 0.76), p(0.21, 0.76), p(0.50, 0.86), p(0.46, 0.29), p(0.24, 0.29), p(0.68, 0.32)])
+
+    private static let peach = SlimeShape(
+        ratio: 394.0 / 488, eyes: [p(0.365, 0.503), p(0.601, 0.504)], eyeSize: 1.1, radius: 0.435, bottom: 0.971,
+        head: p(0.41, 0.04), headTurn: 0, ink: Theme.hex(0x4A1C28), // domy-ignore: 插畫色
+        shell: Theme.hex(0xFFBECE), spot: Theme.hex(0xF28CA8), lite: Theme.hex(0xFFE0E8), // domy-ignore: 插畫色
+        flowers: [p(0.82, 0.74), p(0.34, 0.80), p(0.58, 0.86), p(0.48, 0.29), p(0.25, 0.28), p(0.72, 0.31)])
+
+    private static let xiancao = SlimeShape(
+        ratio: 420.0 / 456, eyes: [p(0.407, 0.495), p(0.660, 0.482)], eyeSize: 0.8, radius: 0.465, bottom: 0.973,
+        head: p(0.46, 0.135), headTurn: -3, ink: Theme.hex(0xF6EBD8), // domy-ignore: 插畫色
+        shell: Theme.hex(0x4A3A33), spot: Theme.hex(0x8A7468), lite: Theme.hex(0x6E5B51), // domy-ignore: 插畫色
+        flowers: [p(0.79, 0.70), p(0.30, 0.75), p(0.55, 0.86), p(0.82, 0.25), p(0.22, 0.32), p(0.54, 0.30)])
+
+    private static let tangyuan = SlimeShape(
+        ratio: 458.0 / 432, eyes: [p(0.359, 0.531), p(0.602, 0.563)], eyeSize: 1.15, radius: 0.491, bottom: 0.975,
+        head: p(0.33, 0.04), headTurn: 4, ink: Theme.hex(0x2A2422), // domy-ignore: 插畫色
+        shell: Theme.hex(0xFFFDF6), spot: Theme.hex(0xA79F99), lite: Theme.hex(0xFFFFFF), // domy-ignore: 插畫色
+        flowers: [p(0.80, 0.76), p(0.20, 0.76), p(0.50, 0.89), p(0.46, 0.28), p(0.30, 0.32), p(0.72, 0.40)])
+
+    private static let diedou = SlimeShape(
+        ratio: 402.0 / 470, eyes: [p(0.449, 0.510), p(0.694, 0.527)], eyeSize: 0.9, radius: 0.452, bottom: 0.971,
+        head: p(0.60, 0.035), headTurn: 0, ink: Theme.hex(0x1A2456), // domy-ignore: 插畫色
+        shell: Theme.hex(0xA2BBFF), spot: Theme.hex(0x6A8AEE), lite: Theme.hex(0xD2DEFF), // domy-ignore: 插畫色
+        flowers: [p(0.83, 0.74), p(0.19, 0.72), p(0.50, 0.85), p(0.62, 0.26), p(0.42, 0.29), p(0.82, 0.36)])
+
+    private static let qishui = SlimeShape(
+        ratio: 380.0 / 484, eyes: [p(0.443, 0.503), p(0.688, 0.505)], eyeSize: 1, radius: 0.438, bottom: 0.970,
+        head: p(0.42, 0.035), headTurn: 0, ink: Theme.hex(0x123E57), // domy-ignore: 插畫色
+        shell: Theme.hex(0xBAF0FF), spot: Theme.hex(0x72C9E6), lite: Theme.hex(0xE2FAFF), // domy-ignore: 插畫色
+        flowers: [p(0.82, 0.76), p(0.31, 0.78), p(0.57, 0.86), p(0.46, 0.30), p(0.24, 0.29), p(0.70, 0.31)])
+
+    private static let buding = SlimeShape(
+        ratio: 395.0 / 468, eyes: [p(0.359, 0.464), p(0.594, 0.478)], eyeSize: 1.1, radius: 0.453, bottom: 0.971,
+        head: p(0.50, 0.035), headTurn: 0, ink: Theme.hex(0x4A2E12), // domy-ignore: 插畫色
+        shell: Theme.hex(0xFFF2A5), spot: Theme.hex(0xC0722F), lite: Theme.hex(0xFFFAD6), // domy-ignore: 插畫色
+        flowers: [p(0.74, 0.74), p(0.22, 0.74), p(0.48, 0.84), p(0.60, 0.16), p(0.34, 0.17), p(0.80, 0.31)])
+
+    private static let zhennai = SlimeShape(
+        ratio: 415.0 / 441, eyes: [p(0.338, 0.514), p(0.590, 0.519)], eyeSize: 1, radius: 0.481, bottom: 0.972,
+        head: p(0.36, 0.04), headTurn: 4, ink: Theme.hex(0x3A2412), // domy-ignore: 插畫色
+        shell: Theme.hex(0xFEE0BD), spot: Theme.hex(0x5A3E2E), lite: Theme.hex(0xFFF1DF), // domy-ignore: 插畫色
+        flowers: [p(0.84, 0.63), p(0.17, 0.65), p(0.56, 0.27), p(0.34, 0.28), p(0.76, 0.33), p(0.18, 0.36)])
+}
+
+// MARK: - 一隻史萊姆
+
+/// 佔的位子是成體那麼大（寬 width、高照那隻的比例），小的站在同一條底線上。
+/// 頭上的配件、草帽會超出位子上緣，最多 width × headroom，擺的時候自己留
+struct SlimeView: View {
+    var look: SlimeLook
+    var width: CGFloat
+    /// 打盹：眼睛彎彎閉著，呼吸慢一點
+    var asleep: Bool = false
+    /// 沒人在看就給 false
+    var moving: Bool = true
+    /// 頭上開一朵花（回來那一節）
+    var bloom: Bool = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.colorScheme) private var scheme
+
+    /// 配件、草帽最多高出位子多少（寬的倍數）
+    static let headroom: CGFloat = 0.24
+    /// 只有呼吸的、會跳的各多久畫一次
+    private static let calm: Double = 1.0 / 20
+    private static let lively: Double = 1.0 / 30
+
+    static func height(_ kind: SlimeKind, width: CGFloat) -> CGFloat {
+        width * CGFloat(SlimeShape.of(kind).ratio)
+    }
+
+    /// 高矮不一：照寬給，太高的縮到剛好這麼高
+    static func fitted(_ kind: SlimeKind, width: CGFloat, height: CGFloat) -> CGFloat {
+        min(width, height / CGFloat(SlimeShape.of(kind).ratio))
+    }
+
+    /// 讀屏念的：「芋圓，少年」
+    static func label(_ look: SlimeLook) -> String { "\(look.kind.name)，\(look.stage.label)" }
+
+    /// 沒看著、減少動態、省電模式、進背景都不動
+    private var still: Bool {
+        !moving || reduceMotion || scenePhase != .active || ProcessInfo.processInfo.isLowPowerModeEnabled
+    }
+
+    /// 偶爾跳一下的才需要 30fps，只有呼吸 20 就夠
+    private var interval: Double { look.traits.contains(.quick) ? SlimeView.lively : SlimeView.calm }
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: interval, paused: still)) { timeline in
+            let pose = still ? SlimePose.rest : SlimePose.at(timeline.date, look: look, asleep: asleep)
+            SlimeFigure(look: look, width: width, asleep: asleep, blink: pose.blink, dark: scheme == .dark)
+                .equatable()
+                .overlay { headFlower }
+                .rotationEffect(.degrees(pose.tilt), anchor: .bottom)
+                .scaleEffect(x: CGFloat(pose.wide), y: CGFloat(pose.tall), anchor: .bottom)
+                .offset(y: -CGFloat(pose.lift) * width)
+        }
+        .frame(width: width, height: SlimeView.height(look.kind, width: width))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(SlimeView.label(look))
+        .accessibilityAddTraits(.isImage)
+    }
+
+    /// 回來那天頭上的花：等藤上的花打開才跟著開，收掉時不等
+    private var headFlower: some View {
+        let shape = SlimeShape.of(look.kind)
+        let size = width * 0.24 * SlimeDraw.scale(look.stage)
+        let spot = SlimeDraw.headFlower(look, shape: shape)
+        let x = spot.x / 100 * width
+        let y = spot.y / 100 * width
+        let opening: Animation = bloom ? Feel.open.delay(VineModel.bloomDelay) : Feel.change
+        return SlimeFlowerMark()
+            .frame(width: size, height: size)
+            .scaleEffect(bloom ? 1 : 0.01)
+            .opacity(bloom ? 1 : 0)
+            .animation(reduceMotion ? nil : opening, value: bloom)
+            .position(x: x, y: y)
+    }
+}
+
+/// 待機的樣子：底部不動，慢慢呼吸；跳得快的偶爾小跳一下；蛋輕輕晃
+struct SlimePose: Equatable {
+    var wide: Double = 1
+    var tall: Double = 1
+    /// 離地多少（寬的倍數）
+    var lift: Double = 0
+    /// 歪幾度
+    var tilt: Double = 0
+    var blink: Bool = false
+
+    static let rest = SlimePose()
+
+    private static let breath: Double = 4
+    private static let sleepBreath: Double = 6
+    private static let hopEvery: Double = 10
+    private static let blinkEvery: Double = 5
+
+    static func at(_ date: Date, look: SlimeLook, asleep: Bool) -> SlimePose {
+        // 每隻錯開一點，不要整排一起呼吸。3600 是上面每個週期的倍數，繞回來不會跳
+        let order = Double(SlimeKind.allCases.firstIndex(of: look.kind) ?? 0)
+        let t = (date.timeIntervalSinceReferenceDate + order * 1.3).truncatingRemainder(dividingBy: 3600)
+        var pose = SlimePose()
+
+        if look.stage == .egg {
+            // 大部分時間不動，隔一陣子左右晃兩下
+            let s = t.truncatingRemainder(dividingBy: 6)
+            if s < 1.2 { pose.tilt = 2.4 * sin(s / 1.2 * 4 * Double.pi) * (1 - s / 1.2) }
+            return pose
+        }
+
+        let cycle = asleep ? sleepBreath : breath
+        let k = (1 - cos(t / cycle * 2 * Double.pi)) / 2
+        pose.tall = 1 + 0.03 * k
+        pose.wide = 1 - 0.012 * k
+        if asleep { return pose }
+
+        pose.blink = t.truncatingRemainder(dividingBy: blinkEvery) < 0.14
+        if look.traits.contains(.quick) { pose.hop(t.truncatingRemainder(dividingBy: hopEvery)) }
+        return pose
+    }
+
+    /// 先蹲、跳起來、落地壓一下，不到一秒
+    private mutating func hop(_ s: Double) {
+        if s < 0.22 {
+            squash(0.07 * sin(s / 0.22 * Double.pi))
+        } else if s < 0.6 {
+            let up = sin((s - 0.22) / 0.38 * Double.pi)
+            lift = 0.08 * up
+            squash(-0.04 * up)
+        } else if s < 0.9 {
+            squash(0.06 * sin((s - 0.6) / 0.3 * Double.pi))
+        }
+    }
+
+    private mutating func squash(_ a: Double) {
+        tall *= 1 - a
+        wide *= 1 + a * 0.7
+    }
+}
+
+// MARK: - 畫
+
+/// 不會動的那一層：呼吸只變形，這裡的輸入沒變就不重畫
+private struct SlimeFigure: View, Equatable {
+    var look: SlimeLook
+    var width: CGFloat
+    var asleep: Bool
+    var blink: Bool
+    var dark: Bool
+
+    private var shape: SlimeShape { SlimeShape.of(look.kind) }
+    private var height: CGFloat { width * CGFloat(shape.ratio) }
+    /// 沒那麼自動的時候顏色淡
+    private var saturation: Double { 0.45 + 0.55 * min(1, max(0, look.ease)) }
+
+    var body: some View {
+        layers
+            .frame(width: width, height: height)
+            .scaleEffect(SlimeDraw.scale(look.stage), anchor: UnitPoint(x: 0.5, y: shape.bottom))
+    }
+
+    @ViewBuilder
+    private var layers: some View {
+        if look.stage == .egg {
+            Canvas { ctx, _ in
+                var g = ctx
+                g.scaleBy(x: width / 100, y: width / 100)
+                SlimeDraw.egg(&g, shape: shape, light: SlimeDraw.light(look))
+            }
+            .saturation(saturation)
+            .modifier(SlimeHalo(width: width, dark: dark))
+        } else {
+            jelly
+                .saturation(saturation)
+                .modifier(SlimeHalo(width: width, dark: dark))
+                .overlay { details }
+        }
+    }
+
+    private var picture: some View {
+        Image("Slime-\(look.kind.rawValue)")
+            .resizable()
+            .interpolation(.high)
+    }
+
+    /// 身體加上方一層淡光，光只落在身體裡
+    private var jelly: some View {
+        picture.overlay {
+            if let light = SlimeDraw.light(look) {
+                LinearGradient(colors: [light.opacity(0.62), light.opacity(0)],
+                               startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0.48))
+                    .mask { picture }
+            }
+        }
+    }
+
+    /// 花、眼睛、配件。畫布四周多留一截，草帽和旗子才不會被切掉
+    private var details: some View {
+        let pad = width * 0.5
+        return Canvas { ctx, _ in
+            var g = ctx
+            g.translateBy(x: pad, y: pad)
+            g.scaleBy(x: width / 100, y: width / 100)
+            SlimeDraw.details(g, look: look, shape: shape, asleep: asleep, blink: blink)
+        }
+        .padding(-pad)
+        .allowsHitTesting(false)
+    }
+}
+
+/// 湯圓在白卡上、仙草在深色底上都要看得到邊：淺色墊淡淡的影子，深色透一圈微光
+private struct SlimeHalo: ViewModifier {
+    var width: CGFloat
+    var dark: Bool
+
+    func body(content: Content) -> some View {
+        let unit = width / 100
+        content.shadow(color: dark ? Color.white.opacity(0.32) : SlimeInk.shade.opacity(0.26),
+                       radius: unit * (dark ? 1.6 : 2.4), x: 0, y: dark ? 0 : unit * 1.1)
+    }
+}
+
+/// 一朵小花，塞滿給的框
+private struct SlimeFlowerMark: View {
+    var body: some View {
+        Canvas { ctx, size in
+            let r = Double(min(size.width, size.height)) / 2 / 1.15
+            SlimeDraw.flower(ctx, at: CGPoint(x: size.width / 2, y: size.height / 2), r: r, turn: -0.2)
+        }
+    }
+}
+
+/// 每一筆怎麼畫。角度是弧度
+private enum SlimeDraw {
+    static func scale(_ stage: SlimeStage) -> CGFloat {
+        switch stage {
+        case .baby: return 0.62
+        case .teen: return 0.8
+        case .egg, .adult, .graduate: return 1
+        }
+    }
+
+    /// 時段的光。沒有這個基因是 nil
+    static func light(_ look: SlimeLook) -> Color? {
+        guard let time = look.traits.first(where: { $0.gene == .time }) else { return nil }
+        switch time {
+        case .morning: return SlimeInk.morning
+        case .night: return SlimeInk.night
+        default: return SlimeInk.day
+        }
+    }
+
+    private static func place(_ look: SlimeLook) -> SlimeTrait? {
+        look.traits.first(where: { $0.gene == .place })
+    }
+
+    private static func flowerCount(_ look: SlimeLook) -> Int {
+        for trait in look.traits {
+            if case .flowers(let n) = trait { return n }
+        }
+        return 0
+    }
+
+    /// 頭上那朵花的中心（1/100 寬，已經算進體型）。有配件就讓到左邊一點
+    static func headFlower(_ look: SlimeLook, shape: SlimeShape) -> CGPoint {
+        let s = Double(scale(look.stage))
+        let floor = shape.ratio * 100 * shape.bottom
+        if look.stage == .egg { return CGPoint(x: 50, y: floor - eggTall) }
+        let side: Double = place(look) == nil ? 0 : -13
+        let x = Double(shape.head.x) * 100 + side
+        let y = Double(shape.head.y) * shape.ratio * 100 - (side == 0 ? 2 : -2)
+        return CGPoint(x: 50 + (x - 50) * s, y: floor + (y - floor) * s)
+    }
+
+    static func details(_ gc: GraphicsContext, look: SlimeLook, shape: SlimeShape, asleep: Bool, blink: Bool) {
+        let h = shape.ratio * 100
+        let turns: [Double] = [0.2, -0.3, 0.1, 0.4, -0.2, 0.5]
+        for i in 0..<min(flowerCount(look), shape.flowers.count) {
+            let p = shape.flowers[i]
+            let center = CGPoint(x: p.x * 100, y: p.y * CGFloat(h))
+            flower(gc, at: center, r: 6.4, turn: turns[i % turns.count])
+        }
+
+        eyes(gc, look: look, shape: shape, asleep: asleep, blink: blink)
+
+        var top = gc
+        top.translateBy(x: shape.head.x * 100, y: shape.head.y * CGFloat(h) + 1.2)
+        top.rotate(by: .degrees(shape.headTurn))
+        guard look.stage == .graduate else {
+            if let spot = place(look) { accessory(top, spot) }
+            return
+        }
+        // 畢業：戴草帽，配件改插在帽帶旁邊
+        top.translateBy(x: 0, y: 2.4)
+        top.rotate(by: .radians(-0.07))
+        if let spot = place(look) {
+            let pen = spot == .work
+            var side = top
+            side.translateBy(x: pen ? 17 : 15, y: pen ? -9 : -5)
+            side.rotate(by: .radians(pen ? 0.5 : 0.42))
+            side.scaleBy(x: 0.86, y: 0.86)
+            accessory(side, spot)
+        }
+        hat(top)
+    }
+
+    // MARK: 眼睛
+
+    /// 大小照捏捏史萊姆：半寬 S×0.056、半高 S×0.080、線寬 S×0.034
+    private static func eyes(_ gc: GraphicsContext, look: SlimeLook, shape: SlimeShape, asleep: Bool, blink: Bool) {
+        let s = shape.radius * 100 * shape.eyeSize * 1.35
+        let hw = s * 0.056
+        let hh = s * 0.080
+        let line = StrokeStyle(lineWidth: CGFloat(s * 0.034), lineCap: .round)
+        // 還不自動的時候眼皮垂一點，滿了全開
+        let open = look.ease < 0.97 ? 0.70 + 0.22 * max(0, look.ease) : 1
+        for eye in shape.eyes {
+            var g = gc
+            g.translateBy(x: eye.x * 100, y: eye.y * CGFloat(shape.ratio * 100))
+            if asleep || blink {
+                var lid = Path()
+                lid.move(to: pt(-hw * 1.35, -hh * 0.1))
+                lid.addQuadCurve(to: pt(hw * 1.35, -hh * 0.1), control: pt(0, hh * (asleep ? 1.05 : 0.5)))
+                g.stroke(lid, with: .color(shape.ink), style: line)
+                continue
+            }
+            let drop = 2 * hh * (1 - open)
+            var ball = g
+            if drop > 0.01 {
+                // 眼皮的弧比眼睛平，睏睏的、不兇
+                ball.clip(to: Path(CGRect(x: -hw * 3, y: -hh * 3 + drop, width: hw * 6, height: hh * 6)))
+                ball.clip(to: oval(0, hh * 0.5 + drop, hw * 1.5, hh * 1.5))
+            }
+            ball.fill(oval(0, 0, hw, hh), with: .color(shape.ink))
+            let dot = hw * 0.34 * (drop > 0.01 ? 0.8 : 1)
+            g.fill(oval(-hw * 0.32, -hh * 0.4 + drop * 0.75, dot, dot), with: .color(Color.white.opacity(0.92)))
+        }
+    }
+
+    // MARK: 花和配件
+
+    /// 五瓣小花，外面一圈白，落在哪個顏色的身上都看得到
+    static func flower(_ gc: GraphicsContext, at p: CGPoint, r: Double, turn: Double) {
+        var g = gc
+        g.translateBy(x: p.x, y: p.y)
+        g.rotate(by: .radians(turn))
+        petals(g, r: r, pad: r * 0.15, color: Color.white.opacity(0.92))
+        petals(g, r: r, pad: 0, color: SlimeInk.petal)
+        g.fill(oval(0, 0, r * 0.3, r * 0.3), with: .color(SlimeInk.core))
+    }
+
+    private static func petals(_ gc: GraphicsContext, r: Double, pad: Double, color: Color) {
+        for k in 0..<5 {
+            var g = gc
+            g.rotate(by: .radians(Double(k) * 2 * Double.pi / 5))
+            g.fill(oval(0, -r * 0.56, r * 0.36 + pad, r * 0.46 + pad), with: .color(color))
+        }
+    }
+
+    private static func accessory(_ gc: GraphicsContext, _ place: SlimeTrait) {
+        switch place {
+        case .road: flag(gc)
+        case .work: pencil(gc)
+        default: sprout(gc)
+        }
+    }
+
+    /// 小芽：莖底在原點
+    private static func sprout(_ gc: GraphicsContext) {
+        var stem = Path()
+        stem.move(to: pt(0, 1))
+        stem.addQuadCurve(to: pt(0.4, -9), control: pt(-0.6, -5))
+        gc.stroke(stem, with: .color(SlimeInk.stem), style: StrokeStyle(lineWidth: 2.2, lineCap: .round))
+        leaf(gc, side: -1, color: SlimeInk.leafLeft)
+        leaf(gc, side: 1, color: SlimeInk.leafRight)
+    }
+
+    private static func leaf(_ gc: GraphicsContext, side s: Double, color: Color) {
+        let x = 0.3
+        let y = -8.6
+        var blade = Path()
+        blade.move(to: pt(x, y))
+        blade.addCurve(to: pt(x + s * 13, y - 7.4), control1: pt(x + s * 1.5, y - 7), control2: pt(x + s * 8, y - 10))
+        blade.addCurve(to: pt(x, y), control1: pt(x + s * 13, y - 1.5), control2: pt(x + s * 6, y + 2.4))
+        blade.closeSubpath()
+        gc.fill(blade, with: .color(color))
+        var rib = Path()
+        rib.move(to: pt(x + s * 2.6, y - 1.6))
+        rib.addQuadCurve(to: pt(x + s * 9.4, y - 5.6), control: pt(x + s * 6, y - 3.2))
+        gc.stroke(rib, with: .color(Color.white.opacity(0.5)), style: StrokeStyle(lineWidth: 0.9, lineCap: .round))
+    }
+
+    /// 小旗子：桿底在原點
+    private static func flag(_ gc: GraphicsContext) {
+        var pole = Path()
+        pole.move(to: pt(0, 1))
+        pole.addLine(to: pt(0, -20))
+        gc.stroke(pole, with: .color(SlimeInk.pole), style: StrokeStyle(lineWidth: 2.2, lineCap: .round))
+        var cloth = Path()
+        cloth.move(to: pt(1, -19.6))
+        cloth.addCurve(to: pt(14.4, -18.4), control1: pt(5, -21.6), control2: pt(8, -17.6))
+        cloth.addQuadCurve(to: pt(15, -16.8), control: pt(16, -18.2))
+        cloth.addCurve(to: pt(14.6, -10.8), control1: pt(13, -14.6), control2: pt(13.4, -13))
+        cloth.addQuadCurve(to: pt(13.4, -9.6), control: pt(15, -9.4))
+        cloth.addCurve(to: pt(1, -10.4), control1: pt(8.6, -9.6), control2: pt(5.4, -12.4))
+        cloth.closeSubpath()
+        gc.fill(cloth, with: .color(SlimeInk.flag))
+        gc.fill(oval(5, -17.4, 2.6, 1, turn: 0.1), with: .color(Color.white.opacity(0.35)))
+        gc.fill(oval(0, -21, 2, 2), with: .color(SlimeInk.knob))
+    }
+
+    /// 鉛筆：斜插著，筆尖朝下
+    private static func pencil(_ gc: GraphicsContext) {
+        var g = gc
+        g.rotate(by: .radians(-0.96))
+        g.translateBy(x: -9, y: -5)
+        g.fill(bar(19, -2.8, 4.6, 5.6, round: 2), with: .color(SlimeInk.eraser))
+        g.fill(bar(17, -2.8, 3, 5.6, round: 0.4), with: .color(SlimeInk.metal))
+        g.fill(bar(3, -2.8, 14.6, 5.6, round: 0.6), with: .color(SlimeInk.pencil))
+        g.fill(bar(3, -0.2, 14.6, 3, round: 0.6), with: .color(SlimeInk.pencilDark))
+        var tip = Path()
+        tip.move(to: pt(3.4, -2.8))
+        tip.addLine(to: pt(-2, -0.7))
+        tip.addQuadCurve(to: pt(-2, 0.7), control: pt(-3, 0))
+        tip.addLine(to: pt(3.4, 2.8))
+        tip.closeSubpath()
+        g.fill(tip, with: .color(SlimeInk.wood))
+        g.fill(oval(-1.9, 0, 1.15, 0.95), with: .color(SlimeInk.lead))
+    }
+
+    /// 草帽：帽緣中心在原點
+    private static func hat(_ gc: GraphicsContext) {
+        let weave = GraphicsContext.Shading.color(SlimeInk.weave.opacity(0.36))
+        gc.fill(oval(0, 4.2, 27, 5), with: .color(SlimeInk.shade.opacity(0.16)))
+        gc.fill(oval(0, 1.5, 33, 7.6), with: .color(SlimeInk.brimUnder))
+        gc.fill(oval(0, 0, 33, 7.2), with: .color(SlimeInk.brim))
+        gc.stroke(oval(0, -0.4, 28.4, 5.4), with: weave, lineWidth: 0.9)
+        gc.stroke(oval(0, -0.8, 23.6, 3.9), with: weave, lineWidth: 0.9)
+
+        var dome = Path()
+        dome.move(to: pt(-19, -1.6))
+        dome.addCurve(to: pt(-2, -19.8), control1: pt(-18.6, -12), control2: pt(-14, -19.6))
+        dome.addCurve(to: pt(19, -1.6), control1: pt(12, -20), control2: pt(18.4, -12.6))
+        dome.addQuadCurve(to: pt(-19, -1.6), control: pt(0, 4.6))
+        dome.closeSubpath()
+        let straw = Gradient(colors: [SlimeInk.strawLight, SlimeInk.strawDark])
+        gc.fill(dome, with: .linearGradient(straw, startPoint: pt(-14, -18), endPoint: pt(12, 2)))
+
+        var inside = gc
+        inside.clip(to: dome)
+        for y in [-15.4, -11.4] {
+            inside.stroke(arc(y, dip: 4.6), with: weave, lineWidth: 0.9)
+        }
+        inside.stroke(arc(-5.4, dip: 6.2), with: .color(SlimeInk.ribbon), lineWidth: 5)
+        gc.fill(oval(-9, -14.4, 3.6, 1.5, turn: -0.5), with: .color(Color.white.opacity(0.4)))
+    }
+
+    /// 帽子上橫過去的一道弧
+    private static func arc(_ y: Double, dip: Double) -> Path {
+        var p = Path()
+        p.move(to: pt(-21, y))
+        p.addQuadCurve(to: pt(21, y), control: pt(0, y + dip))
+        return p
+    }
+
+    // MARK: 蛋
+
+    private static let eggHalf: Double = 25
+    private static let eggTall: Double = 62
+
+    /// 斑點：x、離底多高（蛋高的比例）、半寬、半高、歪多少
+    private static let eggSpots: [[Double]] = [
+        [36, 0.66, 6, 5, -0.3], [61, 0.80, 4.4, 3.6, 0.4], [66, 0.46, 6.4, 5.4, 0.3], [47, 0.34, 4.4, 3.8, 0],
+        [31, 0.30, 4.6, 5, 0.2], [59, 0.14, 5.6, 4.4, -0.2], [52, 0.58, 2.4, 2.1, 0],
+    ]
+
+    private static func eggShell(_ floor: Double) -> Path {
+        let w = eggHalf
+        let h = eggTall
+        var p = Path()
+        p.move(to: pt(50, floor - h))
+        p.addCurve(to: pt(50 + w, floor - h * 0.37), control1: pt(50 + w * 0.72, floor - h), control2: pt(50 + w, floor - h * 0.56))
+        p.addCurve(to: pt(50, floor), control1: pt(50 + w, floor - h * 0.1), control2: pt(50 + w * 0.6, floor))
+        p.addCurve(to: pt(50 - w, floor - h * 0.37), control1: pt(50 - w * 0.6, floor), control2: pt(50 - w, floor - h * 0.1))
+        p.addCurve(to: pt(50, floor - h), control1: pt(50 - w, floor - h * 0.56), control2: pt(50 - w * 0.72, floor - h))
+        p.closeSubpath()
+        return p
+    }
+
+    static func egg(_ gc: inout GraphicsContext, shape: SlimeShape, light: Color?) {
+        let floor = shape.ratio * 100 * shape.bottom
+        let shell = eggShell(floor)
+        let round = Gradient(stops: [.init(color: shape.lite, location: 0), .init(color: shape.shell, location: 0.55)])
+        gc.fill(shell, with: .radialGradient(round, center: pt(44, floor - eggTall * 0.62), startRadius: 2, endRadius: 42))
+
+        var inside = gc
+        inside.clip(to: shell)
+        for s in eggSpots {
+            inside.fill(oval(s[0], floor - eggTall * s[1], s[2], s[3], turn: s[4]), with: .color(shape.spot.opacity(0.8)))
+        }
+        if let light {
+            let glow = Gradient(colors: [light.opacity(0.62), light.opacity(0)])
+            inside.fill(shell, with: .linearGradient(glow, startPoint: pt(50, floor - eggTall), endPoint: pt(50, floor - eggTall * 0.4)))
+        }
+        let dusk = Gradient(colors: [SlimeInk.shade.opacity(0), SlimeInk.shade.opacity(0.2)])
+        inside.fill(shell, with: .linearGradient(dusk, startPoint: pt(50, floor - eggTall * 0.45), endPoint: pt(50, floor)))
+        gc.fill(oval(41, floor - eggTall * 0.82, 4.6, 2.4, turn: -0.6), with: .color(Color.white.opacity(0.55)))
+    }
+
+    // MARK: 小工具
+
+    private static func pt(_ x: Double, _ y: Double) -> CGPoint { CGPoint(x: x, y: y) }
+
+    /// 中心在 (x, y) 的橢圓，可以歪一點
+    private static func oval(_ x: Double, _ y: Double, _ rx: Double, _ ry: Double, turn: Double = 0) -> Path {
+        let flat = Path(ellipseIn: CGRect(x: -rx, y: -ry, width: rx * 2, height: ry * 2))
+        return flat.applying(CGAffineTransform(translationX: CGFloat(x), y: CGFloat(y)).rotated(by: CGFloat(turn)))
+    }
+
+    private static func bar(_ x: Double, _ y: Double, _ w: Double, _ h: Double, round: Double) -> Path {
+        Path(roundedRect: CGRect(x: x, y: y, width: w, height: h), cornerRadius: CGFloat(round))
+    }
+}
+
+// MARK: - 基因的小籤
+
+/// 一排小籤，排不下就換行。讀屏一次念完
+struct SlimeTraitChips: View {
+    var traits: [SlimeTrait]
+    var spoken: String
+
+    var body: some View {
+        WrapChips(spacing: Sp.s2) {
+            ForEach(Array(traits.enumerated()), id: \.offset) { _, trait in
+                Chip(trait.label)
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(spoken)
+    }
+}
+
+// MARK: - 今天頁那一隻
+
+/// 站在藤右邊的土面上。畫在藤的後面（長藤、開花那幾秒尾巴伸過來會蓋在牠前面，土也蓋住腳底），
+/// 能點的那一塊另外疊在前面，不然會被藤的點擊範圍吃掉。slime 是 nil 就什麼都沒有
+struct SlimeSpot: ViewModifier {
+    var slime: SlimeProfile?
+    var soilTop: CGFloat
+    /// 今天記好了：打盹
+    var done: Bool
+    /// 今天是回來的那一節：頭上一朵花
+    var back: Bool
+    var moving: Bool
+    var onOpen: () -> Void
+    @State private var pressed = false
+    @State private var squashed = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// 寬約 76；湯圓那種高的照高縮，才不會碰到上面那句
+    private static let width: CGFloat = 76 // domy-ignore: 插畫尺寸
+    private static let tallest: CGFloat = 66 // domy-ignore: 插畫尺寸
+    /// 腳底陷進土裡多少（土面的線上下起伏 2 點）
+    private static let foot: CGFloat = 6 // domy-ignore: 插畫位置
+
+    /// 看當天紀錄從沒有變成記好；換習慣的那一下不算
+    private struct Beat: Equatable {
+        var id: String?
+        var done: Bool
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .background(alignment: .topTrailing) {
+                if let slime { figure(slime) }
+            }
+            .overlay(alignment: .topTrailing) {
+                if let slime { door(slime) }
+            }
+            .onChange(of: Beat(id: slime?.id, done: done)) { old, new in
+                guard new.id != nil, old.id == new.id, !old.done, new.done else { return }
+                bounce()
+            }
+    }
+
+    private func size(_ kind: SlimeKind) -> CGSize {
+        let w = SlimeView.fitted(kind, width: SlimeSpot.width, height: SlimeSpot.tallest)
+        return CGSize(width: w, height: SlimeView.height(kind, width: w))
+    }
+
+    private func top(_ kind: SlimeKind) -> CGFloat {
+        soilTop + SlimeSpot.foot - size(kind).height * CGFloat(SlimeShape.of(kind).bottom)
+    }
+
+    private func figure(_ p: SlimeProfile) -> some View {
+        let kind = p.look.kind
+        return SlimeView(look: p.look, width: size(kind).width, asleep: done, moving: moving, bloom: back)
+            .scaleEffect(x: squashed ? 1.1 : 1, y: squashed ? 0.8 : 1, anchor: .bottom)
+            .scaleEffect(pressed && !reduceMotion ? 0.94 : 1, anchor: .bottom)
+            .opacity(pressed && reduceMotion ? DomyTokens.Motion.pressedOpacity : 1)
+            .animation(Feel.press, value: pressed)
+            // 換習慣就是換一隻，不要從上一隻變過去
+            .id(p.id)
+            .padding(.trailing, Sz.screenMargin)
+            .offset(y: top(kind))
+            .accessibilityHidden(true)
+    }
+
+    private func door(_ p: SlimeProfile) -> some View {
+        let kind = p.look.kind
+        let s = size(kind)
+        return Button(action: onOpen) {
+            Color.clear
+                .frame(width: max(s.width, Sz.touch), height: max(s.height, Sz.touch))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(SlimeTapStyle(pressed: $pressed))
+        .accessibilityLabel("\(SlimeView.label(p.look))，看苗圃")
+        .padding(.trailing, Sz.screenMargin)
+        .offset(y: top(kind))
+    }
+
+    /// 記好那一刻身體彈一下。不震、不出聲，地瓜那邊已經有了
+    private func bounce() {
+        guard !reduceMotion else { return }
+        withAnimation(Feel.press) { squashed = true }
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(0.14))
+            withAnimation(Feel.open) { squashed = false }
+        }
+    }
+}
+
+/// 按鈕自己沒有樣子，只把「按著」交出去，讓後面那隻縮一下
+private struct SlimeTapStyle: ButtonStyle {
+    @Binding var pressed: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .onChange(of: configuration.isPressed) { _, down in pressed = down }
+    }
+}
