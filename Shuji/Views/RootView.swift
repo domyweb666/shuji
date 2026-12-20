@@ -42,6 +42,8 @@ struct RootView: View {
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
+        // 「有新版本」卡片（從上面出來，不蓋地瓜）、更新後第一次打開的「新功能」頁（Shuji/UpdateNotice/）
+        .modifier(UpdateNoticeHost(notice: UpdateNoticeSetup.notice, style: UpdateNoticeSetup.style, blocked: noticeBlocked))
         // 解鎖成就從上面跳一下（要在 veggieStyle 裡面才拿得到顏色）
         .veggieAchievementBanner(store.achievements)
         .tint(Theme.accent)
@@ -66,9 +68,16 @@ struct RootView: View {
         }
     }
 
-    /// 停在今天頁、沒推進第二層才問。這次打開問過了就排下次（Store.takeAsk）
+    /// 「有新版本」卡片先不出現的時候：首次設定、推進第二層（上面是導覽列）、自動問的卡開著、成就正從上面跳出來。
+    /// 卡片一出現就記成「提示過」，所以看不到的時候不讓它出現
+    private var noticeBlocked: Bool {
+        store.state.isFirstRun || !store.route.isEmpty || ask != nil || store.achievements.banner != nil
+    }
+
+    /// 停在今天頁、沒推進第二層才問。這次打開問過了就排下次（Store.takeAsk）。
+    /// 「新功能」頁開著就不問：一次只跳一個，這張留到下次打開
     private func presentAsk() {
-        guard ask == nil, store.page == 1, store.route.isEmpty else { return }
+        guard ask == nil, store.page == 1, store.route.isEmpty, UpdateNoticeSetup.notice.whatsNew == nil else { return }
         ask = store.takeAsk()
     }
 

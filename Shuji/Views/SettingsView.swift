@@ -42,6 +42,10 @@ struct SettingsView: View {
             #if DEBUG
             debugSection
             #endif
+            // 更新提示的測試鈕：開發版和 TestFlight 才有，App Store 下載的看不到
+            if UpdateNotice.testable {
+                UpdateNoticeTestGroup(notice: UpdateNoticeSetup.notice) { store.show(UpdateNoticeText.testCleared) }
+            }
             VeggieFooter(config: config, logo: Image("AppLogo")) { store.show($0) }
         }
         .sheet(item: $sheet) { which in
@@ -200,6 +204,9 @@ struct SettingsView: View {
             .buttonStyle(DomyRowPressStyle())
             RowSep()
             toggleRow("iphone.radiowaves.left.and.right", VeggieText.haptics, isOn: $hapticsOn)
+            RowSep()
+            // 產品更新：關掉就不查 App Store 有沒有新版本、不跳提示
+            UpdateNoticeRow(notice: UpdateNoticeSetup.notice)
         }
     }
 

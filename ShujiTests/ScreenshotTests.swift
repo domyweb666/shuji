@@ -179,6 +179,32 @@ final class ScreenshotTests: XCTestCase {
         }
     }
 
+    // MARK: 更新提示（2026-12-20）
+
+    /// 「有新版本」卡片：今天頁、還沒記。卡片從上面出來，下面的地瓜要整顆看得到、按得到
+    func testUpdateCard() throws {
+        let s = try makeStore(ShotData.state(second: true))
+        let notice = UpdateNoticeSetup.notice
+        defer { notice.dismiss() }
+        try shoot("Update-Card", store: s, prepare: { _ in notice.pretendUpdate() }) { RootView() }
+    }
+
+    /// 「有新版本」卡片（深色）：設定頁，測試鈕按出來就是這個樣子
+    func testUpdateCardDark() throws {
+        let s = try makeStore(ShotData.state(second: true), page: 2)
+        let notice = UpdateNoticeSetup.notice
+        defer { notice.dismiss() }
+        try shoot("Update-Card-Dark", store: s, dark: true, prepare: { _ in notice.pretendUpdate() }) { RootView() }
+    }
+
+    /// 「新功能」頁：更新後第一次打開升起來的那張（這一版還沒寫內容，拍的是示範文字）
+    func testUpdateWhatsNew() throws {
+        let s = try makeStore(ShotData.state(second: true))
+        let notice = UpdateNoticeSetup.notice
+        defer { notice.whatsNew = nil }
+        try shoot("Update-WhatsNew", store: s, prepare: { _ in notice.pretendUpdated() }) { RootView() }
+    }
+
     // MARK: 工具
 
     /// 截圖放哪：讀 SHOT_DIR；沒設就整組跳過（本機與一般測試不拍）

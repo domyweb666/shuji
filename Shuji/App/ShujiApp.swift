@@ -20,6 +20,10 @@ struct ShujiApp: App {
                 .task {
                     await SupportChatSetup.refreshUnread()
                 }
+                // 更新提示：更新後第一次打開跳「新功能」，再在背景查 App Store 有沒有新版本（一天一次，回到前景不查）
+                .task {
+                    await UpdateNoticeSetup.launched(freshInstall: store.state.isFirstRun)
+                }
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
