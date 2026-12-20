@@ -232,10 +232,16 @@ final class ScreenshotTests: XCTestCase {
         try shoot("Feel-Hold", store: s) { RootView().environment(\.holdPreview, 0.7) }
     }
 
-    /// 回來那一節：花瓣正在一片一片打開（記好後約 1.2 秒）
+    /// 回來那一節：花瓣正在一片一片打開。模擬器起步慢約半秒，記好後等 1.7 秒拍到的是開到一半
     func testFeelBloom() throws {
         let s = try makeStore(ShotData.state(.back))
-        try shoot("Feel-Bloom", store: s, settle: 1.2, prepare: { _ in _ = s.logToday() }) { RootView() }
+        try shoot("Feel-Bloom", store: s, settle: 1.7, prepare: { _ in _ = s.logToday() }) { RootView() }
+    }
+
+    /// 花全開、還沒收回來
+    func testFeelBloomFull() throws {
+        let s = try makeStore(ShotData.state(.back))
+        try shoot("Feel-Bloom-Full", store: s, settle: 2.3, prepare: { _ in _ = s.logToday() }) { RootView() }
     }
 
     /// 記好了：沉下去、打勾加「明天見」（深色）
