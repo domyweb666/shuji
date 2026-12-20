@@ -12,13 +12,32 @@
 - `docs/史萊姆-規格.md`：全部定案都在這份。跟設計稿不同的地方以它為準。
 - 十隻身體圖在 `Shuji/Assets.xcassets/Slime-*.imageset`，用 `tools/slime/capture.py` 從捏捏史萊姆網頁版 v2.68 拍的（白底、黑底相減得到透明底）。布丁用亂數種子 123、600 格那張，其他是 5000、240 格。捏捏史萊姆那邊只讀，不准改。
 
+## ⏭️ 下一步從哪繼續
+1. 看 run 50662406200（程式 commit 是「史萊姆畫面」那筆，完整編譯＋測試＋截圖）。紅的就照錯誤修；綠的先下載截圖看。
+   - 看錯誤：`gh run view 50662406200 --log-failed | grep -E "error:|failed"`
+   - 截圖：`gh run download 50662406200 -n screenshots -D <暫存資料夾>`
+2. 本機比遠端多兩筆還沒推：handoff，和 `aa7d2e6`（苗圃進度條對著成體 45 節走）。推上去再跑一次 `gh workflow run ios.yml --ref work/slime-1221`，拿最後那次的截圖驗收。
+3. 截圖逐張看：Slime-Today、Slime-Today-Dark、Slime-Today-Done、Slime-Egg、Slime-Nursery、Slime-Nursery-Dark、Slime-Family、Slime-Family-One、Slime-Dug、Slime-Off、Slime-Sheet，加上 Settings-Main。看間距（8／12／24）、深淺色、Slime-Off 跟 12-20 的 Main 一樣。
+4. 全綠、圖看過，直接出 TestFlight（多米已同意）：`gh workflow run testflight.yml --ref work/slime-1221`，確認是 1.0（20）。
+5. 回報多米：附截圖、`docs/史萊姆-數值模擬.md` 的重點，再問「等多米」那幾題。
+
 ## 🧩 剩下的工作
-- [x] A：核心、測試、一年模擬（`Shuji/Core/Slime.swift`、`Models.swift`、`Store.swift`、`ShujiTests/SlimeTests.swift`、`tools/slime/sim.mjs`、`docs/史萊姆-數值模擬.md`）｜子代理做
-- [x] B：畫面（`SlimeArt.swift`、`NurseryView.swift`、`SlimeFamilyView.swift`、`TodayView.swift`、`RootView.swift`、`SettingsView.swift`、`ScreenshotTests.swift`）｜子代理做
-- [ ] C：已推上去，完整的 run 是 50662406200（核心先編的那次是 50662237377）。有編譯錯誤就修，修完再跑
-- [ ] D：下載截圖（`gh run download <run> -n screenshots`）逐張看：間距、深淺色、開關關掉跟之前一樣
-- [ ] E：`gh workflow run testflight.yml --ref work/slime-1221`，確認建置號
-- [ ] F：回報，附模擬表；數值等多米看過再定
+- [x] A：核心、測試、一年模擬（寫完，還沒確認編得過）
+- [x] B：畫面（寫完，還沒確認編得過）
+- [ ] C：雲端編譯與測試全綠｜看上面第 1、2 步｜主對話
+- [ ] D：截圖逐張看過，有問題就修｜主對話
+- [ ] E：TestFlight 1.0（20）｜主對話
+- [ ] F：回報與提問｜主對話
+
+## 編譯紅了先看這幾處
+- `SlimeFigure` 同時是 `View` 和 `Equatable`，可能有隔離警告。擋住就把 `Equatable` 和 `.equatable()` 一起拿掉，畫面不變。
+- `Slime.swift` 的 `why` 屬性跟 `why(days:)` 同名；`SlimeTests.testFlowersComeFromReturns` 裡帶 nil 的元組陣列。
+- `SlimeSpot` 建構式的結尾閉包。
+
+## 做的時候定的小事（回報時講一句）
+- 自動繼承挑那隻自己新長出來的那一種，一代多帶一種；選過的那一籤一定亮著。
+- 史萊姆畫在藤後面，點的按鈕另外疊在前面；平常 20fps，低電量停。
+- 記好之後打盹；苗圃不寫分數和門檻。
 
 ## 🚧 等多米
 - 1.0（19）真機回饋。
