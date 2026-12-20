@@ -1,4 +1,4 @@
-# Handoff：習慣地瓜，手感六點 CI 綠，TestFlight 1.0（19）已上傳
+# Handoff：習慣地瓜，更新提示＋手感六點做完，TestFlight 1.0（19）等多米真機
 
 > 產出時間：2026-12-20（上下文到交接線，自動交接）
 > repo `E:\習慣地瓜\shuji`，分支 `work/feel-1220`（已 push）。分支順序：`work/digua-1213` → `support-chat` → `work/update-notice-1220` → `work/feel-1220`，都沒併 main。
@@ -9,10 +9,10 @@
 - 手感六點：commit 0758880，已 push，CI 綠。
 
 ## ⏭️ 下一步從哪繼續
-1. CI run 50583561594（322b148）全綠，337 個測試過。`Feel-Hold`、`Feel-Done-Dark`、`Feel-Pull`、`Main`、`Today-Done`、`Sheet-Review` 看過都對。
-2. TestFlight 1.0（19）已上傳成功（run 50585301646，程式 commit 0d4ffce）。不要再觸發。
-3. 開花截圖：前兩次沒有花，原因是假紀錄寫台北時區、雲端模擬器是別的時區，漏掉那天被當成「時區跳過日」。已改測試（`comeBack`），重跑後看 `Feel-Bloom`、`Feel-Bloom-Full`。
-4. 回報多米：build 號、真機要測什麼、替他決定了什麼。
+1. 等多米真機測 1.0（19）（run 50585301646 上傳成功，程式 commit 0d4ffce）。之後的提交只改截圖測試和這份檔。
+2. 多米回報問題就從 `work/feel-1220` 接著修。
+3. 都沒問題，問多米要不要把這條分支併進 main（main 的程式停在 11/27）。
+4. CI run 50587295535 全綠，338 個測試過，手感五張截圖都看過（含開花全開、收回）。
 
 ## 📌 關鍵決策
 - 每個動作最多震一次：按下去那一下、回來開花那一下都拿掉，三段漸強算同一次。
@@ -35,10 +35,13 @@
 - `ShujiTests/FeelTests.swift`、`ShujiTests/ScreenshotTests.swift`
 
 ## 🧩 剩下的工作
-- [ ] A：CI 已綠，剩開花兩張截圖要看｜三個工作全綠、四張截圖正常｜上面那幾個檔｜無
-- [ ] B：出 TestFlight 並回報｜上傳成功、有 build 號｜`.vibe/HANDOFF.md`｜依賴 A
+- [x] A：CI 綠、截圖看完
+- [x] B：TestFlight 1.0（19）已上傳並回報
+- [ ] C：真機回饋修正｜多米說可以｜看回饋｜等多米
+- [ ] D：遊戲層｜多米先定做哪幾項｜未定｜等多米
 
 ## 坑
 - repo 是公開的，新分支第一次推之前先問多米（這條已經問過）。
 - 提交只 add 自己的檔，不用 `commit -a`；`.claude/` 不提交。
 - `git stash` 裡有一份 12-13 留的舊檔，不要動。
+- 截圖測試的假紀錄時區是台北，雲端模擬器不是：要測「回來」得先換成 `TimeZone.current`（`comeBack`），不然漏掉那天會被當成時區跳過日。
