@@ -1,7 +1,7 @@
 import AVFoundation
 import UIKit
 
-/// 原型用 WebAudio 現場合成兩個音：thunk（按到了）、ping（開花）。
+/// 原型用 WebAudio 現場合成兩個音；現在是 pop（啵：記好一節、拔出地瓜）和 ping（輕鈴：回來開花）。
 /// 這裡照同樣的參數先算成 PCM 緩衝，用 AVAudioEngine 播。
 /// 用 ambient 類別：靜音鍵切掉就不出聲，也不會打斷正在播的音樂。
 ///
@@ -21,7 +21,7 @@ final class SoundPlayer {
     // 以下都只在 queue 上讀寫
     private var wired = false
     private var sessionReady = false
-    private var thunkBuffer: AVAudioPCMBuffer?
+    private var popBuffer: AVAudioPCMBuffer?
     private var pingBuffer: AVAudioPCMBuffer?
     private var idle: DispatchWorkItem?
     private var observers: [NSObjectProtocol] = []
@@ -32,6 +32,9 @@ final class SoundPlayer {
         var triangle: Bool
         var vol: Double
         var delay: Double = 0
+        /// 從目標頻率的幾倍滑過來、滑多久。大於 1 往下掉（咚），小於 1 往上揚（啵）
+        var slide: Double = 1.6
+        var slideTime: Double = 0.03
     }
 
     private init() {
@@ -67,11 +70,12 @@ final class SoundPlayer {
     /// 按下去那一刻先把引擎叫醒，按滿時播放就不會慢半拍
     func prime() { warmUp() }
 
-    func thunk() {
+    /// 啵
+    func pop() {
         queue.async { [weak self] in
             guard let self else { return }
-            if self.thunkBuffer == nil { self.renderBuffers() }
-            self.play(self.thunkBuffer)
+            if self.popBuffer == nil { self.renderBuffers() }
+            self.play(self.popBuffer)
         }
     }
 
@@ -93,16 +97,19 @@ final class SoundPlayer {
     }
 
     private func renderBuffers() {
-        if thunkBuffer == nil {
-            thunkBuffer = render([
-                Pluck(freq: 150, dur: 0.22, triangle: true, vol: 0.5),
-                Pluck(freq: 300, dur: 0.12, triangle: false, vol: 0.18),
+        if popBuffer == nil {
+            popBuffer = render([
+                // 底下一點點悶的「咚」撐住，上面是往上揚的「啵」
+                Pluck(freq: 150, dur: 0.16, triangle: true, vol: 0.28),
+                Pluck(freq: 620, dur: 0.13, triangle: false, vol: 0.42, delay: 0.01, slide: 0.42, slideTime: 0.055),
             ])
         }
         if pingBuffer == nil {
             pingBuffer = render([
-                Pluck(freq: 880, dur: 0.5, triangle: false, vol: 0.16),
-                Pluck(freq: 1320, dur: 0.4, triangle: false, vol: 0.08, delay: 0.07),
+                // 輕鈴：不滑音，尾巴長一點，泛音照鈴鐺的比例（2.76 倍）很快就淡
+                Pluck(freq: 1175, dur: 1.1, triangle: false, vol: 0.12, slide: 1),
+                Pluck(freq: 1760, dur: 0.8, triangle: false, vol: 0.05, delay: 0.09, slide: 1),
+                Pluck(freq: 3243, dur: 0.35, triangle: false, vol: 0.03, slide: 1),
             ])
         }
     }
@@ -169,8 +176,8 @@ final class SoundPlayer {
             let n = Int(p.dur * sampleRate)
             for j in 0..<n {
                 let tt = Double(j) / sampleRate
-                // 頻率從 1.6 倍指數滑到目標，30 毫秒內
-                let f = tt < 0.03 ? p.freq * pow(1.6, 1 - tt / 0.03) : p.freq
+                // 頻率從 slide 倍指數滑到目標，slideTime 內
+                let f = tt < p.slideTime ? p.freq * pow(p.slide, 1 - tt / p.slideTime) : p.freq
                 phase += 2 * Double.pi * f / sampleRate
                 let s = sin(phase)
                 let wave = p.triangle ? (2 / Double.pi) * asin(s) : s

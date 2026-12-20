@@ -4,6 +4,8 @@ import VeggieKit
 /// 原型只能用 Safari 的開關觸覺做一種震動；原生版分三種。
 enum Haptic {
     private static let light = UIImpactFeedbackGenerator(style: .light)
+    private static let medium = UIImpactFeedbackGenerator(style: .medium)
+    private static let heavy = UIImpactFeedbackGenerator(style: .heavy)
     private static let rigid = UIImpactFeedbackGenerator(style: .rigid)
     private static let notify = UINotificationFeedbackGenerator()
     private static let selection = UISelectionFeedbackGenerator()
@@ -26,21 +28,48 @@ enum Haptic {
         notify.notificationOccurred(.error)
     }
 
-    /// 按下去（HoldButton 開始按住時叫）。順便把按滿那下要用的 rigid 先準備好，
-    /// 一秒半後 thunk() 震的時候馬達已經醒著（效能審查 2026-11-26 第二節）
-    static func press() {
+    /// 開始按住：先把馬達叫醒，本身不震（震的是下面三段）
+    static func prepareHold() {
         guard VeggieHaptics.isEnabled else { return }
-        light.impactOccurred()
-        rigid.prepare()
+        light.prepare()
+        medium.prepare()
+        heavy.prepare()
     }
 
-    /// 按滿一秒半，記了一節（TodayView.recordNode 叫，rigid 已在 press() 準備好）
+    /// 按住分三段，越來越強（手感第 1 點，2026-12-20）。第 3 下是按滿、記了一節，最飽
+    static func holdBeat(_ stage: Int) {
+        guard VeggieHaptics.isEnabled else { return }
+        switch stage {
+        case 1:
+            light.impactOccurred(intensity: 0.6)
+            medium.prepare()
+        case 2:
+            medium.impactOccurred(intensity: 0.8)
+            heavy.prepare()
+        default:
+            heavy.impactOccurred(intensity: 1.0)
+        }
+    }
+
+    /// 拔地瓜拔出來那一下
+    static func pull() {
+        guard VeggieHaptics.isEnabled else { return }
+        heavy.impactOccurred(intensity: 1.0)
+    }
+
+    /// 開始四問拉到量表兩端
+    static func edge() {
+        guard VeggieHaptics.isEnabled else { return }
+        light.impactOccurred(intensity: 0.7)
+    }
+
+    /// 成就貼紙貼上去那一下
     static func thunk() {
         guard VeggieHaptics.isEnabled else { return }
         rigid.impactOccurred(intensity: 1.0)
     }
 
-    /// 回來那一節開花、種下去、挖地瓜
+    /// 種下去。回來開花不另外震：記一節那一下已經震過了
     static func bloom() {
         guard VeggieHaptics.isEnabled else { return }
         notify.notificationOccurred(.success)

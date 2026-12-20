@@ -224,6 +224,35 @@ final class ScreenshotTests: XCTestCase {
         try shoot("Settings-Bottom", store: s, prepare: { root in self.scrollPage(in: root, to: nil) }) { RootView() }
     }
 
+    // MARK: 手感六點（2026-12-20）
+
+    /// 按到七成：藤從指尖往上長（測試沒有手指，從地瓜中心長）
+    func testFeelHold() throws {
+        let s = try makeStore(ShotData.state(second: true))
+        try shoot("Feel-Hold", store: s) { RootView().environment(\.holdPreview, 0.7) }
+    }
+
+    /// 回來那一節：花瓣正在一片一片打開（記好後約 1.2 秒）
+    func testFeelBloom() throws {
+        let s = try makeStore(ShotData.state(.back))
+        try shoot("Feel-Bloom", store: s, settle: 1.2, prepare: { _ in _ = s.logToday() }) { RootView() }
+    }
+
+    /// 記好了：沉下去、打勾加「明天見」（深色）
+    func testFeelDoneDark() throws {
+        let s = try makeStore(ShotData.state(doneToday: true))
+        try shoot("Feel-Done-Dark", store: s, dark: true) { RootView() }
+    }
+
+    /// 長好了：往上拖拔地瓜那張卡
+    func testFeelPull() throws {
+        let s = try makeStore(ShotData.state(doneToday: true))
+        try shoot("Feel-Pull", store: s, settle: 3) {
+            RootView()
+                .sheet(isPresented: .constant(true)) { AskSheet(ask: .dig).environment(s) }
+        }
+    }
+
     // MARK: 工具
 
     /// 截圖放哪：讀 SHOT_DIR；沒設就整組跳過（本機與一般測試不拍）

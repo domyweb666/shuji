@@ -11,6 +11,8 @@ struct VineView: View {
     var soilTop: CGFloat
     /// 地瓜位子的中心高度（地瓜在正中間）。最後一節的根連到地瓜那根細根的根尖（PotatoArt.rootTip）
     var potatoCenter: CGFloat
+    /// 記好之後地瓜沉下去幾點，根跟著往下
+    var sink: Double = 0
     /// 上面有表單蓋著（TodayView 的 sheet），藤先不畫
     var covered = false
     @Environment(Store.self) private var store
@@ -25,7 +27,7 @@ struct VineView: View {
     /// 平常 30fps 就夠（傾斜感測本來就 30Hz）；長藤那幾秒才全速
     private static let calmInterval: Double = 1.0 / 30
     /// 長藤動畫最長 3 秒（回來那節開花），花瓣飄完再多留一點
-    private static let fastSeconds: Double = 3.5
+    private static let fastSeconds: Double = 4
 
     /// 沒看著「今天」、或上面蓋了表單、推進了子頁，就不畫
     private var paused: Bool {
@@ -67,6 +69,7 @@ struct VineView: View {
                 context.translateBy(x: 0, y: VineView.sky)
                 model.soilTop = soilTop
                 model.potatoCenter = potatoCenter
+                model.sink = sink
                 model.step(now: timeline.date, size: ground, reduce: reduceMotion)
                 model.draw(in: &context, size: ground, garden: Theme.garden(scheme), now: timeline.date, reduce: reduceMotion)
             }
@@ -122,6 +125,15 @@ final class VineModel {
     }
 
     static let spacing = 48.0
+    /// 最後一節停在畫面寬度的哪裡
+    static let lastAt = 0.62
+    /// 記好之後幾秒花開始開（等葉子長出來）
+    static let bloomDelay = 0.8
+
+    /// 還沒長出來的下一節會在哪（畫布座標，鏡頭停好的時候）。指尖的藤往這裡長
+    static func nextNode(index: Int, width: Double, soilTop: Double) -> CGPoint {
+        CGPoint(x: width * lastAt + spacing, y: soilTop - 4 + sin(Double(index) * 0.9) * 5)
+    }
 
     private(set) var leaves: [Leaf] = []
     private var parts: [Particle] = []
@@ -174,6 +186,9 @@ final class VineModel {
 
     var soilTop = 60.0
     var potatoCenter = 250.0
+    var sink = 0.0
+    /// 現在沉到哪：慢慢跟上 sink，根才不會跳
+    private var sunk = 0.0
 
     private func soilY() -> Double { soilTop }
 
@@ -206,17 +221,20 @@ final class VineModel {
         if width != size.width || height != size.height {
             width = size.width
             height = size.height
-            let target = Double(leaves.count - 1) * VineModel.spacing + 40 - width * 0.62
+            let target = Double(leaves.count - 1) * VineModel.spacing + 40 - width * VineModel.lastAt
             camT = target
         }
         if !camReady {
-            let target = Double(leaves.count - 1) * VineModel.spacing + 40 - width * 0.62
+            let target = Double(leaves.count - 1) * VineModel.spacing + 40 - width * VineModel.lastAt
             camT = target
             cam = pendingGrow ? target - VineModel.spacing : target
             camReady = true
             pendingGrow = false
         }
+        // 第一格、換習慣、減少動態：直接到位
+        if lastTime == nil || reduce { sunk = sink }
         let dt = min(0.05, lastTime.map { now.timeIntervalSince($0) } ?? 0.016)
+        sunk += (sink - sunk) * min(1, dt * 12)
         lastTime = now
         frameDt = dt
         cam += (camT - cam) * (reduce ? 1 : min(1, dt * 3))
@@ -295,7 +313,7 @@ final class VineModel {
         // 最後一段從正上方垂直下來，跟細根往上的方向接得順
         let tip = PotatoArt.rootTipFromCenter
         let endX = W * 0.5 + tip.width
-        let endY = potatoCenter + tip.height
+        let endY = potatoCenter + sunk + tip.height
         let depth = endY - ry
         if depth > 0 {
             var link = Path()
@@ -367,16 +385,17 @@ final class VineModel {
 
             if L.ret {
                 var fs = 1.0
-                var rise = 1.0
+                /// 花開到第幾秒；nil 是早就開好的
+                var bloom: Double? = nil
                 if let gr = grow, i == gr.index {
-                    // 回來：先開得很大，停一下再收回來
-                    rise = a < 0.8 ? 0 : spring((a - 0.8) / 0.5)
-                    let back = max(0, min(1, (a - 2.0) / 0.8))
-                    fs = rise * (1 + 1.4 * (1 - ease(back)))
+                    // 回來：花瓣一片一片慢慢打開（0.8 秒），開得很大，停一下再收回來（手感第 3 點，2026-12-20）
+                    bloom = a - VineModel.bloomDelay
+                    let back = max(0, min(1, (a - 2.1) / 0.8))
+                    fs = 1 + 1.4 * (1 - ease(back))
                 }
-                if fs > 0 {
+                if (bloom ?? 1) > 0 {
                     drawFlower(in: &gc, x: x + (i % 2 == 1 ? -14 : 14), y: y - 10, s: fs * 1.05,
-                               rot: (1 - rise) * 0.8 + L.a * 0.5, garden: garden)
+                               rot: L.a * 0.5, bloom: bloom, garden: garden)
                 }
             }
         }
@@ -390,7 +409,9 @@ final class VineModel {
                 for k in 0..<22 {
                     let out = k % 2 == 0 ? 1.0 : -1.0
                     parts.append(Particle(x: x, y: y - 14, vx: out * (20 + Double.random(in: 0..<1) * 130),
-                                          vy: -40 - Double.random(in: 0..<1) * 90, life: -0.3,
+                                          vy: -40 - Double.random(in: 0..<1) * 90,
+                                          // 等花開完才散
+                                          life: a - VineModel.bloomDelay - FeelMath.bloomSeconds,
                                           petal: true, spin: Double.random(in: -5..<5)))
                 }
             }
@@ -452,18 +473,24 @@ final class VineModel {
         return p
     }
 
-    private func drawFlower(in gc: inout GraphicsContext, x: Double, y: Double, s: Double, rot: Double, garden: Theme.Garden) {
+    private func drawFlower(in gc: inout GraphicsContext, x: Double, y: Double, s: Double, rot: Double, bloom: Double?, garden: Theme.Garden) {
         var g = gc
         g.translateBy(x: x, y: y)
         g.rotate(by: .radians(rot))
         g.scaleBy(x: s, y: s)
+        // 花心先出來，花瓣再一片接一片從花心往外張開
+        let heart = bloom.map { HoldFX.clamp01($0 / 0.2) } ?? 1
         for k in 0..<5 {
+            let open = bloom.map { FeelMath.petal(k, of: 5, at: $0) } ?? 1
+            guard open > 0 else { continue }
             var petal = g
+            petal.rotate(by: .radians(Double(k) * Double.pi * 2 / 5 - (1 - open) * 0.7))
+            petal.translateBy(x: 0, y: -6 * open)
             petal.rotate(by: .radians(Double(k) * Double.pi * 2 / 5))
-            petal.translateBy(x: 0, y: -6)
-            petal.rotate(by: .radians(Double(k) * Double.pi * 2 / 5))
+            petal.scaleBy(x: 0.3 + 0.7 * open, y: 0.3 + 0.7 * open)
             petal.fill(Path(ellipseIn: CGRect(x: -5.2, y: -6.8, width: 10.4, height: 13.6)), with: .color(garden.flower))
         }
+        g.scaleBy(x: heart, y: heart)
         g.fill(Path(ellipseIn: CGRect(x: -6.5, y: -6.5, width: 13, height: 13)), with: .color(garden.flower))
         g.fill(Path(ellipseIn: CGRect(x: -3, y: -3, width: 6, height: 6)), with: .color(garden.flowerCore))
     }

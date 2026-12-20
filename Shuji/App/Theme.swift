@@ -18,8 +18,11 @@ typealias Rd = DomyTokens.Radius
 /// | 切換選項、換分頁 | change／transition | Haptic.select |
 /// | 新增、數字變化 | change | 無 |
 /// | 移除、撤銷、清除 | change | Haptic.remove |
-/// | 記一節 | 大鈕自己的進度圈 | Haptic.thunk |
-/// | 種下去、挖地瓜、回來開花 | transition | Haptic.bloom |
+/// | 記一節 | 大鈕自己的進度圈 | Haptic.holdBeat 三段漸強，最後一下最飽 |
+/// | 種下去 | transition | Haptic.bloom |
+/// | 拔地瓜 | open | Haptic.pull |
+/// | 四問拉到兩端 | open | Haptic.edge |
+/// | 回來開花 | 花瓣 0.8 秒慢慢開 | 無（記一節已經震過），只有一聲輕鈴 |
 /// | 出錯 | 不位移 | Haptic.error，外加一句怎麼辦 |
 /// | 換頁、浮層進出、狀態換場 | transition | 無 |
 enum Feel {

@@ -264,10 +264,11 @@ struct TodayView: View {
         let fixed = TodayView.vineAbove + PotatoBody<EmptyView>.frameSize.height + Sp.s2 + bottomInset
         return GeometryReader { geo in
             let top = TodayView.vineAbove + geo.size.height - fixed
-            VineView(soilTop: TodayView.vineAbove, potatoCenter: top + PotatoBody<EmptyView>.frameSize.height / 2,
-                     covered: sheet != nil)
+            let center = top + PotatoBody<EmptyView>.frameSize.height / 2
+            VineView(soilTop: TodayView.vineAbove, potatoCenter: center,
+                     sink: doneToday ? FeelMath.sink : 0, covered: sheet != nil)
                 .overlay(alignment: .top) {
-                    potato
+                    potato(node: nextNode(width: geo.size.width, center: center))
                         .background {
                             if looseSoil {
                                 LooseSoil(color: Theme.garden(scheme).looseSoil)
@@ -287,8 +288,17 @@ struct TodayView: View {
         scheme == .light && store.state.letgoDaysLeft(today: t) == nil && store.state.log(on: t) == nil
     }
 
+    private var doneToday: Bool { store.state.log(on: t)?.t == .done }
+
+    /// 藤上這一節（還沒記是下一節、記好了是剛長的那節）離地瓜中心多遠，指尖的藤往那裡長
+    private func nextNode(width: CGFloat, center: CGFloat) -> CGPoint {
+        let n = store.state.doneKeys.count
+        let p = VineModel.nextNode(index: doneToday ? max(0, n - 1) : n, width: Double(width), soilTop: Double(TodayView.vineAbove))
+        return CGPoint(x: p.x - width / 2, y: p.y - center)
+    }
+
     @ViewBuilder
-    private var potato: some View {
+    private func potato(node: CGPoint) -> some View {
         let log = store.state.log(on: t)
         if store.state.letgoDaysLeft(today: t) != nil {
             PotatoSeal(icon: "hourglass", title: "放手中")
@@ -297,30 +307,32 @@ struct TodayView: View {
         } else {
             HoldButton(hint: store.state.longAbsence(today: t) ? "從這一節接上" : "做完最小一步，按住一下",
                        done: log?.t == .done,
-                       back: log?.t == .done && store.state.isReturn(t)) { recordNode() }
+                       back: log?.t == .done && store.state.isReturn(t), node: node) { recordNode() }
         }
     }
 
     /// 聲音跟手機側邊的靜音鍵走，app 裡不再有開關
     private func recordNode() {
         let isReturn = store.logToday()
-        Haptic.thunk()
-        SoundPlayer.shared.thunk()
+        Haptic.holdBeat(FeelMath.holdBeats)
+        SoundPlayer.shared.pop()
         if isReturn {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
-                Haptic.bloom()
+            // 花開始開的那一刻響一聲輕鈴；不再震，一個動作只震一回
+            DispatchQueue.main.asyncAfter(deadline: .now() + VineModel.bloomDelay) {
                 SoundPlayer.shared.ping()
             }
         }
         // 剝開、炸開、回來開花都播完，才讓 RootView 跳自動問的卡（03 第 3 項）
         let s = store
-        DispatchQueue.main.asyncAfter(deadline: .now() + max(TodayView.askDelay, HoldFX.burstDuration)) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + max(isReturn ? TodayView.returnAskDelay : TodayView.askDelay, HoldFX.burstDuration)) {
             s.readyToAsk()
         }
     }
 
-    /// 記好之後等多久才問：剝開（bouncy 約 0.5 秒）、回來開花（0.8 秒起）播完
+    /// 記好之後等多久才問：剝開（bouncy 約 0.5 秒）、藤長好
     private static let askDelay: TimeInterval = 1.6
+    /// 回來那一節：等花慢慢開完再多看一下
+    private static let returnAskDelay: TimeInterval = VineModel.bloomDelay + FeelMath.bloomSeconds + 0.8
 
     private func goSentence(_ target: SettingsTarget?) {
         withAnimation(Feel.transition) { store.openSentence(target) }

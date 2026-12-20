@@ -30,7 +30,7 @@ const rules = [
 // 介面元件檔不准用的插畫色
 const gardenUse = /Theme\.(garden\(|gardenLight|gardenDark|potatoRing|potatoSkip|baked\w*)|\bgarden\.\w+/;
 // 插畫檔：整檔不管插畫色
-const gardenFiles = new Set(['VineView.swift', 'WeekVineView.swift', 'HoldButton.swift', 'HoldFX.swift', 'TodayView.swift']);
+const gardenFiles = new Set(['VineView.swift', 'WeekVineView.swift', 'HoldButton.swift', 'HoldFX.swift', 'TodayView.swift', 'Tendril.swift', 'PullPotato.swift']);
 // 插畫元件：這幾個 struct 裡面不管插畫色（檔名 → struct 名）
 const gardenStructs = { 'FieldView.swift': ['LeafMark', 'DayMark', 'WeekShelf'], 'Components.swift': ['PotatoView'] };
 

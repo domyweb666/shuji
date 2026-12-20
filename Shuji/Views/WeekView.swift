@@ -91,8 +91,7 @@ struct AskSheet: View {
         case .review:
             WeekSheet()
         case .dig:
-            AskCard(potato: true, title: "「\(floor)」長好了", yes: "挖地瓜", no: "再種一陣子", onYes: {
-                Haptic.bloom()
+            PullPotato(title: "「\(floor)」長好了", onPull: {
                 dismiss()
                 store.route = []
                 store.dig()
@@ -290,21 +289,79 @@ struct ReviewQuestions: View {
 }
 
 /// 開始四問的七格：不寫數字、白底 1pt 邊、選中填主色，兩端的字在外面。
+/// 點一格就選，也可以按著左右滑：滑到哪亮到哪，放開才算；拉過兩端整排像橡皮筋被拉開、輕震一下，放開彈回來（手感第 4 點）。
 /// 讀屏合成一個能上下滑的元件：上下滑換格（還沒選時往上滑從第 1 格開始），點兩下選定
 struct SevenCells: View {
     var title: String
     @Binding var selection: Int
     /// 讀屏上下滑停在哪一格，還沒點兩下選定
     @State private var cursor = 0
+    /// 手指正在整排的哪個 x；放開自己彈回 nil
+    @GestureState(resetTransaction: Transaction(animation: Feel.open)) private var dragX: CGFloat? = nil
+    @State private var width: CGFloat = 0
+    /// 這一次拖已經在兩端震過了
+    @State private var ticked = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    /// 畫成選中的那一格：讀屏正在滑的那格，否則是選定的
-    private var shown: Int { cursor > 0 ? cursor : selection }
+    /// 畫成選中的那一格：手指正滑到的、讀屏正在滑的，否則是選定的
+    private var shown: Int {
+        if let dragX { return cell(at: dragX) }
+        return cursor > 0 ? cursor : selection
+    }
+
+    private func cell(at x: CGFloat) -> Int {
+        FeelMath.cell(at: Double(x), width: Double(width), count: ReviewScale.count)
+    }
+
+    private func over(_ x: CGFloat) -> Double {
+        FeelMath.overshoot(Double(x), width: Double(width), edge: Double(Sz.touch) / 2)
+    }
+
+    private func shift(_ n: Int) -> CGFloat {
+        guard let dragX, !reduceMotion else { return 0 }
+        return CGFloat(FeelMath.cellShift(n, count: ReviewScale.count, over: over(dragX)))
+    }
+
+    /// 滑的時候放開才選。橫的才算，直的留給捲動
+    private var slide: some Gesture {
+        DragGesture(minimumDistance: 10)
+            .updating($dragX) { value, state, _ in
+                guard state != nil || abs(value.translation.width) > abs(value.translation.height) else { return }
+                state = value.location.x
+            }
+            .onEnded { value in
+                guard abs(value.translation.width) > abs(value.translation.height) else { return }
+                let n = cell(at: value.location.x)
+                // 兩端已經震過就不再震，一次滑動只震一下
+                if !ticked { Haptic.select() }
+                cursor = n
+                selection = n
+            }
+    }
 
     var body: some View {
         HStack(spacing: 0) {
             ForEach(1...ReviewScale.count, id: \.self) { n in
-                cell(n)
+                cell(n).offset(x: shift(n))
                 if n < ReviewScale.count { Spacer(minLength: Sp.s1) }
+            }
+        }
+        .background {
+            GeometryReader { geo in
+                Color.clear.onChange(of: geo.size.width, initial: true) { _, v in width = v }
+            }
+        }
+        .contentShape(Rectangle())
+        .highPriorityGesture(slide)
+        .onChange(of: dragX) { _, x in
+            guard let x else {
+                // 放開、或被捲動打斷：下一次重新算
+                ticked = false
+                return
+            }
+            if !ticked, abs(over(x)) > 6 {
+                ticked = true
+                Haptic.edge()
             }
         }
         .accessibilityElement(children: .ignore)

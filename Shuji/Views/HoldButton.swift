@@ -303,11 +303,23 @@ struct PotatoSeal: View {
 struct HoldButton: View {
     /// 只給讀屏
     var hint: String
-    /// 今天記好了：同一顆地瓜烤好剝開，按了沒反應。用同一個 view，變形才接得起來
+    /// 今天記好了：同一顆地瓜烤好剝開、沉下去寫「明天見」，再按只會輕輕晃。用同一個 view，變形才接得起來
     var done = false
     /// 今天是回來的那一節：只差在讀屏說法，畫面跟平常一樣打勾
     var back = false
+    /// 藤上下一節的位置，離地瓜中心多遠（TodayView 算）：指尖的藤往那裡長
+    var node = CGPoint(x: 96, y: -230)
     var onComplete: () -> Void
+
+    /// 手指按在哪（離地瓜中心多遠）。FingerProbe 記，開始按的那一刻抄一份到 finger
+    @State private var spot = FingerSpot()
+    @State private var finger = CGPoint.zero
+    /// 三段震動的前兩下；第三下在記好那一刻
+    @State private var beatTask: Task<Void, Never>? = nil
+    /// 記過了又按：整顆輕輕晃一次，每次加一
+    @State private var wobbles: CGFloat = 0
+    /// 截圖用：固定停在按到一半的樣子
+    @Environment(\.holdPreview) private var preview
 
     @GestureState private var pressing = false
     @State private var startTime: Date? = nil
@@ -322,7 +334,7 @@ struct HoldButton: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var scheme
 
-    private static let duration: TimeInterval = 1.5
+    private static let duration: TimeInterval = FeelMath.holdSeconds
     private static let resetDuration: TimeInterval = 0.25
     private var duration: TimeInterval { HoldButton.duration }
     private var resetDuration: TimeInterval { HoldButton.resetDuration }
@@ -344,11 +356,18 @@ struct HoldButton: View {
                         .foregroundStyle(Theme.onAccent)
                         .opacity(done ? 0 : HoldFX.labelOpacity(Double(p)))
                     // 記好了：黃色肉心上一個打勾。原本回來那天寫「你回來了」，多米說看不懂在幹嘛，改打勾（2026-12-10）
-                    Image(systemName: "checkmark")
-                        .domyType(Ty.title1)
-                        .fontWeight(.heavy)
-                        // 綠色打勾（多米 2026-12-13），跟藤葉同一個綠
-                        .foregroundStyle(Theme.garden(scheme).leafDark)
+                    // 旁邊加「明天見」（手感第 5 點，2026-12-20）
+                    HStack(spacing: Sp.s1) {
+                        Image(systemName: "checkmark")
+                            .domyType(Ty.title3)
+                            .fontWeight(.heavy)
+                            // 綠色打勾（多米 2026-12-13），跟藤葉同一個綠
+                            .foregroundStyle(Theme.garden(scheme).leafDark)
+                        Text("明天見")
+                            .domyType(Ty.headline)
+                            .foregroundStyle(Theme.bakedInk)
+                    }
+                        .fixedSize()
                         // 放在黃色肉心正中間（B 的肉心比身體中心偏左下一點）
                         .offset(x: -3, y: 3) // domy-ignore: 插畫位置
                         .scaleEffect(done ? 1 : 0.4)
@@ -357,6 +376,15 @@ struct HoldButton: View {
             }
             .scaleEffect(reduceMotion || done ? 1 : CGFloat(HoldFX.swell(Double(p))))
             .offset(shake)
+            .modifier(Wobble(turns: wobbles))
+            // 記好了：沉進土裡一個坑，看得出來今天按完了
+            .offset(y: done ? CGFloat(FeelMath.sink) : 0)
+            .background {
+                Ellipse()
+                    .fill(Theme.garden(scheme).soilDeep.opacity(0.55))
+                    .frame(width: PotatoBody<EmptyView>.ringSize.width, height: PotatoBody<EmptyView>.ringSize.height)
+                    .opacity(done ? 1 : 0)
+            }
             .animation(reduceMotion ? nil : Feel.open, value: done)
             // 特效不跟著地瓜脹大、發抖：聚氣墊在後面，炸開蓋在上面。沒在按、沒在炸就不放畫布
             .background {
@@ -369,7 +397,14 @@ struct HoldButton: View {
                     HoldFXCanvas(layer: .burst, p: 1, clock: clock, tb: tb, reduceMotion: reduceMotion)
                 }
             }
+            // 從指尖長出來的藤：蓋在最上面，按滿就縮進那一節
+            .overlay {
+                if !reduceMotion && (tb != nil || (!done && p > 0)) {
+                    TendrilCanvas(p: Double(p), tb: tb, finger: finger, node: node)
+                }
+            }
         }
+        .background { FingerProbe(spot: spot) }
         .animation(Feel.press, value: pressing)
         .contentShape(Ellipse())
         .gesture(
@@ -377,19 +412,23 @@ struct HoldButton: View {
                 .updating($pressing) { value, state, _ in state = value && !done }
                 .onEnded { _ in complete() }
         )
+        // 記過了再點：只輕輕晃一下，不震也不出聲
+        .simultaneousGesture(TapGesture().onEnded { wobble() })
         .onChange(of: pressing) { _, isPressing in
             if isPressing {
                 resetTask?.cancel()
                 full = false
                 releaseTime = nil
                 startTime = Date()
-                Haptic.press()
+                finger = spot.point
+                startBeats()
                 SoundPlayer.shared.prime()
             } else if let s = startTime {
                 // 放開（沒按滿）：外圈從現在的進度縮回去
                 releaseProgress = min(1, CGFloat(Date().timeIntervalSince(s) / duration))
                 releaseTime = Date()
                 startTime = nil
+                beatTask?.cancel()
                 scheduleResetEnd()
             }
         }
@@ -397,12 +436,32 @@ struct HoldButton: View {
         .accessibilityLabel(done ? (back ? "接回來了，今天記好了" : "今天記好了") : "按住一秒半，記一節")
         // 地瓜大小固定，上面的「按住」最大到 xxxLarge（34），再大會撐出地瓜
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+        .accessibilityValue(done ? "明天見" : "")
         .accessibilityHint(done ? "" : hint)
         .accessibilityAddTraits(done ? [] : .isButton)
         .accessibilityAction { complete() }
     }
 
+    /// 三段漸強的前兩下，放開就不震了
+    private func startBeats() {
+        beatTask?.cancel()
+        Haptic.prepareHold()
+        beatTask = Task {
+            for stage in 1..<FeelMath.holdBeats {
+                try? await Task.sleep(for: .seconds(FeelMath.beatTime(stage) - FeelMath.beatTime(stage - 1)))
+                guard !Task.isCancelled else { return }
+                Haptic.holdBeat(stage)
+            }
+        }
+    }
+
+    private func wobble() {
+        guard done, !reduceMotion else { return }
+        withAnimation(.linear(duration: 0.45)) { wobbles += 1 }
+    }
+
     private func progress(at date: Date) -> CGFloat {
+        if let preview, !done { return CGFloat(preview) }
         if full { return 1 }
         if let s = startTime {
             return min(1, CGFloat(date.timeIntervalSince(s) / duration))
@@ -426,6 +485,7 @@ struct HoldButton: View {
 
     private func complete() {
         guard !done else { return }
+        beatTask?.cancel()
         resetTask?.cancel()
         startTime = nil
         releaseTime = nil
@@ -446,6 +506,35 @@ struct HoldButton: View {
             guard !Task.isCancelled else { return }
             burstTime = nil
         }
+    }
+}
+
+/// 吊在根上輕輕晃三下、越晃越小。turns 每加 1 晃一次，停在整數時不歪
+private struct Wobble: ViewModifier, Animatable {
+    var turns: CGFloat
+    var animatableData: CGFloat {
+        get { turns }
+        set { turns = newValue }
+    }
+
+    func body(content: Content) -> some View {
+        let x = Double(turns - turns.rounded(.down))
+        let tip = PotatoArt.rootTipFromCenter
+        let size = PotatoBody<EmptyView>.frameSize
+        content.rotationEffect(.degrees(2.6 * (1 - x) * sin(x * 6 * Double.pi)),
+                               anchor: UnitPoint(x: 0.5 + tip.width / size.width, y: 0.5 + tip.height / size.height))
+    }
+}
+
+private struct HoldPreviewKey: EnvironmentKey {
+    static let defaultValue: Double? = nil
+}
+
+extension EnvironmentValues {
+    /// 截圖測試用：地瓜固定停在按到這麼多（0 到 1）的樣子；nil 照平常
+    var holdPreview: Double? {
+        get { self[HoldPreviewKey.self] }
+        set { self[HoldPreviewKey.self] = newValue }
     }
 }
 
