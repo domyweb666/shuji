@@ -13,10 +13,10 @@
 - 十隻身體圖在 `Shuji/Assets.xcassets/Slime-*.imageset`，用 `tools/slime/capture.py` 從捏捏史萊姆網頁版 v2.68 拍的（白底、黑底相減得到透明底）。布丁用亂數種子 123、600 格那張，其他是 5000、240 格。捏捏史萊姆那邊只讀，不准改。
 
 ## ⏭️ 下一步從哪繼續
-1. 看 run 50662406200（程式 commit 是「史萊姆畫面」那筆，完整編譯＋測試＋截圖）。紅的就照錯誤修；綠的先下載截圖看。
-   - 看錯誤：`gh run view 50662406200 --log-failed | grep -E "error:|failed"`
-   - 截圖：`gh run download 50662406200 -n screenshots -D <暫存資料夾>`
-2. 本機比遠端多兩筆還沒推：handoff，和 `aa7d2e6`（苗圃進度條對著成體 45 節走）。推上去再跑一次 `gh workflow run ios.yml --ref work/slime-1221`，拿最後那次的截圖驗收。
+1. 看最終版的 run 50662530585（完整編譯＋測試＋截圖，含苗圃進度條那筆）。前一次 50662406200 只差那一筆，先跑完的話錯誤可以先看它。
+   - 看錯誤：`gh run view 50662530585 --log-failed | grep -E "error:|failed"`
+   - 截圖：`gh run download 50662530585 -n screenshots -D <暫存資料夾>`
+2. 紅的就修，推上去再跑 `gh workflow run ios.yml --ref work/slime-1221`。
 3. 截圖逐張看：Slime-Today、Slime-Today-Dark、Slime-Today-Done、Slime-Egg、Slime-Nursery、Slime-Nursery-Dark、Slime-Family、Slime-Family-One、Slime-Dug、Slime-Off、Slime-Sheet，加上 Settings-Main。看間距（8／12／24）、深淺色、Slime-Off 跟 12-20 的 Main 一樣。
 4. 全綠、圖看過，直接出 TestFlight（多米已同意）：`gh workflow run testflight.yml --ref work/slime-1221`，確認是 1.0（20）。
 5. 回報多米：附截圖、`docs/史萊姆-數值模擬.md` 的重點，再問「等多米」那幾題。
