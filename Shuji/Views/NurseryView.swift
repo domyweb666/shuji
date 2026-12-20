@@ -103,10 +103,9 @@ struct NurseryView: View {
         }
     }
 
-    /// 到下一個體型走了多少；沒有下一個就是滿的
+    /// 離成體走了多少，長到成體就是滿的。對著同一個終點走，換體型時才不會往回掉
     static func grown(_ p: SlimeProfile) -> Double {
-        guard let left = p.nodesToNext, left > 0 else { return 1 }
-        return Double(p.nodes) / Double(p.nodes + left)
+        min(1, Double(p.nodes) / Double(SlimeRule.adultNodes))
     }
 
     /// 白話，不寫分數
