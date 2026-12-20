@@ -1,8 +1,21 @@
-# Handoff：習慣地瓜，最新分支 work/update-notice-1220（更新提示模組做完、CI 綠，還沒出 TestFlight）
+# Handoff：習慣地瓜，最新分支 work/feel-1220（手感六點寫完，等 push 跑 CI）
 
 > 2026-12-13。repo `E:\習慣地瓜\shuji`，分支 `work/digua-1213`（從 GitHub 的 `work/digua-item2-1210` 開，已 push），沒併 main。2026-12-13 從這個分支出了 TestFlight 1.0（17）（run 49044704668），等多米真機。
 > 上一份在 `.vibe/handoff/archive/2026-12-13-before-digua-1213.md`。
 > 本機原本留著 12/9 改版會話的未提交檔（內容 ≈ `work/redesign-holdfx`），收進 `git stash`（訊息「2026-12-13 保留…」），沒丟。
+
+## 12-20 手感六點（分支 work/feel-1220，從 work/update-notice-1220 開，本機 commit、還沒 push、還沒編譯）
+- 規格：`docs/handoff/gamified-changes.md`「手感」，照「遊戲層關掉」那一欄做。算式全在 `Shuji/Core/FeelMath.swift`，測試 `ShujiTests/FeelTests.swift`。
+1. 三段漸強：0.5／1.0／1.5 秒各震一下（`Haptic.holdBeat`）。原本一按下去那一下拿掉，不然變四下。
+2. 指尖長藤：`Shuji/Views/Tendril.swift`。手指位置由 `FingerProbe` 看（掛在視窗上只記位置就放棄，不搶左右滑）。按滿出「啵」（`SoundPlayer.pop`），不等放開。
+3. 慢慢開的花：VineView 的 `bloom`，0.8 秒一片接一片，配輕鈴。原本開花時的第二次震動拿掉（每個動作最多震一次）。
+4. 橡皮筋量表：WeekView 的 `SevenCells`，點照舊，也能左右滑，放開才選。
+5. 記過沉下去：沉 10 點、坑的底色、打勾旁加「明天見」；再點只晃（`Wobble`）。烤好剝開和綠勾是多米之前選的，留著。
+6. 拔地瓜：`Shuji/Views/PullPotato.swift`，往上拖 150 點拔出來；讀屏、切換控制另有「挖地瓜」按鈕。
+- 減少動態效果時：藤、晃、橡皮筋位移都不出現，只剩結果。
+- 截圖多四張：`Feel-Hold`、`Feel-Bloom`、`Feel-Done-Dark`、`Feel-Pull`。
+- 真機要看：三段震動的強弱、左右滑換頁有沒有被影響、拔地瓜時卡片會不會跟著動、四問橫滑跟直捲。
+- 下一步：push（repo 是公開的，先問）→ `gh workflow run ios.yml --ref work/feel-1220` → 看四張截圖 → 跟更新提示一起出 TestFlight（先問）。
 
 ## 12-20 更新提示模組（分支 work/update-notice-1220，從 support-chat 開，已 push，CI run 50574193364 全綠，沒併 main、沒出 TestFlight）
 - 來源：main 的 `docs/handoff/`（已帶進這條分支）。三件事只做了第 1 件「更新提示模組」；手感六個點子還沒做；遊戲層（史萊姆農場）沒定案，動工前要先問多米。
