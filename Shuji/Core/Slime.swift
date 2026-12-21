@@ -1,7 +1,7 @@
 import Foundation
 
 // 史萊姆：孵育加家譜（docs/史萊姆-規格.md）。一個習慣一隻，外觀全部從紀錄算出來，沒有隨機。
-// 全部是純函式，today 由外面傳進來。設定裡的 slimeOn 只管畫面，這裡不看它。
+// 全部是純函式，today 由外面傳進來。設定裡的 slimeOn 只留著讀寫（舊備份要讀得進來），畫面和這裡都不看它。
 
 // MARK: - 角色與基因
 
@@ -176,6 +176,22 @@ enum SlimeRule {
 
     static func nodesToNext(nodes: Int) -> Int? {
         [babyNodes, teenNodes, adultNodes].first { nodes < $0 }.map { $0 - nodes }
+    }
+
+    /// 今天頁牠腳下那排格子：這個體型一共幾格、亮幾格（在這個體型裡餵了幾次）。
+    /// 幼體是第 1 到 20 次、少年是第 21 到 44 次；成體一排全亮，格數跟少年一樣；蛋沒有格子
+    static func growthDots(nodes: Int) -> (filled: Int, total: Int)? {
+        switch stage(nodes: nodes) {
+        case .egg:
+            return nil
+        case .baby:
+            return (filled: nodes - babyNodes + 1, total: teenNodes - babyNodes)
+        case .teen:
+            return (filled: nodes - teenNodes + 1, total: adultNodes - teenNodes)
+        case .adult, .graduate:
+            let total = adultNodes - teenNodes
+            return (filled: total, total: total)
+        }
     }
 
     static func ease(score: Double?) -> Double {

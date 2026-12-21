@@ -2,22 +2,15 @@ import SwiftUI
 
 /// 主畫面「今天」。狀態照原型 renderMain 的順序：
 /// 挖出來了 → 放手測試 → 停了超過兩週 → 今天做了 → 今天跳過 → 還沒做（按住）。
-/// 版面（Claude Design 方向 C，QC-0004 多米選的）：日期一行（右邊跳過／復原）→ 習慣那句當大標題 → 土面的藤 → 土裡那顆地瓜。
-/// 地瓜就是核心大鈕，記好、跳過、放手時同一個位置換樣子。要讀的字都在土面上，土裡只有地瓜上的字。
+/// 版面：日期一行（右邊跳過／復原）→ 習慣那句當大標題 → 站在土面上的史萊姆 → 土裡的格子和地瓜圓盤（TodayStage）。
+/// 2026-12-22 史萊姆當主角、藤不畫了（docs/史萊姆為主-第一批規格.md）。地瓜圓盤是核心大鈕，按住餵牠；
+/// 記好、跳過、放手時同一個位置換樣子。要讀的字都在土面上。
 struct TodayView: View {
     @Environment(Store.self) private var store
-    @Environment(\.domyBottomInset) private var bottomInset
     @Environment(\.scenePhase) private var scenePhase
     @State private var sheet: TodaySheet? = nil
     @State private var adding = false
     @State private var paywall = false
-    @Environment(\.colorScheme) private var scheme
-
-    /// 土面以上：一片葉子加捲鬚的高度
-    private static let vineAbove: CGFloat = 60 // domy-ignore: 插畫畫布高度
-    /// 土面到地瓜那一塊：留給根。字多、畫面矮的時候先縮這裡，地瓜的位置不動
-    private static let rootGap: CGFloat = 76 // domy-ignore: 插畫畫布高度
-    private static let rootGapMin: CGFloat = 36 // domy-ignore: 插畫畫布高度
 
     enum TodaySheet: String, Identifiable {
         case skip
@@ -117,9 +110,9 @@ struct TodayView: View {
                     .padding(.top, Theme.pageTop)
                     .frame(maxWidth: Theme.contentMaxWidth)
                     .fixedSize(horizontal: false, vertical: true)
-                    // 史萊姆的頭會高出藤那一塊一點，字多的時候多讓一些
-                    Spacer(minLength: store.state.settings.slimeOn ? Sp.s8 : Sp.s2)
-                    soil
+                    // 字和史萊姆之間至少隔一級；畫面矮的時候 TodayStage 會先縮牠
+                    Spacer(minLength: Sp.s5)
+                    TodayStage(watched: slimeWatched) { recordNode() }
                 }
                 .frame(minHeight: geo.size.height)
             }
@@ -258,73 +251,9 @@ struct TodayView: View {
         .padding(.vertical, -Sp.s3)
     }
 
-    // MARK: 土
-
-    /// 藤、土和地瓜。地瓜底下讓出分頁列，離畫面底的距離固定
-    private var soil: some View {
-        let fixed = TodayView.vineAbove + PotatoBody<EmptyView>.frameSize.height + Sp.s2 + bottomInset
-        return GeometryReader { geo in
-            let top = TodayView.vineAbove + geo.size.height - fixed
-            let center = top + PotatoBody<EmptyView>.frameSize.height / 2
-            VineView(soilTop: TodayView.vineAbove, potatoCenter: center,
-                     sink: doneToday ? FeelMath.sink : 0, covered: sheet != nil)
-                .modifier(SlimeSpot(slime: slime, soilTop: TodayView.vineAbove, done: doneToday,
-                                    back: doneToday && store.state.isReturn(t), moving: slimeWatched) {
-                    store.route = [.nursery]
-                })
-                .overlay(alignment: .top) {
-                    potato(node: nextNode(width: geo.size.width, center: center))
-                        .background {
-                            if looseSoil {
-                                LooseSoil(color: Theme.garden(scheme).looseSoil)
-                                    .transition(.opacity)
-                            }
-                        }
-                        .padding(.top, top)
-                        .animation(Feel.transition, value: store.state.log(on: t)?.t)
-                }
-        }
-        .frame(minHeight: fixed + TodayView.rootGapMin, maxHeight: fixed + TodayView.rootGap)
-        .layoutPriority(1)
-    }
-
-    /// 現在看的這個習慣的史萊姆；設定關掉就是 nil，什麼都不畫
-    private var slime: SlimeProfile? {
-        guard store.state.settings.slimeOn, let h = store.state.habit else { return nil }
-        return store.state.slimeProfile(h.id, today: t)
-    }
-
-    /// 看著今天頁才動：跟藤同一套條件（別頁、上面有表單、推進子頁都停）
+    /// 看著今天頁史萊姆才動（別頁、上面有表單、推進子頁都停）
     private var slimeWatched: Bool {
         store.page == 1 && store.route.isEmpty && sheet == nil && !adding && !paywall
-    }
-
-    /// 鬆土只在能按的時候畫（10 第 1 項 A 版）：記好、跳過、放手中不畫；深色不畫
-    private var looseSoil: Bool {
-        scheme == .light && store.state.letgoDaysLeft(today: t) == nil && store.state.log(on: t) == nil
-    }
-
-    private var doneToday: Bool { store.state.log(on: t)?.t == .done }
-
-    /// 藤上這一節（還沒記是下一節、記好了是剛長的那節）離地瓜中心多遠，指尖的藤往那裡長
-    private func nextNode(width: CGFloat, center: CGFloat) -> CGPoint {
-        let n = store.state.doneKeys.count
-        let p = VineModel.nextNode(index: doneToday ? max(0, n - 1) : n, width: Double(width), soilTop: Double(TodayView.vineAbove))
-        return CGPoint(x: p.x - width / 2, y: p.y - center)
-    }
-
-    @ViewBuilder
-    private func potato(node: CGPoint) -> some View {
-        let log = store.state.log(on: t)
-        if store.state.letgoDaysLeft(today: t) != nil {
-            PotatoSeal(icon: "hourglass", title: "放手中")
-        } else if let log, log.t == .leave {
-            PotatoSkip(reason: log.reason ?? "")
-        } else {
-            HoldButton(hint: store.state.longAbsence(today: t) ? "從這一節接上" : "做完最小一步，按住一下",
-                       done: log?.t == .done,
-                       back: log?.t == .done && store.state.isReturn(t), node: node) { recordNode() }
-        }
     }
 
     /// 聲音跟手機側邊的靜音鍵走，app 裡不再有開關
@@ -338,14 +267,14 @@ struct TodayView: View {
                 SoundPlayer.shared.ping()
             }
         }
-        // 剝開、炸開、回來開花都播完，才讓 RootView 跳自動問的卡（03 第 3 項）
+        // 地瓜飛過去、炸開、回來開花都播完，才讓 RootView 跳自動問的卡（03 第 3 項）
         let s = store
         DispatchQueue.main.asyncAfter(deadline: .now() + max(isReturn ? TodayView.returnAskDelay : TodayView.askDelay, HoldFX.burstDuration)) {
             s.readyToAsk()
         }
     }
 
-    /// 記好之後等多久才問：剝開（bouncy 約 0.5 秒）、藤長好
+    /// 記好之後等多久才問：地瓜飛到牠嘴邊、牠彈一下閉眼（不到 0.8 秒），再讓人看一下
     private static let askDelay: TimeInterval = 1.6
     /// 回來那一節：等花慢慢開完再多看一下
     private static let returnAskDelay: TimeInterval = VineModel.bloomDelay + FeelMath.bloomSeconds + 0.8
@@ -393,13 +322,13 @@ struct Sentence: View {
     private func strong(_ t: String) -> Text { Text(t).bold().foregroundStyle(Theme.fg) }
 }
 
-/// 挖出來了
+/// 畢業那頁（原本叫「挖出來了」）：戴草帽的史萊姆
 struct DugView: View {
     @Environment(Store.self) private var store
     var onAdd: () -> Void = {}
 
     var body: some View {
-        SwitcherScreen(title: "挖出來了", sub: store.today.long, canShelve: false, onAdd: onAdd) {
+        SwitcherScreen(title: "牠長大了", sub: store.today.long, canShelve: false, onAdd: onAdd) {
             if let p = store.state.justDug {
                 let slime = graduate(p)
                 VStack(spacing: Sp.s3) {
@@ -421,13 +350,13 @@ struct DugView: View {
                 }
                 .frame(maxWidth: .infinity)
                 DomyStatGrid(items: [
-                    DomyStat(value: "\(p.nodes)", unit: "條", label: "根"),
+                    DomyStat(value: "\(p.nodes)", unit: "顆", label: "吃了"),
                     DomyStat(value: "\(p.ret)", unit: "次", label: "回來"),
-                    DomyStat(value: "\(p.days)", unit: "天", label: "種了"),
+                    DomyStat(value: "\(p.days)", unit: "天", label: "養了"),
                 ])
             }
             DomyInfoStrip(text: "時機、東西擺的位置都留著，只是不用再記了。")
-            DomyButton("種下一個" + (store.state.queue.first.map { "：\($0)" } ?? "")) {
+            DomyButton("孵下一顆蛋" + (store.state.queue.first.map { "：\($0)" } ?? "")) {
                 store.plantNext()
             }
         }
@@ -435,10 +364,9 @@ struct DugView: View {
 
     private static let slimeWidth: CGFloat = 160 // domy-ignore: 插畫尺寸
 
-    /// 畢業的那隻。開關關著、舊地瓜對不到習慣：nil，照舊畫地瓜
+    /// 畢業的那隻，永遠畫牠。舊地瓜對不到習慣才是 nil，退回畫地瓜
     private func graduate(_ p: Potato) -> SlimeProfile? {
-        guard store.state.settings.slimeOn else { return nil }
-        return store.state.slimeProfile(p.habit ?? "", today: store.today)
+        store.state.slimeProfile(p.habit ?? "", today: store.today)
     }
 
     /// 留下的基因：排得下就一排置中，排不下才換行
@@ -582,7 +510,8 @@ struct HabitSwitcher: View {
     }
 }
 
-/// 地瓜位子後面一塊鬆土（10 第 1 項 A 版）：約 300×170 的橢圓，邊緣 24 羽化回原土色
+/// 地瓜位子後面一塊鬆土（10 第 1 項 A 版）：約 300×170 的橢圓，邊緣 24 羽化回原土色。
+/// 2026-12-22 今天頁換成圓盤（FeedDish）之後沒人叫了，先留著
 struct LooseSoil: View {
     var color: Color
 

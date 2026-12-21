@@ -158,18 +158,19 @@ final class SlimeFarmTests: XCTestCase {
         XCTAssertEqual(s.slimeResidents(today: T.adding(31)).map(\.due), [false], "連兩次說掉了的照舊不問")
     }
 
-    func testSwitchOffKeepsFourteenAndSeven() {
+    /// 開關拿掉了（2026-12-22）：舊存檔裡關著的，居民照樣一個月問一次
+    func testOldSwitchOffIsIgnoredWhenAsking() {
         var s = asking()
         s.settings.slimeOn = false
-        graduate(&s, habit("a", floor: "讀一頁書"), dug: T.adding(-13))
-        XCTAssertNil(s.basketAsk(today: T))
-        s.basket[0].dug = T.adding(-14)
+        graduate(&s, habit("a", floor: "讀一頁書"), dug: T.adding(-29))
+        XCTAssertNil(s.basketAsk(today: T), "居民挖出來 30 天後才問")
+        s.basket[0].dug = T.adding(-30)
         XCTAssertEqual(s.basketAsk(today: T)?.id, "pot-a")
 
-        s.basket[0].dug = T.adding(-60)
-        s.checks = [check("pot-a", T.adding(-6), still: true)]
-        XCTAssertNil(s.basketAsk(today: T))
-        s.checks = [check("pot-a", T.adding(-7), still: true)]
+        s.basket[0].dug = T.adding(-90)
+        s.checks = [check("pot-a", T.adding(-29), still: true)]
+        XCTAssertNil(s.basketAsk(today: T), "每隻隔 30 天")
+        s.checks = [check("pot-a", T.adding(-30), still: true)]
         XCTAssertEqual(s.basketAsk(today: T)?.id, "pot-a")
     }
 
@@ -241,12 +242,11 @@ final class SlimeFarmTests: XCTestCase {
         XCTAssertEqual(s.state.habit?.floor, "坐上蒲團按計時器", "不搶正在種的")
     }
 
-    func testSwitchOffNeedsTwice() throws {
+    /// 開關拿掉了（2026-12-22）：舊存檔裡關著的，居民照樣說一次掉了就排
+    func testOldSwitchOffIsIgnoredWhenAnswering() throws {
         let s = storeWithResident()
         s.updateSettings { $0.slimeOn = false }
         let p = try XCTUnwrap(s.state.basket.first)
-        s.answerBasket(p, still: false)
-        XCTAssertEqual(s.state.queue, [], "關掉時跟地瓜一樣要連兩次")
         s.answerBasket(p, still: false)
         XCTAssertEqual(s.state.queue, ["讀一頁書"])
     }

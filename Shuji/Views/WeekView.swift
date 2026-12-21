@@ -91,7 +91,9 @@ struct AskSheet: View {
         case .review:
             WeekSheet()
         case .dig:
-            PullPotato(title: "「\(floor)」長好了", onPull: {
+            // 原本是往上拔地瓜（PullPotato，檔案留著沒人叫），2026-12-22 換成一顆按鈕。震動用拔出來那一下的
+            AskCard(slime: growing, title: "「\(floor)」養成了", yes: "牠長大了", no: "再養一陣子", onYes: {
+                Haptic.pull()
                 dismiss()
                 store.route = []
                 store.dig()
@@ -128,6 +130,12 @@ struct AskSheet: View {
     }
 
     private var floor: String { store.state.habit?.floor ?? "" }
+
+    /// 現在養的那一隻的樣子，畫在「養成了」那張卡上；對不到就不畫
+    private var growing: SlimeLook? {
+        guard let h = store.state.habit else { return nil }
+        return store.state.slimeProfile(h.id, today: store.today)?.look
+    }
 }
 
 /// 竹籃裡的一顆，每週問一句。答完 basketAsk 會換人，所以打開那一刻的留著
@@ -140,7 +148,7 @@ private struct BasketAsk: View {
 
     var body: some View {
         if let resident {
-            // 史萊姆開著、這顆是農場的居民：每月問一句，卡上畫牠（docs/史萊姆-農場-規格.md）
+            // 這顆是農場的居民：每月問一句，卡上畫牠（docs/史萊姆-農場-規格.md）
             ResidentAskCard(resident: resident, onDone: { dismiss() })
         } else {
             AskCard(potato: true, title: "「\(potato?.floor ?? "")」\n現在還會做嗎？", yes: "會", no: "有點掉了",
@@ -150,7 +158,7 @@ private struct BasketAsk: View {
 
     /// 答完牠還住在農場（排隊的在打盹），卡收起來之前不會換一張
     private var resident: SlimeResident? {
-        guard store.state.settings.slimeOn, let potato else { return nil }
+        guard let potato else { return nil }
         let list: [SlimeResident] = store.state.slimeResidents(today: store.today)
         return list.first { $0.potato.key == potato.key }
     }
@@ -164,17 +172,29 @@ private struct BasketAsk: View {
 /// 一句話、兩顆按鈕。照內容高（SheetFrame 預設），沒有把手
 private struct AskCard: View {
     var potato = false
+    /// 卡上畫一隻史萊姆（「養成了」那張）
+    var slime: SlimeLook? = nil
     var title: String
     var yes: String
     var no: String
     var onYes: () -> Void
     var onNo: () -> Void
 
+    private static let slimeWidth: CGFloat = 140 // domy-ignore: 插畫尺寸，跟地瓜一樣寬
+    private static let slimeHeight: CGFloat = 124 // domy-ignore: 插畫尺寸
+
     var body: some View {
         SheetFrame {
             if potato {
                 PotatoView(width: 140) // domy-ignore: 插畫尺寸
                     .frame(maxWidth: .infinity)
+            }
+            if let slime {
+                let width: CGFloat = SlimeView.fitted(slime.kind, width: AskCard.slimeWidth, height: AskCard.slimeHeight)
+                SlimeView(look: slime, width: width)
+                    .frame(maxWidth: .infinity)
+                    // 頭上的配件高出位子，不要頂到卡的上緣
+                    .padding(.top, width * SlimeView.headroom)
             }
             // 標題一種：title2 置中，離卡上緣 24（SheetFrame 的上內距）
             Text(title)

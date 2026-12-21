@@ -591,10 +591,10 @@ final class Store {
     }
 
     /// 竹籃那一句。連兩次有點掉了，就排到最前面，不搶正在種的。
-    /// 史萊姆開著、問的是農場的居民：說一次掉了就排
+    /// 問的是農場的居民：說一次掉了就排
     func answerBasket(_ p: Potato, still: Bool) {
         let st = stamp()
-        let resident = state.settings.slimeOn && state.isResident(p, today: today)
+        let resident = state.isResident(p, today: today)
         state.checks.append(BasketCheck(id: makeID("chk"), potato: p.key, day: today, still: still, at: st.at, tz: st.tz))
         if state.faded(p) || (resident && !still), !state.queue.contains(p.floor) {
             state.queue.insert(p.floor, at: 0)

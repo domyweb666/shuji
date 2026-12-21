@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// 土裡那顆地瓜的尺寸與外觀。按鈕和記好、跳過、放手的樣子共用，換狀態位置不跳。
+/// 舊的那顆橫躺地瓜的尺寸與外觀（2026-12-22 今天頁換成 FeedDish 加 PotatoFood，這個今天頁不用了；
+/// HoldFX 的特效還照它的外圈算，PotatoSkip、PotatoSeal 也還在，先留著）。
 /// 造型是 B（多米 2026-11-26 換掉 D）：橫躺、長條彎身、一根細根往上，記好了縱切攤開冒煙。
 /// 插畫座標照畫布（寬 380 高 400），地瓜身體中心在 (194, 222)，縮成 0.84 倍放進 264×196 的位子。
 struct PotatoBody<Label: View>: View {
@@ -297,23 +298,165 @@ struct PotatoSeal: View {
     }
 }
 
-/// 按住土裡那顆地瓜一秒半，外圈跑滿就記一節。放開就縮回去。
-/// 這是整個 app 唯一的核心動作，刻意要「按住」而不是「點一下」。按著的時候地瓜慢慢脹大、肚子烤黃，
+// MARK: - 餵史萊姆的地瓜（2026-12-22，docs/史萊姆為主-第一批規格.md）
+
+/// 食物地瓜的外形（畫布 120×80，照 .uiux/史萊姆為主-2026-12-22/gen_canvas.py 的 potato()）
+private enum FoodShape {
+    /// 畫布多大、地瓜的中心在畫布的哪裡
+    static let canvas = CGSize(width: 120, height: 80)
+    static let center = CGPoint(x: 60, y: 43)
+    /// 整顆的皮
+    static let skin = BShape.curves([(8, 46), (10, 26), (34, 16), (62, 18), (90, 20), (112, 30), (112, 46),
+                                     (112, 62), (88, 70), (60, 68), (32, 66), (8, 62), (8, 46)])
+    /// 剝開露出來的肉
+    static let flesh = BShape.curves([(24, 40), (34, 28), (58, 24), (80, 28), (94, 31), (100, 38), (96, 44),
+                                      (84, 54), (44, 54), (28, 48), (23, 46), (22, 43), (24, 40)])
+    /// 肉上面一道亮的
+    static let gloss = BShape.curves([(40, 40), (50, 34), (68, 33), (80, 37)], close: false)
+    /// 吃完剩下的皮、皮裡面那一層
+    static let peel = BShape.curves([(14, 48), (22, 30), (44, 26), (60, 40), (76, 26), (98, 30), (106, 48),
+                                     (92, 62), (28, 62), (14, 48)])
+    static let peelInside = BShape.curves([(24, 47), (36, 38), (50, 38), (60, 46), (70, 38), (84, 38), (96, 47),
+                                           (84, 54), (36, 54), (24, 47)])
+    /// 按住時從肉中間烤出來的黃：rx、ry 是半徑
+    static func heat(_ rx: CGFloat, _ ry: CGFloat) -> Path {
+        Path(ellipseIn: CGRect(x: 60 - rx, y: 40 - ry, width: rx * 2, height: ry * 2))
+    }
+}
+
+/// 史萊姆吃的那顆地瓜：剝開的烤地瓜，紫皮、橘黃肉，沒有臉、沒有細根。照位子塞滿置中。
+/// 有臉的那顆（PotatoArt、PotatoFace）對話、貼紙、竹籃還在用，這顆只給今天頁
+struct PotatoFood: View {
+    enum Look {
+        /// 剝開、熱的，可以餵
+        case baked
+        /// 吃完了，剩皮
+        case eaten
+        /// 今天跳過：整顆沒剝，用跳過的顏色
+        case skipped
+        /// 放手中：整顆沒剝，安靜的淡色
+        case resting
+    }
+
+    var look: Look = .baked
+    /// 按住的時候肉烤黃到哪（0 到 1）
+    var heat: CGFloat = 0
+    @Environment(\.colorScheme) private var scheme
+
+    /// 位子的寬高比照畫布
+    static let ratio: CGFloat = 80.0 / 120
+
+    var body: some View {
+        let garden = Theme.garden(scheme)
+        let look = self.look
+        let heat = max(0, min(1, self.heat))
+        Canvas { ctx, size in
+            var g = ctx
+            let s = min(size.width / FoodShape.canvas.width, size.height / FoodShape.canvas.height)
+            g.translateBy(x: size.width / 2, y: size.height / 2)
+            g.scaleBy(x: s, y: s)
+            g.translateBy(x: -FoodShape.center.x, y: -FoodShape.center.y)
+            switch look {
+            case .baked:
+                g.fill(FoodShape.skin, with: .color(garden.potatoSkin))
+                g.fill(FoodShape.flesh, with: .color(Theme.bakedFlesh))
+                if heat > 0.001 {
+                    // 按住的熱：從肉中間烤出一片黃，按滿剛好佔滿整塊肉
+                    var h = g
+                    h.clip(to: FoodShape.flesh)
+                    h.fill(FoodShape.heat(42 * heat, 17 * heat), with: .color(Theme.bakedCore))
+                }
+                g.stroke(FoodShape.flesh, with: .color(Theme.bakedRim), lineWidth: 3)
+                g.stroke(FoodShape.gloss, with: .color(Theme.bakedCore), style: StrokeStyle(lineWidth: 5, lineCap: .round))
+            case .eaten:
+                g.fill(FoodShape.peel, with: .color(garden.potatoSkin))
+                g.fill(FoodShape.peelInside, with: .color(Theme.bakedRim))
+            case .skipped:
+                g.fill(FoodShape.skin, with: .color(garden.potatoSkip))
+                g.stroke(FoodShape.skin, with: .color(garden.potatoOutline), lineWidth: 2.4)
+            case .resting:
+                g.fill(FoodShape.skin, with: .color(Theme.soft))
+                g.stroke(FoodShape.skin, with: .color(garden.potatoOutline), lineWidth: 2.4)
+            }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
+/// 土裡那個圓盤，裡面放地瓜。能按的是一圈鬆土色、冒著熱氣；餵過、跳過、放手是沉下去的深色。
+/// 今天頁各種狀態都用這一個，大小一樣，換狀態位置不跳
+struct FeedDish: View {
+    var food: PotatoFood.Look = .baked
+    /// 沉下去：深一階，不冒熱氣，外圈不跑
+    var sunk = false
+    /// 外圈跑到哪（0 到 1），按住才有
+    var ring: CGFloat = 0
+    /// 按住的時候肉烤黃到哪（0 到 1）
+    var heat: CGFloat = 0
+    /// 裡面那顆脹多大、抖到哪（按住才有；圓盤自己不動，才不會擠到上面的格子和下面的字）
+    var swell: CGFloat = 1
+    var shake: CGSize = .zero
+    /// 蓋在地瓜上的小圖示（放手中的沙漏）
+    var icon: String? = nil
+    @Environment(\.colorScheme) private var scheme
+
+    /// 圓盤直徑、裡面地瓜的位子（插畫，不走代號；照畫布 132 與 92）
+    static let size: CGFloat = 132
+    static let foodSize = CGSize(width: 92, height: 92 * PotatoFood.ratio)
+    /// 熱氣的畫布（SteamWisps 照有臉那顆的座標畫，要這麼大才不會被切掉）、縮多少、往下移多少
+    private static let steamCanvas = CGSize(width: 264, height: 260)
+    private static let steamScale: CGFloat = 0.6
+    private static let steamDrop: CGFloat = 12
+
+    var body: some View {
+        let garden = Theme.garden(scheme)
+        ZStack {
+            Circle().fill(sunk ? garden.soilDeep : garden.looseSoil)
+            // 沉下去的再壓暗一階；淺色深色都比旁邊的土深
+            Circle().fill(Color.black.opacity(sunk ? 0.22 : 0))
+            Circle().strokeBorder(garden.ring, lineWidth: Sz.heroRingWidth)
+            Circle()
+                .trim(from: 0, to: sunk ? 0 : max(0, min(1, ring)))
+                .stroke(Theme.potatoRing(scheme), style: StrokeStyle(lineWidth: Sz.heroRingWidth * 2, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+            PotatoFood(look: food, heat: heat)
+                .frame(width: FeedDish.foodSize.width, height: FeedDish.foodSize.height)
+                .scaleEffect(swell)
+                .offset(shake)
+            if let icon {
+                Image(systemName: icon)
+                    .font(Ty.title2.font)
+                    .foregroundStyle(Theme.strong)
+                    .accessibilityHidden(true)
+            }
+        }
+        .frame(width: FeedDish.size, height: FeedDish.size)
+        .overlay {
+            if !sunk && food == .baked {
+                SteamWisps(color: Theme.potatoRing(scheme))
+                    .frame(width: FeedDish.steamCanvas.width, height: FeedDish.steamCanvas.height)
+                    .scaleEffect(FeedDish.steamScale)
+                    .offset(y: FeedDish.steamDrop)
+            }
+        }
+    }
+}
+
+/// 按住土裡那顆地瓜一秒半，外圈跑滿就記一節（餵史萊姆一顆）。放開就縮回去。
+/// 這是整個 app 唯一的核心動作，刻意要「按住」而不是「點一下」。按著的時候地瓜慢慢脹大、肉越烤越黃，
 /// 周圍有光條聚過來；按滿炸開一下（特效在 HoldFX.swift）。
+/// 2026-12-22 換造型：原本是一顆有外圈的橫躺地瓜，現在是一個圓盤裡放剝開的烤地瓜；計時、震動、特效都沒動。
+/// 下面那行字（按住餵牠／明天見）由今天頁自己排（TodayStage）。
 struct HoldButton: View {
     /// 只給讀屏
     var hint: String
-    /// 今天記好了：同一顆地瓜烤好剝開、沉下去寫「明天見」，再按只會輕輕晃。用同一個 view，變形才接得起來
+    /// 今天記好了：圓盤沉下去、裡面剩地瓜皮，再按只會輕輕晃。用同一個 view，換樣子才接得起來
     var done = false
-    /// 今天是回來的那一節：只差在讀屏說法，畫面跟平常一樣打勾
+    /// 今天是回來的那一節：只差在讀屏說法
     var back = false
-    /// 藤上下一節的位置，離地瓜中心多遠（TodayView 算）：指尖的藤往那裡長
-    var node = CGPoint(x: 96, y: -230)
     var onComplete: () -> Void
 
-    /// 手指按在哪（離地瓜中心多遠）。FingerProbe 記，開始按的那一刻抄一份到 finger
-    @State private var spot = FingerSpot()
-    @State private var finger = CGPoint.zero
     /// 三段震動的前兩下；第三下在記好那一刻
     @State private var beatTask: Task<Void, Never>? = nil
     /// 記過了又按：整顆輕輕晃一次，每次加一
@@ -332,12 +475,18 @@ struct HoldButton: View {
     @State private var burstTime: Date? = nil
     @State private var burstTask: Task<Void, Never>? = nil
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.colorScheme) private var scheme
 
     private static let duration: TimeInterval = FeelMath.holdSeconds
     private static let resetDuration: TimeInterval = 0.25
     private var duration: TimeInterval { HoldButton.duration }
     private var resetDuration: TimeInterval { HoldButton.resetDuration }
+
+    /// 特效的算式照原本那顆橫躺地瓜的外圈（寬 252、高 136 的橢圓）。圓盤是正圓，把特效的畫布壓成一樣的形狀，
+    /// 光條和碎屑才會落在圓盤邊上。HoldFX 的算式沒動
+    private static var fxScale: CGSize {
+        CGSize(width: FeedDish.size / PotatoBody<EmptyView>.ringSize.width,
+               height: FeedDish.size / PotatoBody<EmptyView>.ringSize.height)
+    }
 
     var body: some View {
         TimelineView(.animation(paused: startTime == nil && releaseTime == nil && burstTime == nil)) { timeline in
@@ -345,68 +494,31 @@ struct HoldButton: View {
             // 粒子照這個時間動。取餘數讓數字保持小，三角函數才準
             let clock = timeline.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1000)
             let tb = burstTime.map { max(0, timeline.date.timeIntervalSince($0)) }
-            let shake = reduceMotion || done ? CGSize.zero : HoldFX.tremble(p: Double(p), clock: clock)
-            PotatoBody(fill: pressing && !done ? Theme.strong : Theme.accent, ring: done ? 1 : p,
-                       ringColor: Theme.potatoRing(scheme), open: done ? 1 : 0, written: true,
-                       heat: done ? 1 : p) {
-                ZStack {
-                    Text("按住")
-                        .domyType(Ty.title1)
-                        .tracking(2)
-                        .foregroundStyle(Theme.onAccent)
-                        .opacity(done ? 0 : HoldFX.labelOpacity(Double(p)))
-                    // 記好了：黃色肉心上一個打勾。原本回來那天寫「你回來了」，多米說看不懂在幹嘛，改打勾（2026-12-10）
-                    // 旁邊加「明天見」（手感第 5 點，2026-12-20）
-                    HStack(spacing: Sp.s1) {
-                        Image(systemName: "checkmark")
-                            .domyType(Ty.title3)
-                            .fontWeight(.heavy)
-                            // 綠色打勾（多米 2026-12-13），跟藤葉同一個綠
-                            .foregroundStyle(Theme.garden(scheme).leafDark)
-                        Text("明天見")
-                            .domyType(Ty.headline)
-                            .foregroundStyle(Theme.bakedInk)
+            let moving = !reduceMotion && !done
+            let shake = moving ? HoldFX.tremble(p: Double(p), clock: clock) : CGSize.zero
+            let swell = moving ? CGFloat(HoldFX.swell(Double(p))) : 1
+            FeedDish(food: done ? .eaten : .baked, sunk: done, ring: done ? 0 : p,
+                     heat: done ? 0 : p, swell: swell, shake: shake)
+                .modifier(Wobble(turns: wobbles))
+                // 記好了換樣子用平平的換場，不播原本「烤好剝開」那一下
+                .animation(reduceMotion ? nil : Feel.transition, value: done)
+                // 特效不跟著地瓜脹大、發抖：聚氣墊在後面，炸開蓋在上面。沒在按、沒在炸就不放畫布
+                .background {
+                    if !done && !reduceMotion && p > 0 {
+                        HoldFXCanvas(layer: .charge, p: Double(p), clock: clock, tb: nil, reduceMotion: false)
+                            .scaleEffect(x: HoldButton.fxScale.width, y: HoldButton.fxScale.height)
                     }
-                        .fixedSize()
-                        // 放在黃色肉心正中間（B 的肉心比身體中心偏左下一點）
-                        .offset(x: -3, y: 3) // domy-ignore: 插畫位置
-                        .scaleEffect(done ? 1 : 0.4)
-                        .opacity(done ? 1 : 0)
                 }
-            }
-            .scaleEffect(reduceMotion || done ? 1 : CGFloat(HoldFX.swell(Double(p))))
-            .offset(shake)
-            .modifier(Wobble(turns: wobbles))
-            // 記好了：沉進土裡一個坑，看得出來今天按完了
-            .offset(y: done ? CGFloat(FeelMath.sink) : 0)
-            .background {
-                Ellipse()
-                    .fill(Theme.garden(scheme).soilDeep.opacity(0.55))
-                    .frame(width: PotatoBody<EmptyView>.ringSize.width, height: PotatoBody<EmptyView>.ringSize.height)
-                    .opacity(done ? 1 : 0)
-            }
-            .animation(reduceMotion ? nil : Feel.open, value: done)
-            // 特效不跟著地瓜脹大、發抖：聚氣墊在後面，炸開蓋在上面。沒在按、沒在炸就不放畫布
-            .background {
-                if !done && !reduceMotion && p > 0 {
-                    HoldFXCanvas(layer: .charge, p: Double(p), clock: clock, tb: nil, reduceMotion: false)
+                .overlay {
+                    if let tb {
+                        HoldFXCanvas(layer: .burst, p: 1, clock: clock, tb: tb, reduceMotion: reduceMotion)
+                            .scaleEffect(x: HoldButton.fxScale.width, y: HoldButton.fxScale.height)
+                    }
                 }
-            }
-            .overlay {
-                if let tb {
-                    HoldFXCanvas(layer: .burst, p: 1, clock: clock, tb: tb, reduceMotion: reduceMotion)
-                }
-            }
-            // 從指尖長出來的藤：蓋在最上面，按滿就縮進那一節
-            .overlay {
-                if !reduceMotion && (tb != nil || (!done && p > 0)) {
-                    TendrilCanvas(p: Double(p), tb: tb, finger: finger, node: node)
-                }
-            }
         }
-        .background { FingerProbe(spot: spot) }
+        .frame(width: FeedDish.size, height: FeedDish.size)
         .animation(Feel.press, value: pressing)
-        .contentShape(Ellipse())
+        .contentShape(Circle())
         .gesture(
             LongPressGesture(minimumDuration: duration, maximumDistance: 40)
                 .updating($pressing) { value, state, _ in state = value && !done }
@@ -420,7 +532,6 @@ struct HoldButton: View {
                 full = false
                 releaseTime = nil
                 startTime = Date()
-                finger = spot.point
                 startBeats()
                 SoundPlayer.shared.prime()
             } else if let s = startTime {
@@ -434,8 +545,6 @@ struct HoldButton: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(done ? (back ? "接回來了，今天記好了" : "今天記好了") : "按住一秒半，記一節")
-        // 地瓜大小固定，上面的「按住」最大到 xxxLarge（34），再大會撐出地瓜
-        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .accessibilityValue(done ? "明天見" : "")
         .accessibilityHint(done ? "" : hint)
         .accessibilityAddTraits(done ? [] : .isButton)
@@ -509,7 +618,7 @@ struct HoldButton: View {
     }
 }
 
-/// 吊在根上輕輕晃三下、越晃越小。turns 每加 1 晃一次，停在整數時不歪
+/// 輕輕晃三下、越晃越小，支點在圓盤底。turns 每加 1 晃一次，停在整數時不歪
 private struct Wobble: ViewModifier, Animatable {
     var turns: CGFloat
     var animatableData: CGFloat {
@@ -519,10 +628,7 @@ private struct Wobble: ViewModifier, Animatable {
 
     func body(content: Content) -> some View {
         let x = Double(turns - turns.rounded(.down))
-        let tip = PotatoArt.rootTipFromCenter
-        let size = PotatoBody<EmptyView>.frameSize
-        content.rotationEffect(.degrees(2.6 * (1 - x) * sin(x * 6 * Double.pi)),
-                               anchor: UnitPoint(x: 0.5 + tip.width / size.width, y: 0.5 + tip.height / size.height))
+        content.rotationEffect(.degrees(2.6 * (1 - x) * sin(x * 6 * Double.pi)), anchor: .bottom)
     }
 }
 

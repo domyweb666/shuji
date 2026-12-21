@@ -247,12 +247,12 @@ extension AppState {
     }
 
     /// 這週要問的那一顆：最久沒問的。這個回顧週問過就不問。
-    /// 史萊姆開著、那顆是農場的居民：改成一個月問一次（SlimeFarm.swift）
+    /// 那顆是農場的居民：改成一個月問一次（SlimeFarm.swift）
     func basketAsk(today t: DayKey) -> Potato? {
         guard habit != nil, reviewedThisWeek(today: t) else { return nil }
         if let last = checks.map(\.day).max(), last >= lastReviewDay(today: t) { return nil }
         let ready = basket.filter { p in
-            let resident = settings.slimeOn && isResident(p, today: t)
+            let resident = isResident(p, today: t)
             return basketReady(p, first: resident ? SlimeRule.residentFirst : ComebackRule.basketFirst,
                                every: resident ? SlimeRule.residentEvery : ComebackRule.basketEvery, today: t)
         }

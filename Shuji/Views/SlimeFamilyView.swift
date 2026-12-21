@@ -20,8 +20,8 @@ struct SlimeFamilyView: View {
                 }
             }
             nextEgg
-            // 有畢業的住在農場才有入口；開關關掉不出現
-            if store.state.settings.slimeOn, !store.state.slimeResidents(today: store.today).isEmpty {
+            // 有畢業的住在農場才有入口
+            if !store.state.slimeResidents(today: store.today).isEmpty {
                 DomyButton("去農場", variant: .secondary) { store.route.append(.farm) }
             }
         }

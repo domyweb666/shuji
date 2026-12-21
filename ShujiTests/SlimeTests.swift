@@ -47,6 +47,23 @@ final class SlimeTests: XCTestCase {
         try JSONDecoder().decode(AppState.self, from: JSONSerialization.data(withJSONObject: obj))
     }
 
+    // MARK: 今天頁的格子
+
+    func testGrowthDots() {
+        XCTAssertNil(SlimeRule.growthDots(nodes: 0), "蛋沒有格子")
+        let expect: [(nodes: Int, filled: Int, total: Int)] = [
+            (1, 1, 20), (20, 20, 20), (21, 1, 24), (44, 24, 24), (45, 24, 24), (100, 24, 24),
+        ]
+        for e in expect {
+            let dots = SlimeRule.growthDots(nodes: e.nodes)
+            XCTAssertEqual(dots?.filled, e.filled, "第 \(e.nodes) 次亮幾格")
+            XCTAssertEqual(dots?.total, e.total, "第 \(e.nodes) 次一共幾格")
+        }
+        // 格數從門檻算：幼體是到少年前的次數，少年和成體是到成體前的次數
+        XCTAssertEqual(SlimeRule.growthDots(nodes: SlimeRule.babyNodes)?.total, SlimeRule.teenNodes - SlimeRule.babyNodes)
+        XCTAssertEqual(SlimeRule.growthDots(nodes: SlimeRule.teenNodes)?.total, SlimeRule.adultNodes - SlimeRule.teenNodes)
+    }
+
     // MARK: 存檔
 
     func testOldSaveWithoutSlimeFields() throws {
@@ -440,7 +457,7 @@ final class SlimeTests: XCTestCase {
         var off = run(false)
         XCTAssertFalse(off.settings.slimeOn)
         off.settings.slimeOn = true
-        XCTAssertEqual(on, off, "開關只管畫面")
+        XCTAssertEqual(on, off, "開關不影響資料（2026-12-22 起畫面也不看它了）")
         XCTAssertEqual(off.slimes.count, 2)
     }
 }

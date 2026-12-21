@@ -181,7 +181,7 @@ final class ScreenshotTests: XCTestCase {
 
     // MARK: 更新提示（2026-12-20）
 
-    /// 「有新版本」卡片：今天頁、還沒記。卡片從上面出來，下面的地瓜要整顆看得到、按得到
+    /// 「有新版本」卡片：今天頁、還沒記。卡片從上面出來，下面的史萊姆和地瓜圓盤要整個看得到、按得到
     func testUpdateCard() throws {
         let s = try makeStore(ShotData.state(second: true))
         let notice = UpdateNoticeSetup.notice
@@ -226,13 +226,13 @@ final class ScreenshotTests: XCTestCase {
 
     // MARK: 手感六點（2026-12-20）
 
-    /// 按到七成：藤從指尖往上長（測試沒有手指，從地瓜中心長）
+    /// 按到七成：外圈跑到七成、肉烤黃、光條聚過來
     func testFeelHold() throws {
         let s = try makeStore(ShotData.state(second: true))
         try shoot("Feel-Hold", store: s) { RootView().environment(\.holdPreview, 0.7) }
     }
 
-    /// 回來那一節：花瓣正在一片一片打開。模擬器起步慢約半秒，記好後等 1.7 秒拍到的是開到一半
+    /// 回來那一節：牠頭上的花正在打開（2026-12-22 藤不畫了，花只剩牠頭上那朵）。記好後等 1.7 秒拍
     func testFeelBloom() throws {
         let s = try makeStore(ShotData.state(.back))
         try shoot("Feel-Bloom", store: s, settle: 1.7, prepare: { _ in self.comeBack(s) }) { RootView() }
@@ -247,19 +247,19 @@ final class ScreenshotTests: XCTestCase {
         XCTAssertTrue(s.logToday(), "要算回來的那一節")
     }
 
-    /// 花全開、還沒收回來
+    /// 花全開
     func testFeelBloomFull() throws {
         let s = try makeStore(ShotData.state(.back))
         try shoot("Feel-Bloom-Full", store: s, settle: 2.3, prepare: { _ in self.comeBack(s) }) { RootView() }
     }
 
-    /// 記好了：沉下去、打勾加「明天見」（深色）
+    /// 記好了：圓盤沉下去、剩地瓜皮，下面寫「明天見」，牠在打盹（深色）
     func testFeelDoneDark() throws {
         let s = try makeStore(ShotData.state(doneToday: true))
         try shoot("Feel-Done-Dark", store: s, dark: true) { RootView() }
     }
 
-    /// 長好了：往上拖拔地瓜那張卡
+    /// 「養成了」那張卡（原本是往上拖拔地瓜，2026-12-22 換成一顆按鈕「牠長大了」；截圖名字不改）
     func testFeelPull() throws {
         let s = try makeStore(ShotData.state(doneToday: true))
         try shoot("Feel-Pull", store: s, settle: 3) {
@@ -270,7 +270,7 @@ final class ScreenshotTests: XCTestCase {
 
     // MARK: 史萊姆（2026-12-21）
 
-    /// 今天・還沒記：藤右邊站一隻
+    /// 今天・還沒記：牠站在土面中間，腳下一排格子，下面是地瓜圓盤
     func testSlimeToday() throws {
         let s = try makeStore(ShotData.slimeNow())
         try shoot("Slime-Today", store: s) { RootView() }
@@ -281,13 +281,13 @@ final class ScreenshotTests: XCTestCase {
         try shoot("Slime-Today-Dark", store: s, dark: true) { RootView() }
     }
 
-    /// 記好了在打盹，是回來的那一節：頭上一朵花。等藤上的花瓣散完才拍
+    /// 記好了在打盹，是回來的那一節：頭上一朵花
     func testSlimeTodayDone() throws {
         let s = try makeStore(ShotData.state(.back))
         try shoot("Slime-Today-Done", store: s, settle: 4.5, prepare: { _ in self.comeBack(s) }) { RootView() }
     }
 
-    /// 剛種下去還沒記：一顆蛋
+    /// 剛種下去還沒記：一顆蛋，沒有格子
     func testSlimeEgg() throws {
         var st = ShotData.slimeFamily()
         let now = st.habit?.id
@@ -321,7 +321,7 @@ final class ScreenshotTests: XCTestCase {
         try shoot("Slime-Family-One", store: s) { NavigationStack { RouteView(route: .slimeFamily) } }
     }
 
-    /// 挖出來那頁：戴草帽，下面一排留下的基因
+    /// 畢業那頁「牠長大了」：戴草帽，下面一排留下的基因
     func testSlimeDug() throws {
         var st = ShotData.slimeFamily()
         let book = try XCTUnwrap(st.basket.first)
@@ -329,14 +329,6 @@ final class ScreenshotTests: XCTestCase {
         st.justDug = book
         let s = try makeStore(st)
         try shoot("Slime-Dug", store: s) { RootView() }
-    }
-
-    /// 開關關掉：今天頁跟沒有史萊姆的時候一樣（對 Main）
-    func testSlimeOff() throws {
-        var st = ShotData.state(second: true)
-        st.settings.slimeOn = false
-        let s = try makeStore(st)
-        try shoot("Slime-Off", store: s) { RootView() }
     }
 
     /// 十隻乘五階段

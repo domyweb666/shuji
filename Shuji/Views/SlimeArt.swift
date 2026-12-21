@@ -169,6 +169,12 @@ struct SlimeView: View {
         min(width, height / CGFloat(SlimeShape.of(kind).ratio))
     }
 
+    /// 嘴大概在位子裡的哪裡（點，原點在位子左上角）。今天頁按滿之後地瓜飛到這裡
+    static func mouth(_ look: SlimeLook, width: CGFloat) -> CGPoint {
+        let p = SlimeDraw.mouth(look, shape: SlimeShape.of(look.kind))
+        return CGPoint(x: p.x / 100 * width, y: p.y / 100 * width)
+    }
+
     /// 讀屏念的：「芋圓，少年」
     static func label(_ look: SlimeLook) -> String { "\(look.kind.name)，\(look.stage.label)" }
 
@@ -404,6 +410,20 @@ private enum SlimeDraw {
         let side: Double = place(look) == nil ? 0 : -13
         let x = Double(shape.head.x) * 100 + side
         let y = Double(shape.head.y) * shape.ratio * 100 - (side == 0 ? 2 : -2)
+        return CGPoint(x: 50 + (x - 50) * s, y: floor + (y - floor) * s)
+    }
+
+    /// 嘴大概在哪（1/100 寬，已經算進體型）：兩眼中間往下一點。牠沒有畫嘴，這裡只是給地瓜一個落點。
+    /// 蛋就是蛋的正中間
+    static func mouth(_ look: SlimeLook, shape: SlimeShape) -> CGPoint {
+        let floor = shape.ratio * 100 * shape.bottom
+        if look.stage == .egg { return CGPoint(x: 50, y: floor - eggTall * 0.5) }
+        let s = Double(scale(look.stage))
+        let count = Double(max(1, shape.eyes.count))
+        let ex: Double = shape.eyes.reduce(0.0) { $0 + Double($1.x) } / count
+        let ey: Double = shape.eyes.reduce(0.0) { $0 + Double($1.y) } / count
+        let x = ex * 100
+        let y = (ey + 0.09) * shape.ratio * 100
         return CGPoint(x: 50 + (x - 50) * s, y: floor + (y - floor) * s)
     }
 
@@ -675,7 +695,77 @@ struct SlimeTraitChips: View {
     }
 }
 
-// MARK: - 今天頁那一隻
+// MARK: - 捏一捏
+
+/// 捏一捏（docs/史萊姆-農場-規格.md 第三批）：按住牠一下再拖，身體跟著手指壓扁、拉高，放開彈回來。
+/// 苗圃和今天頁共用。不存檔、不記次數。減少動態時不捏。
+/// 掛在 SlimeView 外面：變形的支點在腳底，只有牠身上那一塊收得到手勢，位子不會跟著變形跑
+struct SlimeSqueeze: ViewModifier {
+    /// 身體多寬（點），拖多遠算捏到底照這個比
+    var width: CGFloat
+    /// 變形的支點，通常是腳底
+    var anchor: UnitPoint
+    /// 點一下要做的事（今天頁：進苗圃）。有給的話，沒按滿 delay 就放開算點一下，按住了就只捏、不算點
+    var onTap: (() -> Void)? = nil
+    /// 按住之後手指拖了多遠；沒按住是 nil。放開、被打斷都會自己回到 nil
+    @GestureState private var pinch: CGSize? = nil
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// 按住多久才算捏。比這個早滑走的是在捲頁面，比這個早放開的是點一下
+    static let delay: Double = 0.15
+
+    func body(content: Content) -> some View {
+        let held: Bool = pinch != nil
+        let shape: CGSize = squished
+        let figure = content
+            .scaleEffect(x: shape.width, y: shape.height, anchor: anchor)
+            // 按住、放開那一下用彈的；拖的過程直接跟手指
+            .animation(Feel.open, value: held)
+            .contentShape(Rectangle())
+        Group {
+            if let onTap {
+                if reduceMotion {
+                    figure.onTapGesture { onTap() }
+                } else {
+                    // 先看是不是按住：按住那一段成立了，點一下就不算
+                    figure.gesture(squeeze.exclusively(before: TapGesture().onEnded { onTap() }))
+                }
+            } else {
+                figure.gesture(squeeze, including: reduceMotion ? .subviews : .all)
+            }
+        }
+        .onChange(of: held) { _, down in
+            if down { Haptic.squeeze() }
+        }
+    }
+
+    /// 先按住一下，接著才跟手指。直接用拖的手勢會把捲動吃掉；
+    /// 這樣還沒按住就滑走的，按住那一段先失敗，頁面照樣捲
+    private var squeeze: some Gesture {
+        LongPressGesture(minimumDuration: SlimeSqueeze.delay)
+            .sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .global))
+            .updating($pinch) { value, state, _ in
+                switch value {
+                case .second(true, let drag):
+                    // 剛按住、手指還沒動的時候 drag 是 nil
+                    let moved: CGSize = drag?.translation ?? CGSize.zero
+                    state = moved
+                default:
+                    state = nil
+                }
+            }
+    }
+
+    /// 現在壓成幾倍。按住還沒拖就先陷下去一點；減少動態時永遠是原形
+    private var squished: CGSize {
+        guard let pinch, !reduceMotion else { return CGSize(width: 1, height: 1) }
+        let s = FeelMath.squish(dx: Double(pinch.width), dy: Double(pinch.height) + FeelMath.squishPress,
+                                size: Double(width))
+        return CGSize(width: s.wide, height: s.tall)
+    }
+}
+
+// MARK: - 今天頁那一隻（舊：站在藤右邊的小隻。2026-12-22 今天頁改用 TodayStage，這個沒人叫了，先留著）
 
 /// 站在藤右邊的土面上。畫在藤的後面（長藤、開花那幾秒尾巴伸過來會蓋在牠前面，土也蓋住腳底），
 /// 能點的那一塊另外疊在前面，不然會被藤的點擊範圍吃掉。slime 是 nil 就什麼都沒有

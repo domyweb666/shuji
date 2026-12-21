@@ -1,7 +1,7 @@
 import Foundation
 
 // 史萊姆第二批：農場與每月問一句（docs/史萊姆-農場-規格.md）。畢業的史萊姆是居民，住在農場。
-// 全部是純函式，today 由外面傳進來。這裡不看 slimeOn：開關由叫的人看（Comeback.basketAsk、Store.answerBasket）。
+// 全部是純函式，today 由外面傳進來。這裡不看 slimeOn（開關拿掉了，史萊姆永遠在）。
 
 // MARK: - 腳下那塊地
 

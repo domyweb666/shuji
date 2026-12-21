@@ -130,10 +130,7 @@ struct SettingsView: View {
                     timeRow
                 }
             }
-            RowSep()
-            // 史萊姆（2026-12-21）：關掉只是不畫，資料留著
-            toggleRow("drop", "史萊姆", isOn: Binding(get: { store.state.settings.slimeOn },
-                                                  set: { on in store.updateSettings { $0.slimeOn = on } }))
+            // 史萊姆的開關 2026-12-22 拿掉（史萊姆永遠在）；settings.slimeOn 欄位照樣讀寫
             // 原本最後一列是「AI」，多米 2026-12-10 拿掉（AI 的建議混在我的習慣的選項裡，
             // 連電腦、點數從對話規劃的「⋯」進得去）；之後換成「成就」，2026-12-13 成就改成最上面那張卡
         }
