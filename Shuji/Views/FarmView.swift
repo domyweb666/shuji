@@ -90,7 +90,6 @@ private struct FarmCell: View {
         if canAsk {
             Button(action: onAsk) {
                 content
-                    .overlay(alignment: .topTrailing) { dot }
                     .contentShape(Rectangle())
             }
             .buttonStyle(DomyPressStyle())
@@ -106,10 +105,14 @@ private struct FarmCell: View {
         VStack(spacing: Sp.s3) {
             plot
             VStack(spacing: Sp.s1) {
-                Text(name)
-                    .domyType(Ty.headline)
-                    .foregroundStyle(Theme.fg)
-                    .multilineTextAlignment(.center)
+                // 可以問的那隻，名字旁邊一顆小圓點（放格子角落會離牠太遠）
+                HStack(spacing: Sp.s2) {
+                    Text(name)
+                        .domyType(Ty.headline)
+                        .foregroundStyle(Theme.fg)
+                        .multilineTextAlignment(.center)
+                    if canAsk { dot }
+                }
                 Text(resident.slime.title)
                     .domyType(Ty.footnote)
                     .foregroundStyle(Theme.fg2)
@@ -160,7 +163,6 @@ private struct FarmCell: View {
         Circle()
             .fill(Theme.accent)
             .frame(width: FarmSize.dot, height: FarmSize.dot)
-            .padding(Sp.s1)
             .accessibilityHidden(true)
     }
 }
