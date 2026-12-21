@@ -157,6 +157,33 @@ enum Theme {
 
     static func garden(_ scheme: ColorScheme) -> Garden { scheme == .dark ? gardenDark : gardenLight }
 
+    /// 農場裡每隻史萊姆腳下那一小塊地（插畫，docs/史萊姆-農場-規格.md）。
+    /// 彩度都壓低：淺色比卡底（淡梅紫）深一階，深色比卡底亮一階，史萊姆站上去才分得出來
+    struct Farm {
+        /// 草原：運動
+        let meadow: Color
+        /// 森林：閱讀、學習、寫作
+        let forest: Color
+        /// 月之丘：睡眠、靜心
+        let moonHill: Color
+        /// 池塘：喝水那類
+        let pond: Color
+        /// 花園：其他
+        let garden: Color
+    }
+
+    static let farmLight = Farm(
+        meadow: hex(0x9DB58A), forest: hex(0x6F8F76), moonHill: hex(0x5B6388),
+        pond: hex(0x8FB2C4), garden: hex(0xD4A5B0)
+    )
+
+    static let farmDark = Farm(
+        meadow: hex(0x5F7A54), forest: hex(0x46654F), moonHill: hex(0x4A5280),
+        pond: hex(0x4F7488), garden: hex(0x8C5E6C)
+    )
+
+    static func farm(_ scheme: ColorScheme) -> Farm { scheme == .dark ? farmDark : farmLight }
+
     // MARK: 插畫色（Garden）結束
 
     /// 給地瓜小圖（深淺自動切換）

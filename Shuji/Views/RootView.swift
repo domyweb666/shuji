@@ -213,6 +213,7 @@ struct RouteView: View {
         case .achievements: VeggieAchievementsView(book: store.achievements)
         case .nursery: NurseryView()
         case .slimeFamily: SlimeFamilyView()
+        case .farm: FarmView()
         case .support:
             // 走 route 推進來，頁點才會藏起來（對話頁最下面是輸入列）；這款 app 沒有浮動分頁列，onChatVisible 不用接
             if let chat = SupportChatSetup.config {

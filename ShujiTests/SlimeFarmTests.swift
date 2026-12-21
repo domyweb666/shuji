@@ -1,0 +1,299 @@
+import XCTest
+@testable import Shuji
+
+// 2026-11-22 是星期日（預設回顧日）
+private let T = DayKey("2026-11-22")!
+
+/// 史萊姆第二批：農場與每月問一句（docs/史萊姆-農場-規格.md）
+@MainActor
+final class SlimeFarmTests: XCTestCase {
+    // MARK: 小工具
+
+    /// 台北 2026-11-26 中午，編號照順序給
+    private func makeStore() -> Store {
+        let now = Stamp.date("2026-11-26T04:00:00Z")!
+        let zone = TimeZone(identifier: "Asia/Taipei")!
+        let s = Store(now: { now }, timeZone: { zone }, fileURL: nil, backupDir: nil)
+        var n = 0
+        s.makeID = { prefix in
+            n += 1
+            return "\(prefix)-\(n)"
+        }
+        return s
+    }
+
+    private func habit(_ id: String, floor: String, planted: DayKey = T.adding(-200), name: String = "") -> Habit {
+        Habit(floor: floor, trigger: "刷完牙", planted: planted, id: id, name: name)
+    }
+
+    /// 挖出來：習慣進 pastHabits，地瓜放竹籃最前面（跟 Store.dig 一樣），編號是 pot-習慣編號
+    private func graduate(_ s: inout AppState, _ h: Habit, dug: DayKey) {
+        s.pastHabits.append(h)
+        s.basket.insert(Potato(floor: h.floor, trigger: h.trigger, nodes: 0, ret: 0,
+                               days: DayKey.days(from: h.planted, to: dug) + 1, planted: h.planted, dug: dug,
+                               id: "pot-\(h.id)", habit: h.id), at: 0)
+    }
+
+    private func check(_ potato: String, _ day: DayKey, still: Bool) -> BasketCheck {
+        BasketCheck(id: "chk-\(potato)-\(day.string)", potato: potato, day: day, still: still)
+    }
+
+    /// 正在種「坐上蒲團」、這週的四問做過了：竹籃那一句問得出來
+    private func asking() -> AppState {
+        var s = AppState()
+        s.habit = Habit(floor: "坐上蒲團", trigger: "刷完牙", planted: T.adding(-30), id: "now")
+        s.reviews = [WeeklyReview(date: T, scores: [4, 4, 4, 4], id: "rev-now", habit: "now")]
+        return s
+    }
+
+    // MARK: 居民清單
+
+    func testResidentsAreGraduatesWithAHabit() {
+        var s = AppState()
+        XCTAssertEqual(s.slimeResidents(today: T), [])
+        graduate(&s, habit("b", floor: "換上球鞋出門", name: "跑步"), dug: T.adding(-10))
+        graduate(&s, habit("a", floor: "讀一頁書"), dug: T.adding(-40))
+        // 舊地瓜沒有習慣編號
+        let old = Potato(floor: "舊地瓜", trigger: "刷完牙", nodes: 70, ret: 3, days: 80,
+                         planted: T.adding(-400), dug: T.adding(-300), id: "pot-old")
+        s.basket.append(old)
+        // 有編號但對不到習慣，算不出史萊姆
+        let lost = Potato(floor: "不見了", trigger: "刷完牙", nodes: 1, ret: 0, days: 1,
+                          planted: T.adding(-90), dug: T.adding(-80), id: "pot-lost", habit: "lost")
+        s.basket.append(lost)
+
+        let list = s.slimeResidents(today: T)
+        XCTAssertEqual(list.map(\.id), ["a", "b"], "照挖出來的先後，早的在前")
+        XCTAssertEqual(list.map(\.potato.id), ["pot-a", "pot-b"])
+        XCTAssertEqual(list.map(\.days), [40, 10])
+        XCTAssertEqual(list.map(\.stay), ["住了 1 個月", "住了 10 天"])
+        XCTAssertEqual(list.map(\.ground), [.forest, .meadow])
+        XCTAssertEqual(list.map(\.waiting), [false, false])
+        XCTAssertEqual(list[1].slime.title, "跑步")
+        XCTAssertEqual(list[0].slime.look.stage, .graduate)
+        XCTAssertEqual(list[0].slime, s.slimeProfile("a", today: T))
+
+        XCTAssertTrue(s.isResident(s.basket[0], today: T))
+        XCTAssertFalse(s.isResident(old, today: T))
+        XCTAssertFalse(s.isResident(lost, today: T))
+        XCTAssertEqual(s.slimeResidents(today: T.adding(-60)).map(\.days), [0, 0], "最少 0")
+    }
+
+    func testReplantedOneLeaves() {
+        var s = AppState()
+        graduate(&s, habit("a", floor: "讀一頁書"), dug: T.adding(-40))
+        graduate(&s, habit("b", floor: "換上球鞋出門"), dug: T.adding(-10))
+        let a = s.basket[1]
+        s.habit = habit("c", floor: "讀一頁書", planted: T.adding(-5))
+        XCTAssertEqual(s.slimeResidents(today: T).map(\.id), ["b"], "同一句重新種下去，牠回苗圃了")
+        XCTAssertFalse(s.isResident(a, today: T))
+        // 放在 others 也一樣
+        s.others = [s.habit!]
+        s.habit = habit("d", floor: "喝一杯水", planted: T.adding(-3))
+        XCTAssertEqual(s.slimeResidents(today: T).map(\.id), ["b"])
+        // 換了最小一步就回來
+        s.others = []
+        XCTAssertEqual(s.slimeResidents(today: T).map(\.id), ["a", "b"])
+    }
+
+    func testSameFloorKeepsTheLatest() {
+        var s = AppState()
+        graduate(&s, habit("a", floor: "讀一頁書"), dug: T.adding(-40))
+        graduate(&s, habit("b", floor: "換上球鞋出門"), dug: T.adding(-10))
+        graduate(&s, habit("c", floor: "讀一頁書", planted: T.adding(-39)), dug: T.adding(-2))
+        XCTAssertEqual(s.slimeResidents(today: T).map(\.id), ["b", "c"], "再畢業一次，只留最近挖出來的")
+        XCTAssertFalse(s.isResident(s.basket[2], today: T))
+        XCTAssertTrue(s.isResident(s.basket[0], today: T))
+    }
+
+    // MARK: 地、住多久
+
+    func testGround() {
+        let cases: [(String, String, SlimeGround)] = [
+            ("換上球鞋出門", "", .meadow),
+            ("讀一頁書", "", .forest),
+            ("背一個單字", "", .forest),
+            ("打開檔案寫一句", "", .forest),
+            ("喝一杯水", "", .pond),
+            ("坐上蒲團按計時器", "", .moonHill),
+            ("關燈躺好", "早睡", .moonHill),
+            ("十一點前睡覺", "", .moonHill),
+            ("掃地", "", .garden),
+            ("摸摸貓", "", .garden),
+        ]
+        for (floor, name, ground) in cases {
+            XCTAssertEqual(SlimeRule.ground(for: habit("a", floor: floor, name: name)), ground, floor)
+        }
+        XCTAssertEqual(SlimeGround.allCases.map(\.name), ["草原", "森林", "月之丘", "池塘", "花園"])
+    }
+
+    func testStay() {
+        let cases: [(Int, String)] = [
+            (0, "住了 0 天"), (12, "住了 12 天"), (29, "住了 29 天"),
+            (30, "住了 1 個月"), (59, "住了 1 個月"), (60, "住了 2 個月"), (150, "住了 5 個月"),
+        ]
+        for (days, text) in cases { XCTAssertEqual(SlimeRule.stay(days: days), text) }
+    }
+
+    // MARK: 每月問一句
+
+    /// 沒有在種的、四問也沒做：農場照樣看得出誰可以問
+    func testDueAfterThirtyDays() {
+        var s = AppState()
+        graduate(&s, habit("a", floor: "讀一頁書"), dug: T.adding(-29))
+        XCTAssertEqual(s.slimeResidents(today: T).map(\.due), [false])
+        XCTAssertEqual(s.slimeResidents(today: T.adding(1)).map(\.due), [true])
+
+        s.checks = [check("pot-a", T.adding(1), still: true)]
+        XCTAssertEqual(s.slimeResidents(today: T.adding(30)).map(\.due), [false], "每隻隔 30 天")
+        XCTAssertEqual(s.slimeResidents(today: T.adding(31)).map(\.due), [true])
+
+        s.queue = ["讀一頁書"]
+        let waiting = s.slimeResidents(today: T.adding(31))
+        XCTAssertEqual(waiting.map(\.waiting), [true])
+        XCTAssertEqual(waiting.map(\.due), [false], "排著的不再問")
+
+        s.queue = []
+        s.checks = [check("pot-a", T.adding(-60), still: false), check("pot-a", T.adding(-30), still: false)]
+        XCTAssertEqual(s.slimeResidents(today: T.adding(31)).map(\.due), [false], "連兩次說掉了的照舊不問")
+    }
+
+    func testSwitchOffKeepsFourteenAndSeven() {
+        var s = asking()
+        s.settings.slimeOn = false
+        graduate(&s, habit("a", floor: "讀一頁書"), dug: T.adding(-13))
+        XCTAssertNil(s.basketAsk(today: T))
+        s.basket[0].dug = T.adding(-14)
+        XCTAssertEqual(s.basketAsk(today: T)?.id, "pot-a")
+
+        s.basket[0].dug = T.adding(-60)
+        s.checks = [check("pot-a", T.adding(-6), still: true)]
+        XCTAssertNil(s.basketAsk(today: T))
+        s.checks = [check("pot-a", T.adding(-7), still: true)]
+        XCTAssertEqual(s.basketAsk(today: T)?.id, "pot-a")
+    }
+
+    func testResidentIsAskedMonthly() {
+        var s = asking()
+        XCTAssertTrue(s.settings.slimeOn)
+        graduate(&s, habit("a", floor: "讀一頁書"), dug: T.adding(-29))
+        XCTAssertNil(s.basketAsk(today: T), "居民挖出來 30 天後才問")
+        s.basket[0].dug = T.adding(-30)
+        XCTAssertEqual(s.basketAsk(today: T)?.id, "pot-a")
+
+        s.basket[0].dug = T.adding(-90)
+        s.checks = [check("pot-a", T.adding(-29), still: true)]
+        XCTAssertNil(s.basketAsk(today: T), "每隻隔 30 天")
+        s.checks = [check("pot-a", T.adding(-30), still: true)]
+        XCTAssertEqual(s.basketAsk(today: T)?.id, "pot-a")
+
+        // 其餘條件不動
+        s.checks.append(check("pot-x", T, still: true))
+        XCTAssertNil(s.basketAsk(today: T), "這個回顧週問過了")
+        s.checks.removeLast()
+        s.queue = ["讀一頁書"]
+        XCTAssertNil(s.basketAsk(today: T), "已經排隊的不問")
+        s.queue = []
+        s.reviews = []
+        XCTAssertNil(s.basketAsk(today: T), "四問還沒做就不問")
+    }
+
+    /// 開著的時候，沒有習慣編號的舊地瓜照舊 14 天、7 天
+    func testOldPotatoKeepsWeeklyWhenOn() {
+        var s = asking()
+        graduate(&s, habit("a", floor: "讀一頁書"), dug: T.adding(-20))
+        s.basket.append(Potato(floor: "舊地瓜", trigger: "刷完牙", nodes: 70, ret: 3, days: 80,
+                               planted: T.adding(-400), dug: T.adding(-14), id: "pot-old"))
+        XCTAssertEqual(s.basketAsk(today: T)?.id, "pot-old", "居民還沒滿 30 天，輪到舊地瓜")
+        s.checks = [check("pot-old", T.adding(-7), still: true)]
+        XCTAssertEqual(s.basketAsk(today: T)?.id, "pot-old")
+        s.checks = [check("pot-old", T.adding(-6), still: true)]
+        XCTAssertNil(s.basketAsk(today: T))
+    }
+
+    // MARK: 答掉了
+
+    /// 種一個、挖出來、再種別的：竹籃裡有一隻居民
+    private func storeWithResident() -> Store {
+        let s = makeStore()
+        s.plant(floor: "讀一頁書", trigger: "上床前")
+        s.dig()
+        s.plantNext()
+        s.plant(floor: "坐上蒲團按計時器", trigger: "刷完牙")
+        return s
+    }
+
+    func testResidentFadedOnceGoesToTheQueue() throws {
+        let s = storeWithResident()
+        s.addQueue("喝一杯水")
+        let p = try XCTUnwrap(s.state.basket.first)
+        XCTAssertTrue(s.state.isResident(p, today: s.today))
+        s.answerBasket(p, still: true)
+        XCTAssertEqual(s.state.queue, ["喝一杯水"], "還在就不排")
+        s.answerBasket(p, still: false)
+        XCTAssertEqual(s.state.queue, ["讀一頁書", "喝一杯水"], "居民說一次掉了就排到最前面")
+        XCTAssertEqual(s.state.basket.count, 1, "地瓜留在竹籃")
+        let r = try XCTUnwrap(s.state.slimeResidents(today: s.today).first)
+        XCTAssertTrue(r.waiting)
+        XCTAssertFalse(r.due)
+        s.answerBasket(p, still: false)
+        XCTAssertEqual(s.state.queue, ["讀一頁書", "喝一杯水"], "不會排兩次")
+        XCTAssertEqual(s.state.habit?.floor, "坐上蒲團按計時器", "不搶正在種的")
+    }
+
+    func testSwitchOffNeedsTwice() throws {
+        let s = storeWithResident()
+        s.updateSettings { $0.slimeOn = false }
+        let p = try XCTUnwrap(s.state.basket.first)
+        s.answerBasket(p, still: false)
+        XCTAssertEqual(s.state.queue, [], "關掉時跟地瓜一樣要連兩次")
+        s.answerBasket(p, still: false)
+        XCTAssertEqual(s.state.queue, ["讀一頁書"])
+    }
+
+    // MARK: 二次發芽
+
+    func testSecondSprout() {
+        var s = AppState()
+        graduate(&s, habit("a", floor: "讀一頁書"), dug: T.adding(-40))
+        XCTAssertFalse(s.isSecondSprout("a"))
+        XCTAssertFalse(s.isSecondSprout("沒有這個"))
+        XCTAssertEqual(s.slimeProfile("a", today: T)?.second, false)
+
+        s.habit = habit("c", floor: "讀一頁書", planted: T.adding(-40))
+        XCTAssertTrue(s.isSecondSprout("c"), "挖出來那天就種回去也算")
+        XCTAssertEqual(s.slimeProfile("c", today: T)?.second, true)
+        XCTAssertFalse(s.isSecondSprout("a"), "先來的那隻不是")
+
+        s.habit = habit("c", floor: "讀一頁書", planted: T.adding(-41))
+        XCTAssertFalse(s.isSecondSprout("c"), "那顆是它種下去之後才挖的")
+        s.habit = habit("c", floor: "讀完一個小節", planted: T.adding(-5))
+        XCTAssertFalse(s.isSecondSprout("c"), "不是同一句")
+    }
+
+    func testReplantFromTheQueueThenGraduateAgain() throws {
+        let s = storeWithResident()
+        let p = try XCTUnwrap(s.state.basket.first)
+        let first = try XCTUnwrap(p.habit)
+        s.answerBasket(p, still: false)
+        s.plant(floor: "讀一頁書", trigger: "上床前")
+        let second = try XCTUnwrap(s.state.habit?.id)
+        XCTAssertNotEqual(first, second)
+        XCTAssertEqual(s.state.queue, [])
+        XCTAssertEqual(s.state.slimeResidents(today: s.today), [], "舊的那隻離開農場")
+        XCTAssertTrue(s.state.isSecondSprout(second))
+        XCTAssertFalse(s.state.isSecondSprout(first))
+        XCTAssertEqual(s.state.slimeProfile(second, today: s.today)?.second, true)
+        XCTAssertEqual(s.state.slimeProfile(first, today: s.today)?.second, false)
+
+        s.advance(days: 40)
+        s.logToday()
+        s.dig()
+        XCTAssertEqual(s.state.slimeResidents(today: s.today).map(\.id), [second], "剛挖出來就住進去，舊的不回來")
+        s.plantNext()
+        let list = s.state.slimeResidents(today: s.today)
+        XCTAssertEqual(list.map(\.id), [second], "農場只留最近挖出來的那隻")
+        XCTAssertEqual(list.first?.slime.second, true)
+        XCTAssertEqual(list.first?.days, 0)
+    }
+}

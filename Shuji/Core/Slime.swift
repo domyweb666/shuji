@@ -142,6 +142,8 @@ struct SlimeProfile: Identifiable, Equatable {
     var inherited: [SlimeInherited]
     /// 養了幾天（跟地瓜上寫的同一個算法），畢業才有。給 SlimeTrait.why(days:)
     var days: Int? = nil
+    /// 重新種回來的那隻：小籤「二次發芽」（SlimeFarm.swift）
+    var second: Bool = false
 }
 
 /// 下一顆蛋可以繼承的一個
@@ -280,7 +282,7 @@ extension AppState {
     }
 
     /// 在養的或挖出來的那個習慣；收起來的、不存在的是 nil
-    private func slimeHabit(_ id: String) -> Habit? {
+    func slimeHabit(_ id: String) -> Habit? {
         if let h = habit, h.id == id { return h }
         if let h = others.first(where: { $0.id == id }) { return h }
         guard slimePotato(id) != nil else { return nil }
@@ -358,7 +360,8 @@ extension AppState {
                              traits: own + inherited.map(\.trait))
         return SlimeProfile(id: habitID, title: h.title, generation: line.generation, look: look, nodes: nodes,
                             nodesToNext: potato == nil ? SlimeRule.nodesToNext(nodes: nodes) : nil,
-                            score: score, own: own, inherited: inherited, days: potato.map { slimeDays($0) })
+                            score: score, own: own, inherited: inherited, days: potato.map { slimeDays($0) },
+                            second: isSecondSprout(habitID))
     }
 }
 

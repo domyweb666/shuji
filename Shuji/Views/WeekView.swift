@@ -139,8 +139,20 @@ private struct BasketAsk: View {
     init(potato: Potato?) { _potato = State(initialValue: potato) }
 
     var body: some View {
-        AskCard(potato: true, title: "「\(potato?.floor ?? "")」\n現在還會做嗎？", yes: "會", no: "有點掉了",
-                onYes: { answer(true) }, onNo: { answer(false) })
+        if let resident {
+            // 史萊姆開著、這顆是農場的居民：每月問一句，卡上畫牠（docs/史萊姆-農場-規格.md）
+            ResidentAskCard(resident: resident, onDone: { dismiss() })
+        } else {
+            AskCard(potato: true, title: "「\(potato?.floor ?? "")」\n現在還會做嗎？", yes: "會", no: "有點掉了",
+                    onYes: { answer(true) }, onNo: { answer(false) })
+        }
+    }
+
+    /// 答完牠還住在農場（排隊的在打盹），卡收起來之前不會換一張
+    private var resident: SlimeResident? {
+        guard store.state.settings.slimeOn, let potato else { return nil }
+        let list: [SlimeResident] = store.state.slimeResidents(today: store.today)
+        return list.first { $0.potato.key == potato.key }
     }
 
     private func answer(_ still: Bool) {

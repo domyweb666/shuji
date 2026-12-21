@@ -234,18 +234,28 @@ extension AppState {
         return last.count == 2 && !last[0].still && !last[1].still
     }
 
-    /// 這週要問的那一顆：最久沒問的。這個回顧週問過就不問
+    /// 這顆上次問是哪天；沒問過算挖出來那天
+    func basketLastDay(_ p: Potato) -> DayKey {
+        checks.filter { $0.potato == p.key }.map(\.day).max() ?? p.dug
+    }
+
+    /// 這顆現在問得了：挖出來滿 first 天、離上次滿 every 天、沒連兩次說掉了、不是現在種的那一句、沒在排隊
+    func basketReady(_ p: Potato, first: Int, every: Int, today t: DayKey) -> Bool {
+        guard DayKey.days(from: p.dug, to: t) >= first,
+              DayKey.days(from: basketLastDay(p), to: t) >= every else { return false }
+        return !faded(p) && p.floor != habit?.floor && !queue.contains(p.floor)
+    }
+
+    /// 這週要問的那一顆：最久沒問的。這個回顧週問過就不問。
+    /// 史萊姆開著、那顆是農場的居民：改成一個月問一次（SlimeFarm.swift）
     func basketAsk(today t: DayKey) -> Potato? {
-        guard let h = habit, reviewedThisWeek(today: t) else { return nil }
+        guard habit != nil, reviewedThisWeek(today: t) else { return nil }
         if let last = checks.map(\.day).max(), last >= lastReviewDay(today: t) { return nil }
-        func lastDay(_ p: Potato) -> DayKey {
-            checks.filter { $0.potato == p.key }.map(\.day).max() ?? p.dug
-        }
         let ready = basket.filter { p in
-            guard DayKey.days(from: p.dug, to: t) >= ComebackRule.basketFirst,
-                  DayKey.days(from: lastDay(p), to: t) >= ComebackRule.basketEvery else { return false }
-            return !faded(p) && p.floor != h.floor && !queue.contains(p.floor)
+            let resident = settings.slimeOn && isResident(p, today: t)
+            return basketReady(p, first: resident ? SlimeRule.residentFirst : ComebackRule.basketFirst,
+                               every: resident ? SlimeRule.residentEvery : ComebackRule.basketEvery, today: t)
         }
-        return ready.min { lastDay($0) < lastDay($1) }
+        return ready.min { basketLastDay($0) < basketLastDay($1) }
     }
 }

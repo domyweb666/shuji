@@ -345,6 +345,43 @@ final class ScreenshotTests: XCTestCase {
         try shoot("Slime-Sheet", store: s) { ShotSlimeSheet() }
     }
 
+    // MARK: 農場（2026-12-22）
+
+    /// 四隻、四塊地：早睡可以問（右上有圓點）、讀一頁書等著重新種（在打盹）、多喝水和散步不能點
+    func testFarm() throws {
+        let s = try makeStore(ShotData.slimeFarm())
+        let residents = s.state.slimeResidents(today: s.today)
+        XCTAssertEqual(residents.map(\.id), ["hab-shot-sleep", "hab-shot-read", "hab-shot-water", "hab-shot-walk"])
+        XCTAssertEqual(residents.filter { $0.due && !$0.waiting }.map(\.id), ["hab-shot-sleep"])
+        XCTAssertEqual(residents.filter { $0.waiting }.map(\.id), ["hab-shot-read"])
+        XCTAssertEqual(residents.map(\.ground), [.moonHill, .forest, .pond, .meadow])
+        try shoot("Farm", store: s) { NavigationStack { RouteView(route: .farm) } }
+    }
+
+    func testFarmDark() throws {
+        let s = try makeStore(ShotData.slimeFarm())
+        try shoot("Farm-Dark", store: s, dark: true) { NavigationStack { RouteView(route: .farm) } }
+    }
+
+    /// 還沒有畢業的
+    func testFarmEmpty() throws {
+        let s = try makeStore(ShotData.state())
+        XCTAssertTrue(s.state.slimeResidents(today: s.today).isEmpty)
+        try shoot("Farm-Empty", store: s) { NavigationStack { RouteView(route: .farm) } }
+    }
+
+    /// 問一句的卡：點了早睡那格
+    func testFarmAsk() throws {
+        let s = try makeStore(ShotData.slimeFarm())
+        let asked = try XCTUnwrap(s.state.slimeResidents(today: s.today).first { $0.due && !$0.waiting })
+        try shoot("Farm-Ask", store: s) {
+            NavigationStack { RouteView(route: .farm) }
+                .sheet(isPresented: .constant(true)) {
+                    ResidentAskCard(resident: asked, onDone: {}).environment(s)
+                }
+        }
+    }
+
     // MARK: 工具
 
     /// 截圖放哪：讀 SHOT_DIR；沒設就整組跳過（本機與一般測試不拍）
@@ -689,6 +726,47 @@ extension ShotData {
             SlimeBirth(habit: read.id, kind: .diedou, inherit: GeneRef(habit: sleep.id, gene: .time)),
             SlimeBirth(habit: writeID, kind: .taro, inherit: GeneRef(habit: read.id, gene: .flower)),
         ]
+        return s
+    }
+
+    /// 農場四隻，在養的還是每天寫作（docs/史萊姆-農場-規格.md）：
+    /// 早睡（仙草，月之丘，挖出來 5 個月、沒問過：可以問）、讀一頁書（蝶豆，森林，排在之後想養的：等著重新種）、
+    /// 多喝水（汽水，池塘，挖出來 40 天、5 天前問過）、散步（薄荷，草原，挖出來 12 天）
+    static func slimeFarm() -> AppState {
+        var s = slimeFamily()
+        let zone = TimeZone.current.identifier
+        func graduate(_ h: Habit, dug: DayKey, kind: SlimeKind) {
+            var d = h.planted
+            var i = 0
+            while d <= dug {
+                s.records.append(DayRecord(id: "\(h.id)-\(i)", habit: h.id, kind: .done, day: d,
+                                           at: nil, tz: zone, source: .hold))
+                d = d.adding(1)
+                i += 1
+            }
+            s.pastHabits.append(h)
+            // 竹籃最新的排最前面，跟 Store.dig 一樣
+            s.basket.insert(Potato(floor: h.floor, trigger: h.trigger, nodes: i, ret: 0,
+                                   days: DayKey.days(from: h.planted, to: dug) + 1, planted: h.planted, dug: dug,
+                                   id: "pot-\(h.id)", habit: h.id), at: 0)
+            s.reviews.append(WeeklyReview(date: dug.adding(-7), scores: [5, 4, 5, 5], id: "rev-\(h.id)", habit: h.id))
+            s.slimes.append(SlimeBirth(habit: h.id, kind: kind))
+        }
+
+        let waterDug = today.adding(-40)
+        graduate(Habit(floor: "倒一杯水", trigger: "走進廚房", planted: waterDug.adding(-60),
+                       id: "hab-shot-water", name: "多喝水"), dug: waterDug, kind: .qishui)
+        let walkDug = today.adding(-12)
+        graduate(Habit(floor: "穿上球鞋走出門", trigger: "吃完晚餐", planted: walkDug.adding(-66),
+                       id: "hab-shot-walk", name: "散步"), dug: walkDug, kind: .mint)
+
+        // 多喝水 5 天前問過，還沒到下一次；早睡沒問過
+        s.checks.append(BasketCheck(id: "chk-shot-water", potato: "pot-hab-shot-water", day: today.adding(-5),
+                                    still: true, at: nil, tz: nil))
+        // 讀一頁書答過「最近掉了，想重新種」，排在之後想養的最前面
+        s.checks.append(BasketCheck(id: "chk-shot-read", potato: "pot-hab-shot-read", day: today.adding(-9),
+                                    still: false, at: nil, tz: nil))
+        s.queue = ["讀一頁書"]
         return s
     }
 }

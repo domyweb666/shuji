@@ -30,6 +30,8 @@ enum Route: Hashable {
     /// 史萊姆的苗圃、家譜（2026-12-21）
     case nursery
     case slimeFamily
+    /// 畢業的史萊姆住的農場（2026-12-22）
+    case farm
 }
 
 /// 整個 app 唯一的狀態容器。動作都在這裡，畫面只負責畫。
@@ -588,11 +590,13 @@ final class Store {
         save()
     }
 
-    /// 竹籃那一句。連兩次有點掉了，就排到最前面，不搶正在種的
+    /// 竹籃那一句。連兩次有點掉了，就排到最前面，不搶正在種的。
+    /// 史萊姆開著、問的是農場的居民：說一次掉了就排
     func answerBasket(_ p: Potato, still: Bool) {
         let st = stamp()
+        let resident = state.settings.slimeOn && state.isResident(p, today: today)
         state.checks.append(BasketCheck(id: makeID("chk"), potato: p.key, day: today, still: still, at: st.at, tz: st.tz))
-        if state.faded(p), !state.queue.contains(p.floor) {
+        if state.faded(p) || (resident && !still), !state.queue.contains(p.floor) {
             state.queue.insert(p.floor, at: 0)
             show("排到下一個種。")
         }

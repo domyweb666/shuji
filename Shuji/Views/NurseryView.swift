@@ -39,7 +39,7 @@ struct NurseryView: View {
         let kind = p.look.kind
         let width = SlimeView.fitted(kind, width: NurseryView.slimeWidth, height: NurseryView.slimeHeight)
         return VStack(alignment: .leading, spacing: 0) {
-            if !p.inherited.isEmpty { heirs(p.inherited) }
+            if p.second || !p.inherited.isEmpty { heirs(p.inherited, second: p.second) }
             // 小芽、旗子高出位子，不要碰到標籤
             Spacer(minLength: width * SlimeView.headroom + Sp.s2)
             SlimeView(look: p.look, width: width, asleep: doneToday,
@@ -65,20 +65,25 @@ struct NurseryView: View {
     /// 跟今天頁一樣，記好了就在打盹
     private var doneToday: Bool { store.state.log(on: store.today)?.t == .done }
 
-    /// 繼承了什麼、誰給的。習慣名長了在籤裡換行
-    private func heirs(_ list: [SlimeInherited]) -> some View {
+    /// 繼承了什麼、誰給的。習慣名長了在籤裡換行。重新種回來的最前面多一籤「二次發芽」
+    private func heirs(_ list: [SlimeInherited], second: Bool) -> some View {
         WrapChips(spacing: Sp.s2) {
+            if second { tag("二次發芽") }
             ForEach(Array(list.enumerated()), id: \.offset) { _, item in
-                Text("\(item.trait.label)・來自 \(item.from)")
-                    .domyType(Ty.footnote)
-                    .foregroundStyle(Theme.strong)
-                    .multilineTextAlignment(.leading)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.horizontal, Sp.s3)
-                    .padding(.vertical, Sp.s2)
-                    .background(Theme.surface, in: RoundedRectangle(cornerRadius: Rd.lg, style: .continuous))
+                tag("\(item.trait.label)・來自 \(item.from)")
             }
         }
+    }
+
+    private func tag(_ text: String) -> some View {
+        Text(text)
+            .domyType(Ty.footnote)
+            .foregroundStyle(Theme.strong)
+            .multilineTextAlignment(.leading)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, Sp.s3)
+            .padding(.vertical, Sp.s2)
+            .background(Theme.surface, in: RoundedRectangle(cornerRadius: Rd.lg, style: .continuous))
     }
 
     // MARK: 兩條進度
