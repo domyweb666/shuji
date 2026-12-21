@@ -49,6 +49,27 @@ enum FeelMath {
         return over > 0 ? pulled * along : -pulled * (1 - along)
     }
 
+    // MARK: 捏史萊姆（docs/史萊姆-農場-規格.md 第三批）
+
+    /// 最扁、最高各到幾倍（高的倍率）。拖再遠也到不了
+    static let squishFlat: Double = 0.68
+    static let squishTall: Double = 1.3
+    /// 按住還沒拖的時候，先陷下去幾點
+    static let squishPress: Double = 14
+
+    /// 手指拖了 (dx, dy)，身體寬 size → 寬、高各幾倍。
+    /// 往下是壓扁、往上是拉高，左右算一半的壓；越遠越重。寬是高的倒數，看起來一樣大一團
+    static func squish(dx: Double, dy: Double, size: Double) -> (wide: Double, tall: Double) {
+        guard size > 0 else { return (wide: 1, tall: 1) }
+        // 正的是壓、負的是拉
+        let push = dy + abs(dx) * 0.5
+        // 拖到身體寬的三分之一左右就走了一半
+        let reach = size * 0.35
+        let far = 1 - 1 / (1 + abs(push) / reach)
+        let tall = push >= 0 ? 1 - (1 - squishFlat) * far : 1 + (squishTall - 1) * far
+        return (wide: 1 / tall, tall: tall)
+    }
+
     // MARK: 慢慢開的花
 
     /// 花瓣幾秒開完

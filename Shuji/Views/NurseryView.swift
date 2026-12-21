@@ -5,12 +5,17 @@ import SwiftUI
 struct NurseryView: View {
     @Environment(Store.self) private var store
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// 捏一捏：按住之後手指拖了多遠；沒按住是 nil。放開、被打斷都會自己回到 nil。不存檔、不記次數
+    @GestureState private var pinch: CGSize? = nil
 
     /// 大卡最矮多高、土多厚、史萊姆最寬最高
     private static let cardHeight: CGFloat = 300 // domy-ignore: 插畫尺寸，照畫板
     private static let soilHeight: CGFloat = 56 // domy-ignore: 插畫尺寸
     private static let slimeWidth: CGFloat = 190 // domy-ignore: 插畫尺寸
     private static let slimeHeight: CGFloat = 160 // domy-ignore: 插畫尺寸
+    /// 按住多久才算捏。比這個早滑走的是在捲頁面
+    private static let squeezeDelay: Double = 0.15
 
     private var slime: SlimeProfile? {
         guard let h = store.state.habit else { return nil }
@@ -37,13 +42,26 @@ struct NurseryView: View {
 
     private func stage(_ p: SlimeProfile) -> some View {
         let kind = p.look.kind
-        let width = SlimeView.fitted(kind, width: NurseryView.slimeWidth, height: NurseryView.slimeHeight)
+        let width: CGFloat = SlimeView.fitted(kind, width: NurseryView.slimeWidth, height: NurseryView.slimeHeight)
+        let held: Bool = pinch != nil
+        let shape = squished(width: width)
+        // 支點在腳底，底貼著土不動
+        let foot = UnitPoint(x: 0.5, y: CGFloat(SlimeShape.of(kind).bottom))
         return VStack(alignment: .leading, spacing: 0) {
             if p.second || !p.inherited.isEmpty { heirs(p.inherited, second: p.second) }
             // 小芽、旗子高出位子，不要碰到標籤
             Spacer(minLength: width * SlimeView.headroom + Sp.s2)
             SlimeView(look: p.look, width: width, asleep: doneToday,
                       moving: store.route.last == .nursery)
+                .scaleEffect(x: shape.width, y: shape.height, anchor: foot)
+                // 按住、放開那一下用彈的；拖的過程直接跟手指
+                .animation(Feel.open, value: held)
+                // 手勢掛在變形的外面：只有牠身上那一塊收得到，位子不會跟著變形跑
+                .contentShape(Rectangle())
+                .gesture(squeeze, including: reduceMotion ? .subviews : .all)
+                .onChange(of: held) { _, down in
+                    if down { Haptic.squeeze() }
+                }
                 .frame(maxWidth: .infinity)
                 // 腳底站進土裡一點
                 .padding(.bottom, NurseryView.soilHeight - Sp.s3)
@@ -53,6 +71,33 @@ struct NurseryView: View {
         .background(alignment: .bottom) { ground }
         .background(Theme.soft)
         .clipShape(RoundedRectangle(cornerRadius: Rd.xl, style: .continuous))
+    }
+
+    // MARK: 捏一捏（docs/史萊姆-農場-規格.md 第三批）
+
+    /// 先按住一下，接著才跟手指。直接用拖的手勢會把捲動吃掉；
+    /// 這樣還沒按住就滑走的，按住那一段先失敗，頁面照樣捲
+    private var squeeze: some Gesture {
+        LongPressGesture(minimumDuration: NurseryView.squeezeDelay)
+            .sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .global))
+            .updating($pinch) { value, state, _ in
+                switch value {
+                case .second(true, let drag):
+                    // 剛按住、手指還沒動的時候 drag 是 nil
+                    let moved: CGSize = drag?.translation ?? CGSize.zero
+                    state = moved
+                default:
+                    state = nil
+                }
+            }
+    }
+
+    /// 現在壓成幾倍。按住還沒拖就先陷下去一點；減少動態時手勢沒掛，永遠是原形
+    private func squished(width: CGFloat) -> CGSize {
+        guard let pinch, !reduceMotion else { return CGSize(width: 1, height: 1) }
+        let s = FeelMath.squish(dx: Double(pinch.width), dy: Double(pinch.height) + FeelMath.squishPress,
+                                size: Double(width))
+        return CGSize(width: s.wide, height: s.tall)
     }
 
     private var ground: some View {

@@ -268,8 +268,8 @@ extension AppState {
     private func slimePotato(_ id: String) -> Potato? { basket.first { $0.habit == id } }
 
     /// 家譜上的習慣：在養的加挖出來的，照種下去的先後。收起來的不算。
-    /// 剛挖出來那一刻同一個習慣兩邊都有，只算一次
-    private var slimeHabits: [Habit] {
+    /// 剛挖出來那一刻同一個習慣兩邊都有，只算一次。農場數花也用（SlimeFarm.swift）
+    var slimeHabits: [Habit] {
         let dug = Set(basket.compactMap(\.habit))
         var seen = Set<String>()
         let all = (growing + pastHabits.filter { dug.contains($0.id) }).filter { seen.insert($0.id).inserted }
@@ -289,8 +289,8 @@ extension AppState {
         return pastHabits.last { $0.id == id }
     }
 
-    /// 那個習慣的每一天。挖出來的也能看：換成看它，算到挖出來那天
-    private func slimeLedger(of h: Habit, today t: DayKey) -> Ledger {
+    /// 那個習慣的每一天。挖出來的也能看：換成看它，算到挖出來那天。農場數花也用（SlimeFarm.swift）
+    func slimeLedger(of h: Habit, today t: DayKey) -> Ledger {
         var s = self
         s.habit = h
         return Ledger(state: s, today: slimePotato(h.id)?.dug ?? t)

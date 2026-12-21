@@ -22,6 +22,7 @@ typealias Rd = DomyTokens.Radius
 /// | 種下去 | transition | Haptic.bloom |
 /// | 拔地瓜 | open | Haptic.pull |
 /// | 四問拉到兩端 | open | Haptic.edge |
+/// | 捏史萊姆 | 跟手指，放開用 open 彈回 | Haptic.squeeze，按住那一下一次 |
 /// | 回來開花 | 花瓣 0.8 秒慢慢開 | 無（記一節已經震過），只有一聲輕鈴 |
 /// | 出錯 | 不位移 | Haptic.error，外加一句怎麼辦 |
 /// | 換頁、浮層進出、狀態換場 | transition | 無 |

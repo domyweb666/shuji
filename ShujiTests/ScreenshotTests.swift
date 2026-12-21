@@ -347,7 +347,8 @@ final class ScreenshotTests: XCTestCase {
 
     // MARK: 農場（2026-12-22）
 
-    /// 四隻、四塊地：早睡可以問（右上有圓點）、讀一頁書等著重新種（在打盹）、多喝水和散步不能點
+    /// 四隻、四塊地：早睡可以問（右上有圓點）、讀一頁書等著重新種（在打盹）、多喝水和散步不能點。
+    /// 卡的最下面一排 7 朵小花（第三批）
     func testFarm() throws {
         let s = try makeStore(ShotData.slimeFarm())
         let residents = s.state.slimeResidents(today: s.today)
@@ -355,6 +356,8 @@ final class ScreenshotTests: XCTestCase {
         XCTAssertEqual(residents.filter { $0.due && !$0.waiting }.map(\.id), ["hab-shot-sleep"])
         XCTAssertEqual(residents.filter { $0.waiting }.map(\.id), ["hab-shot-read"])
         XCTAssertEqual(residents.map(\.ground), [.moonHill, .forest, .pond, .meadow])
+        // 最下面一排小花：早睡回來 2 次、讀一頁書 5 次。假紀錄的時區是這台模擬器的（slimeFamily），才算得出回來
+        XCTAssertEqual(s.state.farmFlowers(today: s.today), 7)
         try shoot("Farm", store: s) { NavigationStack { RouteView(route: .farm) } }
     }
 

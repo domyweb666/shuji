@@ -102,6 +102,17 @@ extension AppState {
         return residentPotatoes.contains { $0.key == p.key && $0.habit == p.habit }
     }
 
+    /// 第三批：農場的小花。家譜上每一隻（在養的加畢業的）停了一陣子再回來記的次數，加起來。
+    /// 跟花紋基因同一個算法；畢業的算到挖出來那天。這裡不設上限，最多畫幾朵是畫面的事
+    func farmFlowers(today: DayKey) -> Int {
+        var count = 0
+        for h in slimeHabits {
+            let l: Ledger = slimeLedger(of: h, today: today)
+            count += l.doneDays.filter { l.isReturn($0) }.count
+        }
+        return count
+    }
+
     /// 這個習慣是不是重新種回來的：basket 裡有另一顆同一句最小一步、挖出來那天不晚於它種下那天
     func isSecondSprout(_ habitID: String) -> Bool {
         guard let h = slimeHabit(habitID), !h.floor.isEmpty else { return false }

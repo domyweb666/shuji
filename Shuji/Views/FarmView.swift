@@ -7,13 +7,16 @@ struct FarmView: View {
     /// 正在問哪一隻
     @State private var asking: SlimeResident?
 
+    /// 回來的小花最多畫幾朵（第三批）。核心不設上限，這裡管
+    static let flowerSlots = 12
+
     var body: some View {
         let residents: [SlimeResident] = store.state.slimeResidents(today: store.today)
         DomyScreen {
             if residents.isEmpty {
                 DomyEmptyState(title: "畢業的史萊姆會住在這裡")
             } else {
-                field(residents)
+                field(residents, flowers: store.state.farmFlowers(today: store.today))
             }
         }
         .navigationTitle("農場")
@@ -24,9 +27,9 @@ struct FarmView: View {
 
     // MARK: 一片地
 
-    private func field(_ residents: [SlimeResident]) -> some View {
+    private func field(_ residents: [SlimeResident], flowers: Int) -> some View {
         let rows: [[SlimeResident]] = FarmView.pairs(residents)
-        // 一排跟一排是不同的兩塊，用最大一級；同一排兩格用中間一級
+        // 一排跟一排是不同的兩塊，用最大一級；同一排兩格用中間一級。最下面那排花也當一塊
         return VStack(alignment: .leading, spacing: Sp.s6) {
             ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
                 HStack(alignment: .top, spacing: Sp.s3) {
@@ -41,6 +44,10 @@ struct FarmView: View {
                             .accessibilityHidden(true)
                     }
                 }
+            }
+            // 停了一陣子再回來記，每一次一朵。0 朵整排不畫
+            if flowers > 0 {
+                FarmFlowers(count: flowers)
             }
         }
         .padding(.horizontal, Sp.s4)
@@ -71,6 +78,56 @@ private enum FarmSize {
     /// 腳底踩在地的上半：離地的底邊多高
     static let foot: CGFloat = 18 // domy-ignore: 插畫位置
     static let dot: CGFloat = 10 // domy-ignore: 可以問的小圓點
+    /// 小花多大、那一排多高、一個位子多寬（卡窄的時候照卡寬平分）
+    static let flower: CGFloat = 18 // domy-ignore: 插畫尺寸
+    static let flowerRow: CGFloat = 26 // domy-ignore: 插畫尺寸，花加上下錯開
+    static let flowerStep: CGFloat = 26 // domy-ignore: 插畫位置
+    /// 第幾朵放第幾個位子（0 是最左邊）：從中間往兩邊，多一朵原本的不會移位
+    static let flowerOrder: [Int] = [5, 6, 3, 8, 1, 10, 4, 7, 2, 9, 0, 11] // domy-ignore: 插畫位置
+    /// 每個位子高低錯開幾點、歪多少（弧度）。寫死的，不用亂數
+    static let flowerRise: [CGFloat] = [2, -3, 1, -2, 3, -1, 2, -3, 0, 3, -2, 1] // domy-ignore: 插畫位置
+    static let flowerTurn: [Double] = [0.2, -0.3, 0.5, 0.1, -0.4, 0.3, -0.1, 0.4, -0.5, 0.2, -0.2, 0.6] // domy-ignore: 插畫位置
+}
+
+/// 回來的小花：大卡最下面一排，位子固定。花只是擺著，不能點
+private struct FarmFlowers: View {
+    /// 實際幾朵，讀屏念這個；畫的時候最多 FarmView.flowerSlots
+    var count: Int
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        let garden: Theme.Garden = Theme.garden(scheme)
+        let slots: Int = min(FarmView.flowerSlots, FarmSize.flowerOrder.count)
+        let shown: Int = max(0, min(count, slots))
+        let order: [Int] = FarmSize.flowerOrder
+        let rise: [CGFloat] = FarmSize.flowerRise
+        let turn: [Double] = FarmSize.flowerTurn
+        let r: CGFloat = FarmSize.flower / 2
+        let widest: CGFloat = FarmSize.flowerStep
+        Canvas { ctx, size in
+            let step: CGFloat = min(widest, size.width / CGFloat(slots))
+            let left: CGFloat = (size.width - step * CGFloat(slots)) / 2
+            for i in 0..<shown {
+                let slot: Int = order[i]
+                var g = ctx
+                g.translateBy(x: left + step * (CGFloat(slot) + 0.5), y: size.height / 2 + rise[slot % rise.count])
+                g.rotate(by: .radians(turn[slot % turn.count]))
+                for k in 0..<5 {
+                    var petal = g
+                    petal.rotate(by: .radians(Double(k) * 2 * Double.pi / 5))
+                    petal.fill(Path(ellipseIn: CGRect(x: -r * 0.4, y: -r, width: r * 0.8, height: r)),
+                               with: .color(garden.flowerPetal))
+                }
+                g.fill(Path(ellipseIn: CGRect(x: -r * 0.3, y: -r * 0.3, width: r * 0.6, height: r * 0.6)),
+                       with: .color(garden.flowerCore))
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .frame(height: FarmSize.flowerRow)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("花 \(count) 朵")
+        .accessibilityAddTraits(.isImage)
+    }
 }
 
 /// 一隻一格：史萊姆站在地上，下面角色名、習慣名、住了多久

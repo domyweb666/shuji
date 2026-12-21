@@ -63,6 +63,12 @@ enum Haptic {
         light.impactOccurred(intensity: 0.7)
     }
 
+    /// 苗圃按住史萊姆、捏下去那一下。拖的過程不再震
+    static func squeeze() {
+        guard VeggieHaptics.isEnabled else { return }
+        light.impactOccurred(intensity: 0.7)
+    }
+
     /// 成就貼紙貼上去那一下
     static func thunk() {
         guard VeggieHaptics.isEnabled else { return }

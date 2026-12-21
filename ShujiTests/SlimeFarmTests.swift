@@ -251,6 +251,64 @@ final class SlimeFarmTests: XCTestCase {
         XCTAssertEqual(s.state.queue, ["讀一頁書"])
     }
 
+    // MARK: 回來的小花（第三批）
+
+    /// 從種下那天起連續記 days 天，missing 是漏掉第幾天（0 是種下那天）
+    private func log(_ s: inout AppState, _ h: Habit, days: Int, missing: Set<Int> = []) {
+        for i in 0..<days where !missing.contains(i) {
+            s.records.append(DayRecord(id: "rec-\(h.id)-\(i)", habit: h.id, kind: .done, day: h.planted.adding(i),
+                                       at: nil, tz: nil, source: .hold))
+        }
+    }
+
+    func testFarmFlowersCountEveryReturnOnTheFamilyTree() {
+        var s = AppState()
+        XCTAssertEqual(s.farmFlowers(today: T), 0, "什麼都沒有")
+
+        // 畢業的：每天都記，一次都沒停過
+        let steady = habit("steady", floor: "喝一杯水", planted: T.adding(-300))
+        log(&s, steady, days: 61)
+        graduate(&s, steady, dug: T.adding(-240))
+        XCTAssertEqual(s.farmFlowers(today: T), 0, "沒停過就沒有花")
+
+        // 畢業的：停過兩次（連漏兩天算一次）
+        let a = habit("a", floor: "讀一頁書", planted: T.adding(-200))
+        log(&s, a, days: 101, missing: [10, 11, 40])
+        graduate(&s, a, dug: T.adding(-100))
+        XCTAssertEqual(s.farmFlowers(today: T), 2, "畢業的也算")
+
+        // 在養的：停過三次，記到昨天
+        let now = habit("now", floor: "坐上蒲團", planted: T.adding(-30))
+        s.habit = now
+        log(&s, now, days: 30, missing: [5, 12, 20])
+        XCTAssertEqual(s.farmFlowers(today: T), 5, "在養的加畢業的")
+
+        // 同時養的另一個
+        let other = habit("other", floor: "換上球鞋出門", planted: T.adding(-20))
+        s.others = [other]
+        log(&s, other, days: 20, missing: [7])
+        XCTAssertEqual(s.farmFlowers(today: T), 6)
+
+        // 收起來的（沒有挖出來）不在家譜上，不算
+        let gone = habit("gone", floor: "摸摸貓", planted: T.adding(-90))
+        s.pastHabits.append(gone)
+        log(&s, gone, days: 30, missing: [3, 9])
+        XCTAssertEqual(s.farmFlowers(today: T), 6, "收起來的不算")
+    }
+
+    /// 最多畫 12 朵是畫面的事，核心照實數
+    func testFarmFlowersAreNotCappedInTheCore() {
+        var s = AppState()
+        let a = habit("a", floor: "讀一頁書", planted: T.adding(-200))
+        // 每隔三天漏一天：第 3、6、…、45 天，一共 15 次
+        let missing = Set(stride(from: 3, through: 45, by: 3))
+        log(&s, a, days: 61, missing: missing)
+        graduate(&s, a, dug: T.adding(-140))
+        XCTAssertEqual(missing.count, 15)
+        XCTAssertEqual(s.farmFlowers(today: T), 15)
+        XCTAssertGreaterThan(s.farmFlowers(today: T), FarmView.flowerSlots)
+    }
+
     // MARK: 二次發芽
 
     func testSecondSprout() {
