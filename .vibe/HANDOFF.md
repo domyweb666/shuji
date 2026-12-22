@@ -1,4 +1,4 @@
-# Handoff：習慣地瓜，「不無聊五樣」程式寫完已推，雲端 run 50971671092 還沒看結果（上下文滿了，換新對話接）
+# Handoff：習慣地瓜，TestFlight 1.0（24）已上傳（含第三批改字與「不無聊五樣」），等多米真機
 
 > 更新時間：2026-12-22。repo `E:\習慣地瓜\shuji`，現在分支 `work/slime-main-1222`（從 `work/slime-1221` 開），都沒併 main。
 > 上一份：`.vibe/handoff/archive/2026-12-22-before-batch3.md`。
@@ -18,6 +18,12 @@
 - 規格 `docs/史萊姆為主-第一批規格.md`，程式在 `work/slime-main-1222`（已推）。雲端 run 50919023797 一次全綠，截圖看過：今天頁淺深色、蛋、餵完、按住中、放手中、跳過單、回來那節開花、畢業頁、「養成了」卡、設定頁（開關那列沒了）。
 - 新檔 `Shuji/Views/TodayStage.swift`（今天頁下半）；`HoldButton.swift` 多了 `PotatoFood`、`FeedDish`；`SlimeArt.swift` 多了共用的 `SlimeSqueeze`；`SlimeRule.growthDots`。舊的藤、拔地瓜、竹籃檔都還在，只是今天頁不用。
 - 還沒出 TestFlight。下一個版號 22。
+
+## TestFlight 1.0（24）已上傳（2026-12-22）
+- 多米說「做完出 1.0（24）」。雲端 run 50971671092 第一次是沒排到 Mac 被取消，rerun 之後全綠（五樣一次編過）。截圖看過（`.uiux/史萊姆為主-2026-12-22/五樣-*.jpg`，沒提交）：泡泡淺深色、學會打滾的卡、四種痕跡、取名字、改名字、卡上「牠會的」都正常。
+- TestFlight run 50977389692 成功，從 `work/slime-main-1222` 出，沒併 main。下一個版號 25。
+- 等多米真機：小工具（沒有自動截圖，圖沒進 target 會只剩眼睛）、七個動作的動畫、捏完放開牠做動作、取名字的時機、泡泡的句子。
+- 下面「新對話第一件事」那段的 1、2、3 都做完了，留著是因為裡面有已知的洞與跟畫布不同的地方。
 
 ## ⏭️ 新對話第一件事（2026-12-22 交接時的狀態）
 - 多米看完畫布說「照這樣做」。五樣的程式都寫完、提交、已推（「不無聊五樣：…（還沒編譯）」那一筆），**雲端 run 50971671092 剛啟動，結果還沒看**。
@@ -102,7 +108,7 @@
 ## 坑
 - 提交只 add 自己的檔，不用 `commit -a`；`.claude/` 不提交。`git stash` 有一份 12-13 的舊檔，不要動。
 - 這台沒有 Swift 編譯器，只能靠雲端編。非 main 分支 push 不會自動跑，要手動 `gh workflow run ios.yml --ref work/slime-1221`。
-- TestFlight 的版號是 workflow 的第幾次執行，下一次是 24。
+- TestFlight 的版號是 workflow 的第幾次執行，下一次是 25。
 - `gh run watch` 要加 `--interval 120`。build-and-test 顯示 cancelled 是沒排到 macOS 機器，`gh run rerun <id> --failed`。
 - 內建瀏覽器沒登入 claude.ai，看不到畫布；要自己檢查就開 `.uiux/史萊姆為主-2026-12-22/preview.html`。
 - GamRef 的 `plan_ui_kit` 與素材生成對薯記不合，只用做法文件與對照畫面。
