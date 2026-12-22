@@ -149,7 +149,7 @@ struct AddQueueChip: View {
             .foregroundStyle(Theme.strong)
             .padding(.horizontal, Sp.s4)
             .frame(minHeight: Sz.touch)
-            .background(Theme.soft, in: Capsule())
+            .background(Theme.surface, in: Capsule())
             .contentShape(Capsule())
         }
         .buttonStyle(DomyPressStyle())

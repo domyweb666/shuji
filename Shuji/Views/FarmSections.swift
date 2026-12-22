@@ -21,6 +21,8 @@ struct FarmShelved: View {
                                       action: { picked = item }) {
                                 ShelvedSproutArt()
                             }
+                            // 虛線框裡本來是透的，字直接壓在田上讀不清楚
+                            .background(Theme.surface.opacity(0.75), in: RoundedRectangle(cornerRadius: Rd.xl, style: .continuous))
                         }
                         if row.count == 1 { Color.clear.frame(maxWidth: .infinity) }
                     }

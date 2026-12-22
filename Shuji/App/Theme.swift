@@ -158,29 +158,30 @@ enum Theme {
 
     static func garden(_ scheme: ColorScheme) -> Garden { scheme == .dark ? gardenDark : gardenLight }
 
-    /// 農場裡每隻史萊姆腳下那一小塊地（插畫，docs/史萊姆-農場-規格.md）。
-    /// 彩度都壓低：淺色比卡底（淡梅紫）深一階，深色比卡底亮一階，史萊姆站上去才分得出來
+    /// 農場頁的梯田（插畫，FarmView）。天空、遠山、每種地是圖（tools/slime/farm_assets.py），這裡只有一階一階的田
     struct Farm {
-        /// 草原：運動
-        let meadow: Color
-        /// 森林：閱讀、學習、寫作
-        let forest: Color
-        /// 月之丘：睡眠、靜心
-        let moonHill: Color
-        /// 池塘：喝水那類
-        let pond: Color
-        /// 花園：其他
-        let garden: Color
+        /// 天空最上緣，狀態列那一條也用這個，要跟 Farm-Sky 的頂邊同色
+        let sky: Color
+        /// 一階田：上緣亮、下緣深
+        let fieldTop: Color
+        let fieldBottom: Color
+        /// 往遠處收的稻行
+        let furrow: Color
+        /// 田埂，底下一條水
+        let ridge: Color
+        let water: Color
+        /// 寫在田上的小字
+        let ink2: Color
     }
 
     static let farmLight = Farm(
-        meadow: hex(0x9DB58A), forest: hex(0x6F8F76), moonHill: hex(0x5B6388),
-        pond: hex(0x8FB2C4), garden: hex(0xD4A5B0)
+        sky: hex(0x8FCDEA), fieldTop: hex(0xBDDB78), fieldBottom: hex(0x9CCB5F), furrow: hex(0xCDE68C),
+        ridge: hex(0xE9DFB0), water: hex(0x7FC2CC), ink2: hex(0x2F4A1F)
     )
 
     static let farmDark = Farm(
-        meadow: hex(0x5F7A54), forest: hex(0x46654F), moonHill: hex(0x4A5280),
-        pond: hex(0x4F7488), garden: hex(0x8C5E6C)
+        sky: hex(0x3150A5), fieldTop: hex(0x35574F), fieldBottom: hex(0x294840), furrow: hex(0x3E645A),
+        ridge: hex(0x6A7391), water: hex(0x3D63A8), ink2: hex(0xD3E0DA)
     )
 
     static func farm(_ scheme: ColorScheme) -> Farm { scheme == .dark ? farmDark : farmLight }

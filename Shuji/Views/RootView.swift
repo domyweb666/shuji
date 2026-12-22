@@ -93,7 +93,13 @@ struct RootView: View {
         shown == 1 && !store.state.isFirstRun && store.state.justDug == nil && store.state.habit != nil && !store.showLetGoEnd
     }
 
-    private var topColor: Color { onWall ? Theme.homeWall(scheme) : Theme.canvas }
+    /// 停在農場：狀態列那一條是天空
+    private var onSky: Bool { shown == 0 && !store.state.isFirstRun }
+
+    private var topColor: Color {
+        if onWall { return Theme.homeWall(scheme) }
+        return onSky ? Theme.farm(scheme).sky : Theme.canvas
+    }
 
     private func tabs(page: Binding<Int>) -> some View {
         ZStack(alignment: .top) {
@@ -108,7 +114,7 @@ struct RootView: View {
         .overlay(alignment: .top) {
             // 捲上去的字不要疊在時間上
             topColor.frame(height: 0).background(topColor.ignoresSafeArea(edges: .top)) // domy-ignore: 只借安全區那一條，自己不佔高
-                .animation(Feel.change, value: onWall)
+                .animation(Feel.change, value: topColor)
         }
         .background {
             // 不算鍵盤，只要手勢條那一段

@@ -15,6 +15,13 @@ final class HomeSceneTests: XCTestCase {
         XCTAssertEqual(Set((0..<10).map { HomeView.of(monday.adding($0 * 7)) }).count, 10)
     }
 
+    /// 農場：天空和每一種地的圖都在
+    func testFarmAssetsExist() {
+        for name in ["Farm-Sky"] + SlimeGround.allCases.map({ FarmPlot.art($0) }) {
+            XCTAssertNotNil(UIImage(named: name), name)
+        }
+    }
+
     /// 圖和聲音都有包進 app
     func testAssetsExist() {
         let names = HomeView.allCases.map { "View-" + $0.rawValue }
