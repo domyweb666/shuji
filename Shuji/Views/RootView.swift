@@ -13,6 +13,7 @@ struct RootView: View {
     /// 自動跳出來的那一張
     @State private var ask: AutoAsk? = nil
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.colorScheme) private var scheme
     private static let minute = Timer.publish(every: 60, on: .main, in: .common).autoconnect()
 
     /// 三頁的名字（小點的讀屏用）
@@ -87,6 +88,13 @@ struct RootView: View {
         UIAccessibility.post(notification: .announcement, argument: text)
     }
 
+    /// 停在今天頁而且牠的家在畫面上：狀態列那一條跟牆同色。條件跟 TodayView.body 走到 content 的一樣
+    private var onWall: Bool {
+        shown == 1 && !store.state.isFirstRun && store.state.justDug == nil && store.state.habit != nil && !store.showLetGoEnd
+    }
+
+    private var topColor: Color { onWall ? Theme.homeWall(scheme) : Theme.canvas }
+
     private func tabs(page: Binding<Int>) -> some View {
         ZStack(alignment: .top) {
             Theme.canvas.ignoresSafeArea()
@@ -99,7 +107,8 @@ struct RootView: View {
         }
         .overlay(alignment: .top) {
             // 捲上去的字不要疊在時間上
-            Theme.canvas.frame(height: 0).background(Theme.canvas.ignoresSafeArea(edges: .top)) // domy-ignore: 只借安全區那一條，自己不佔高
+            topColor.frame(height: 0).background(topColor.ignoresSafeArea(edges: .top)) // domy-ignore: 只借安全區那一條，自己不佔高
+                .animation(Feel.change, value: onWall)
         }
         .background {
             // 不算鍵盤，只要手勢條那一段

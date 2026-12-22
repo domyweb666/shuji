@@ -313,11 +313,13 @@ private enum FoodShape {
                                       (84, 54), (44, 54), (28, 48), (23, 46), (22, 43), (24, 40)])
     /// 肉上面一道亮的
     static let gloss = BShape.curves([(40, 40), (50, 34), (68, 33), (80, 37)], close: false)
-    /// 吃完剩下的皮、皮裡面那一層
-    static let peel = BShape.curves([(14, 48), (22, 30), (44, 26), (60, 40), (76, 26), (98, 30), (106, 48),
-                                     (92, 62), (28, 62), (14, 48)])
-    static let peelInside = BShape.curves([(24, 47), (36, 38), (50, 38), (60, 46), (70, 38), (84, 38), (96, 47),
-                                           (84, 54), (36, 54), (24, 47)])
+    /// 吃完沾在皮上的兩小塊
+    static let crumbs: Path = {
+        var p = Path()
+        p.addEllipse(in: CGRect(x: 36, y: 43, width: 13, height: 6))
+        p.addEllipse(in: CGRect(x: 78, y: 33, width: 8, height: 4))
+        return p
+    }()
     /// 按住時從肉中間烤出來的黃：rx、ry 是半徑
     static func heat(_ rx: CGFloat, _ ry: CGFloat) -> Path {
         Path(ellipseIn: CGRect(x: 60 - rx, y: 40 - ry, width: rx * 2, height: ry * 2))
@@ -369,8 +371,10 @@ struct PotatoFood: View {
                 g.stroke(FoodShape.flesh, with: .color(Theme.bakedRim), lineWidth: 3)
                 g.stroke(FoodShape.gloss, with: .color(Theme.bakedCore), style: StrokeStyle(lineWidth: 5, lineCap: .round))
             case .eaten:
-                g.fill(FoodShape.peel, with: .color(garden.potatoSkin))
-                g.fill(FoodShape.peelInside, with: .color(Theme.bakedRim))
+                // 挖空的皮：外形跟剝開那顆一樣，裡面剩一層淡的，和兩小塊沒吃乾淨的
+                g.fill(FoodShape.skin, with: .color(garden.potatoSkin))
+                g.fill(FoodShape.flesh, with: .color(Theme.bakedRim))
+                g.fill(FoodShape.crumbs, with: .color(Theme.bakedFlesh))
             case .skipped:
                 g.fill(FoodShape.skin, with: .color(garden.potatoSkip))
                 g.stroke(FoodShape.skin, with: .color(garden.potatoOutline), lineWidth: 2.4)
@@ -415,7 +419,8 @@ struct FeedDish: View {
             Circle().fill(sunk ? garden.soilDeep : garden.looseSoil)
             // 沉下去的再壓暗一階；淺色深色都比旁邊的土深
             Circle().fill(Color.black.opacity(sunk ? 0.22 : 0))
-            Circle().strokeBorder(garden.ring, lineWidth: Sz.heroRingWidth)
+            // 底下是木頭，沉下去的那圈用半透明的白才看得到邊
+            Circle().strokeBorder(sunk ? Color.white.opacity(0.22) : garden.ring, lineWidth: Sz.heroRingWidth)
             Circle()
                 .trim(from: 0, to: sunk ? 0 : max(0, min(1, ring)))
                 .stroke(Theme.potatoRing(scheme), style: StrokeStyle(lineWidth: Sz.heroRingWidth * 2, lineCap: .round))
