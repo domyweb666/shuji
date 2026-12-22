@@ -408,8 +408,8 @@ final class MetricTests: XCTestCase {
         f.s.records.removeAll { $0.day == T }
         let nodes = f.s.stats(today: T).nodes
         XCTAssertEqual(WidgetSnapshot.make(state: f.s, today: T).nodes, nodes)
-        XCTAssertEqual(GlanceCopy.todaySub(date: T.long, nodes: nodes), "\(T.long) · 第 \(nodes) 節")
-        XCTAssertEqual(GlanceCopy.widgetNone(nodes: nodes), "今天還沒記 · 已長 \(nodes) 節")
+        XCTAssertEqual(GlanceCopy.todaySub(date: T.long, nodes: nodes), "\(T.long) · 第 \(nodes) 顆")
+        XCTAssertEqual(GlanceCopy.widgetNone(nodes: nodes), "今天還沒記 · 已吃 \(nodes) 顆")
     }
 
     func testM3WeekCount() {
@@ -717,7 +717,7 @@ final class CopyTests: XCTestCase {
         // G-1、G-3 資料不夠／平常
         XCTAssertEqual(GlanceCopy.todaySub(date: "11月22日 星期日", nodes: 0), "11月22日 星期日")
         XCTAssertEqual(GlanceCopy.widgetNone(nodes: 0), "今天還沒記")
-        XCTAssertEqual(GlanceCopy.widgetNone(nodes: 12), "今天還沒記 · 已長 12 節")
+        XCTAssertEqual(GlanceCopy.widgetNone(nodes: 12), "今天還沒記 · 已吃 12 顆")
     }
 
     func testD3GlanceHasAtMostTwoNumbers() {

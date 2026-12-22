@@ -29,11 +29,13 @@ struct SettingsView: View {
     private var habit: Habit? { store.state.habit }
 
     var body: some View {
-        DomyScreen(title: "設定") {
+        // 2026-12-22 三頁重排：設定不是一頁了，從齒輪推進來（Route.settings）。
+        // 標題由導覽列給（RouteView 的 navigationTitle），這裡不再畫大標；底部也不用讓頁點
+        DomyScreen {
             // 成就（2026-12-13 多米：照豆鍵，設定頁最上面一張深色卡，貼紙一排可以橫滑）
             AchievementsEntry(book: store.achievements,
                               progress: ShujiAchievements.progress(store.state, today: store.today)) {
-                store.route = [.achievements]
+                store.route.append(.achievements)
             }
             habitSection
             generalSection
@@ -63,6 +65,8 @@ struct SettingsView: View {
         .confirmationDialog("全部清除？", isPresented: $confirmWipe, titleVisibility: .visible) {
             Button("清除全部，不可復原", role: .destructive) {
                 Haptic.remove()
+                // 設定在第二層：清完要回到最外面（首次設定）
+                store.route = []
                 store.wipe()
             }
             Button("取消", role: .cancel) {}
@@ -116,12 +120,13 @@ struct SettingsView: View {
         DomySection {
             if let habit {
                 // 右邊不寫習慣名（多米 2026-12-13：紅框那裡不要有字）
-                pushRow("text.quote", "我的習慣") { store.route = [.sentence] }
+                // 設定自己就在第二層：往下推用 append，返回才會回到設定
+                pushRow("text.quote", "我的習慣") { store.route.append(.sentence) }
                 RowSep()
                 pushRow("arrow.triangle.2.circlepath", "重新規劃習慣") { replanning = true }
                 RowSep()
             }
-            pushRow("forward", "跳過的理由", value: "\(store.state.settings.skipReasons.count) 個") { store.route = [.skipReasons] }
+            pushRow("forward", "跳過的理由", value: "\(store.state.settings.skipReasons.count) 個") { store.route.append(.skipReasons) }
             if habit != nil {
                 RowSep()
                 toggleRow("alarm", "每天提醒", isOn: Binding(get: { store.state.settings.check }, set: { setCheck($0) }))
@@ -246,7 +251,7 @@ struct SettingsView: View {
             if SupportChatSetup.config != nil {
                 pushRow("bubble.left", SupportChatText.title,
                         value: supportUnread > 0 ? SupportChatText.unreadBadge(supportUnread) : nil) {
-                    store.route = [.support]
+                    store.route.append(.support)
                 }
                 RowSep()
             }
@@ -274,7 +279,7 @@ struct SettingsView: View {
     private var aboutRows: some View {
         if !VeggieApp.others(excluding: config.slug).isEmpty {
             RowSep()
-            pushRow("square.grid.2x2", VeggieText.family) { store.route = [.family] }
+            pushRow("square.grid.2x2", VeggieText.family) { store.route.append(.family) }
         }
         if let url = config.privacyURL {
             RowSep()
@@ -309,7 +314,11 @@ struct SettingsView: View {
             RowSep()
             RowButton(text: "回到真正的今天", chevron: false, tone: .action) { store.resetOffset() }
             RowSep()
-            RowButton(text: "載入示範資料（會蓋掉目前的）", chevron: false, tone: .action) { store.loadDemo() }
+            RowButton(text: "載入示範資料（會蓋掉目前的）", chevron: false, tone: .action) {
+                // 設定在第二層：載入後回今天頁
+                store.route = []
+                store.loadDemo()
+            }
             RowSep()
             RowButton(text: "全部清除", chevron: false, tone: .danger) { confirmWipe = true }
             RowSep()
@@ -337,6 +346,25 @@ struct SettingsView: View {
     #endif
 }
 
+/// 進設定的齒輪：農場頁、紀錄頁標題列右上角各一顆（今天頁右上角是「跳過」，不放）。
+/// 圓的小鈕，跟紀錄頁的獎盃同一個樣子
+struct SettingsGearButton: View {
+    @Environment(Store.self) private var store
+
+    var body: some View {
+        Button { store.route = [.settings] } label: {
+            Image(systemName: "gearshape")
+                .font(Ty.callout.font)
+                .foregroundStyle(Theme.fg)
+                .frame(width: Sz.touch, height: Sz.touch)
+                .background(Theme.surface, in: Circle())
+                .contentShape(Circle())
+        }
+        .buttonStyle(DomyPressStyle())
+        .accessibilityLabel("設定")
+    }
+}
+
 /// 設定 → 我的習慣最底一區：「加一個習慣」「收起這個習慣」。不管養幾個都在這裡（5 改法 1）；
 /// 兩個以上時今天頁切換選單多一份捷徑。收起不問、直接收，提示條給「復原」（1 改法 2）
 struct HabitManageSection: View {
@@ -355,8 +383,9 @@ struct HabitManageSection: View {
             if store.state.habit != nil {
                 RowSep()
                 RowButton(text: "收起這個習慣", chevron: false, tone: .danger) {
-                    // 收起之後這一頁沒有對象了：先回設定
-                    store.route = []
+                    // 收起之後這一頁沒有對象了：先回設定（設定在第二層；不是從設定進來的就整個收掉）
+                    let back: [Route] = store.route.contains(.settings) ? [.settings] : []
+                    store.route = back
                     store.shelveHabit()
                 }
             }

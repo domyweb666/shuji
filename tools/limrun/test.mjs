@@ -19,7 +19,7 @@ if (!apiKey) { console.error('no api key in ~/.lim/config.yaml'); process.exit(2
 const ZIP = process.argv[2];
 if (!ZIP) { console.error('usage: node test.mjs <app.zip>'); process.exit(2); }
 const BUNDLE = 'org.domyweb.shuji';
-const HOLD = '按住一秒半，記一節';
+const HOLD = '按住一秒半，餵一顆';
 const lim = new Limrun({ apiKey });
 const t0 = Date.now();
 const log = (...a) => console.log(((Date.now() - t0) / 1000).toFixed(1).padStart(6) + 's', ...a);
@@ -112,9 +112,24 @@ async function relaunch() {
   try { await c.simctl(['launch', 'booted', BUNDLE]); } catch (e) { log('relaunch failed', e?.message); }
   await sleep(3000);
 }
-const PAGES = ['田', '今天', '設定'];
+// 2026-12-22 三頁重排：農場｜今天｜紀錄。設定不是一頁了，從農場、紀錄右上角的齒輪（讀屏標籤「設定」）推進去
+const PAGES = ['農場', '今天', '紀錄'];
+async function leaveSecondLevel() { // 推進第二層（設定）時頁點不在：先按左上角返回
+  if (await frameOf('頁面')) return;
+  for (const l of ['Back', '返回']) {
+    if (await has(l, { exact: true })) { await tapLabel(l, { wait: 900 }); if (await frameOf('頁面')) return; }
+  }
+  try { await c.tap(30, 80); log('tap back by position'); } catch (e) { log('back failed', e?.message); }
+  await sleep(900);
+}
+async function goSettings() { // 到紀錄頁按右上角齒輪
+  if (await has('我的習慣')) return;
+  await goPage('紀錄');
+  await tapLabel('設定', { wait: 1000 });
+}
 async function goPage(name) { // 上面那排小點的容器叫「頁面」，三等分點下去
   const i = PAGES.indexOf(name);
+  await leaveSecondLevel();
   const f = await frameOf('頁面');
   if (f) {
     await c.tap(f.x + f.width * (i + 0.5) / 3, f.y + f.height / 2);
@@ -123,7 +138,7 @@ async function goPage(name) { // 上面那排小點的容器叫「頁面」，�
     return;
   }
   log('page dots not found, swiping to', name);
-  const dir = name === '田' ? 1 : -1;
+  const dir = name === '農場' ? 1 : -1;
   try {
     await c.performActions([
       { type: 'touchDown', x: 200 - dir * 120, y: 600 },
@@ -191,7 +206,7 @@ try {
   await shot('05-main-empty');
   await dump('main');
   check('種下去後進主畫面，有按住鈕', await has(HOLD));
-  check('主畫面顯示第 0 節', await has('第 0 節'));
+  check('主畫面顯示第 0 顆', await has('第 0 顆'));
 
   // 短按不該記；按住一秒半才記
   const f = await frameOf(HOLD);
@@ -202,7 +217,7 @@ try {
   await shot('06-after-hold');
   await dump('after-hold');
   check('按住一秒半後變成「今天記好了」', await has('今天記好了'));
-  check('節數變 1', await has('第 1 節'));
+  check('顆數變 1', await has('第 1 顆'));
 
   // 復原今天，再按住時手指滑開 15 點也要算
   await tapLabel('復原', { wait: 1200 });
@@ -215,11 +230,11 @@ try {
   check('按住時手指滑開 15 點仍記得到', await has('今天記好了'));
 
   // 三頁橫排：點小點與滑頁
-  await goPage('田');
+  await goPage('紀錄');
   await shot('10-field');
   await dump('field');
   check('田頁有「根」的數字', await has('根'));
-  await goPage('設定');
+  await goSettings();
   await shot('11-settings');
   check('設定頁有「我的習慣」', await has('我的習慣'));
   // 收工檢查：開了會問通知權限
@@ -241,7 +256,7 @@ try {
   await shot('13-demo-loaded');
   await dump('demo-main');
   check('示範資料載入後在今天頁', await has('今天'));
-  await goPage('田');
+  await goPage('紀錄');
   await shot('14-demo-field');
   await dump('demo-field');
   try { await c.scroll('down', 900); } catch {}
@@ -250,7 +265,7 @@ try {
   await dump('demo-field-bottom');
 
   // 往後一天再按住：今天沒記 → 按住 → 記好
-  await goPage('設定');
+  await goSettings();
   try { await c.scroll('down', 1500); } catch {}
   await sleep(600);
   await tapLabel('往後一天', { wait: 1200 });
@@ -267,7 +282,7 @@ try {
   }
 
   // 開始四問（田頁或今天頁的連結）
-  await goPage('田');
+  await goPage('紀錄');
   if (await tapLabel('做這週的開始四問', { contains: true, wait: 1000 })) {
     await shot('18-review');
     await dump('review');
@@ -296,15 +311,15 @@ try {
     await c.simctl(['ui', 'booted', 'appearance', 'dark']);
     await sleep(1200);
     await shot('21-dark-today');
-    await goPage('田');
+    await goPage('紀錄');
     await shot('22-dark-field');
-    await goPage('設定');
+    await goSettings();
     await shot('23-dark-settings');
     await c.simctl(['ui', 'booted', 'appearance', 'light']);
   } catch (e) { log('appearance failed', e?.message); }
 
   // 全部清除（只有 Debug 測試區有）→ 回到首次設定
-  await goPage('設定');
+  await goSettings();
   try { await c.scroll('down', 1500); } catch {}
   await sleep(600);
   if (await tapLabel('全部清除', { wait: 1000 })) {

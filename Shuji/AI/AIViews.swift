@@ -655,7 +655,7 @@ struct PaywallSheet: View {
             .frame(maxWidth: .infinity)
             .padding(.vertical, Sp.s4)
             .background(Theme.tint, in: RoundedRectangle(cornerRadius: Rd.xl, style: .continuous))
-            SheetNote("一次買斷，不訂閱。按住記一節、這週的田這些一直免費。AI 幫忙想用點數，跟完整版分開。")
+            SheetNote("一次買斷，不訂閱。按住餵一顆、這週的田這些一直免費。AI 幫忙想用點數，跟完整版分開。")
             Card {
                 feature("square.grid.2x2", "更多習慣格", "同時養到 \(Store.fullHabits) 個習慣（免費 \(Store.freeHabits) 個）")
                 RowSep()

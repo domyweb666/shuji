@@ -150,7 +150,7 @@ struct ShujiWidget: Widget {
                 }
         }
         .configurationDisplayName("薯記")
-        .description("我的習慣，和今天記了沒。記一節還是要進 app 按住。")
+        .description("我的習慣，和今天記了沒。餵一顆還是要進 app 按住。")
         .supportedFamilies([.systemSmall, .systemMedium, .accessoryRectangular, .accessoryInline])
     }
 }

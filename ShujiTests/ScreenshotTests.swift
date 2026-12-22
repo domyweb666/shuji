@@ -205,15 +205,15 @@ final class ScreenshotTests: XCTestCase {
         }
     }
 
-    /// 田・月曆（兩個習慣，大標下才寫習慣名）
+    /// 紀錄・月曆（兩個習慣，大標下才寫習慣名）。2026-12-22 三頁重排：紀錄是第 2 頁，標題列右上是獎盃和齒輪
     func testFieldCalendar() throws {
-        let s = try makeStore(ShotData.state(second: true), page: 0)
+        let s = try makeStore(ShotData.state(second: true), page: 2)
         try shoot("Field-Calendar", store: s) { RootView() }
     }
 
     /// 田・分析：分段控制切到「分析」，最上面一列是看過的兩週週報
     func testFieldAnalysis() throws {
-        let s = try makeStore(ShotData.state(second: true), page: 0)
+        let s = try makeStore(ShotData.state(second: true), page: 2)
         var switched = false
         try shoot("Field-Analysis", store: s, prepare: { root in
             switched = self.pickSegment(1, title: "分析", in: root)
@@ -221,10 +221,21 @@ final class ScreenshotTests: XCTestCase {
         if !switched { try note("Field-Analysis：找不到「月曆｜分析」分段控制，截圖還停在月曆") }
     }
 
-    /// 設定（兩個習慣）
+    /// 設定（兩個習慣）。2026-12-22 三頁重排：設定不是一頁了，從齒輪推進來（Route.settings），標題在導覽列
     func testSettingsMain() throws {
-        let s = try makeStore(ShotData.state(second: true), page: 2)
-        try shoot("Settings-Main", store: s) { RootView() }
+        let s = try makeStore(ShotData.state(second: true))
+        try shoot("Settings-Main", store: s) { ShotSettings() }
+    }
+
+    /// 農場當成第 0 頁（2026-12-22 三頁重排）：大標「農場」、右上角齒輪，下面是頁點
+    func testPageFarm() throws {
+        let s = try makeStore(ShotData.slimeFarm(), page: 0)
+        try shoot("Page-Farm", store: s) { RootView() }
+    }
+
+    func testPageFarmDark() throws {
+        let s = try makeStore(ShotData.slimeFarm(), page: 0)
+        try shoot("Page-Farm-Dark", store: s, dark: true) { RootView() }
     }
 
     /// 所有成就（貼紙，2026-12-13）
@@ -255,7 +266,7 @@ final class ScreenshotTests: XCTestCase {
         try shoot("Update-Card", store: s, prepare: { _ in notice.pretendUpdate() }) { RootView() }
     }
 
-    /// 「有新版本」卡片（深色）：設定頁，測試鈕按出來就是這個樣子
+    /// 「有新版本」卡片（深色）：第 2 頁（2026-12-22 起是紀錄頁；設定推進第二層時卡片不出現）
     func testUpdateCardDark() throws {
         let s = try makeStore(ShotData.state(second: true), page: 2)
         let notice = UpdateNoticeSetup.notice
@@ -280,14 +291,15 @@ final class ScreenshotTests: XCTestCase {
 
     /// 設定頁往下捲一段：「一般」那張卡最後一列是「產品更新」開關
     func testSettingsGeneral() throws {
-        let s = try makeStore(ShotData.state(second: true), page: 2)
-        try shoot("Settings-General", store: s, prepare: { root in self.scrollPage(in: root, to: 320) }) { RootView() }
+        let s = try makeStore(ShotData.state(second: true))
+        // 設定頁自己不畫大標了，少捲一段
+        try shoot("Settings-General", store: s, prepare: { root in self.scrollPage(in: root, to: 240) }) { ShotSettings() }
     }
 
     /// 設定頁捲到最下面：更新提示的測試區三顆鈕（開發版和 TestFlight 才有）
     func testSettingsBottom() throws {
-        let s = try makeStore(ShotData.state(second: true), page: 2)
-        try shoot("Settings-Bottom", store: s, prepare: { root in self.scrollPage(in: root, to: nil) }) { RootView() }
+        let s = try makeStore(ShotData.state(second: true))
+        try shoot("Settings-Bottom", store: s, prepare: { root in self.scrollPage(in: root, to: nil) }) { ShotSettings() }
     }
 
     // MARK: 手感六點（2026-12-20）
@@ -648,6 +660,16 @@ final class ScreenshotTests: XCTestCase {
         let url = try shotDir().appendingPathComponent("_notes.txt")
         let old = (try? String(contentsOf: url, encoding: .utf8)) ?? ""
         try (old + line + "\n").write(to: url, atomically: true, encoding: .utf8)
+    }
+}
+
+/// 設定：從齒輪推進去的那一頁（Route.settings）。標題列照 RootView 推進去時的樣子（小標題）
+private struct ShotSettings: View {
+    var body: some View {
+        NavigationStack {
+            RouteView(route: .settings)
+                .navigationBarTitleDisplayMode(.inline)
+        }
     }
 }
 

@@ -25,4 +25,4 @@
 
 ## 它怎麼「按住」
 
-用 `performActions` 的 `touchDown` → `wait` → `touchUp`，中心點從無障礙樹裡「按住一秒半，記一節」那個元素的 frame 算。
+用 `performActions` 的 `touchDown` → `wait` → `touchUp`，中心點從無障礙樹裡「按住一秒半，餵一顆」那個元素的 frame 算。

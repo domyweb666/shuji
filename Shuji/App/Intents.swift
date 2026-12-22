@@ -6,8 +6,8 @@ import Foundation
 /// 不開 app、不跳畫面，只回一句話。
 /// 好幾個在養時（5-01）：今天只剩一個沒記就直接記那個；兩個以上照系統的方式問要記哪個。
 struct LogNodeIntent: AppIntent {
-    static let title: LocalizedStringResource = "記一節"
-    static let description = IntentDescription("做完最小一步之後記一節。今天記過、跳過、放手測試中都不會重複記。")
+    static let title: LocalizedStringResource = "餵一顆"
+    static let description = IntentDescription("做完最小一步之後餵一顆。今天記過、跳過、放手測試中都不會重複記。")
     static let openAppWhenRun = false
 
     @Parameter(title: "習慣")
@@ -73,11 +73,11 @@ struct ShujiShortcuts: AppShortcutsProvider {
         AppShortcut(
             intent: LogNodeIntent(),
             phrases: [
-                "\(.applicationName)記一節",
-                "在\(.applicationName)記一節",
-                "用\(.applicationName)記一節",
+                "\(.applicationName)餵一顆",
+                "在\(.applicationName)餵一顆",
+                "用\(.applicationName)餵一顆",
             ],
-            shortTitle: "記一節",
+            shortTitle: "餵一顆",
             systemImageName: "leaf"
         )
     }

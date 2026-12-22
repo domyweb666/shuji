@@ -234,7 +234,7 @@ struct TodayStage: View {
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(reason.isEmpty ? "今天跳過" : "今天跳過，\(reason)")
         } else {
-            HoldButton(hint: store.state.longAbsence(today: t) ? "從這一節接上" : "做完最小一步，按住一下",
+            HoldButton(hint: store.state.longAbsence(today: t) ? "從這一顆接上" : "做完最小一步，按住一下",
                        done: doneToday,
                        back: doneToday && store.state.isReturn(t)) { feed() }
         }

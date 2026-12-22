@@ -4,6 +4,9 @@ import SwiftUI
 /// 由上到下四段，有東西才畫：在養的、畢業的、收起來的、之後想養的（後兩段在 FarmSections.swift）。
 /// 在養的與畢業的各一張大卡，兩欄，每隻腳下一小塊地，地的顏色跟著習慣類型
 struct FarmView: View {
+    /// 當成左右滑的第 0 頁（2026-12-22 三頁重排）：自己畫大標「農場」和右上角的齒輪，不用系統導覽列。
+    /// false 是推進第二層的舊畫法（Route.farm／Route.basket 留著當保險），標題交給導覽列
+    var paged: Bool = false
     @Environment(Store.self) private var store
     /// 正在問哪一隻
     @State private var asking: SlimeResident?
@@ -27,6 +30,7 @@ struct FarmView: View {
         let summary: String? = SlimeRule.farmSummary(raising: raising.count, graduated: residents.count)
         let flowers: Int = store.state.farmFlowers(today: today)
         DomyScreen {
+            if paged { header }
             if nothing {
                 DomyEmptyState(title: "你養的史萊姆都會在這裡")
             }
@@ -52,13 +56,27 @@ struct FarmView: View {
             // 加一個的小籤永遠在，四段全空的時候也能先寫下想養的
             FarmQueue()
         }
-        .navigationTitle("農場")
+        .modifier(FarmNavTitle(on: !paged))
         .sheet(item: $asking) { resident in
             ResidentAskCard(resident: resident, onDone: { asking = nil })
         }
         .sheet(item: $looking) { resident in
             PotatoSheet(potato: resident.potato)
         }
+    }
+
+    /// 當成一頁時的標題列：大標「農場」，右邊進設定的齒輪。排法跟紀錄頁（FieldView.header）一樣
+    private var header: some View {
+        HStack(spacing: Sp.s3) {
+            Text("農場")
+                .domyType(Ty.largeTitle)
+                .foregroundStyle(Theme.fg)
+                .accessibilityAddTraits(.isHeader)
+            Spacer(minLength: 0)
+            SettingsGearButton()
+        }
+        // DomyScreen 沒有標題時頂端只留 8，這裡補到 pageTop
+        .padding(.top, Theme.pageTop - Sp.s2)
     }
 
     /// 一段：小標題加下面那一塊
@@ -132,6 +150,20 @@ struct FarmView: View {
             i += 2
         }
         return out
+    }
+}
+
+/// 推進第二層才給導覽列標題；當成一頁時最外面的導覽列是藏起來的，不設
+private struct FarmNavTitle: ViewModifier {
+    var on: Bool
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if on {
+            content.navigationTitle("農場")
+        } else {
+            content
+        }
     }
 }
 

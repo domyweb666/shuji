@@ -544,7 +544,7 @@ struct HoldButton: View {
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(done ? (back ? "接回來了，今天記好了" : "今天記好了") : "按住一秒半，記一節")
+        .accessibilityLabel(done ? (back ? "接回來了，今天記好了" : "今天記好了") : "按住一秒半，餵一顆")
         .accessibilityValue(done ? "明天見" : "")
         .accessibilityHint(done ? "" : hint)
         .accessibilityAddTraits(done ? [] : .isButton)

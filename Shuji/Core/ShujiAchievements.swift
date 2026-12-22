@@ -5,14 +5,14 @@ import Foundation
 enum ShujiAchievements {
     static let all: [VeggieAchievement] = [
         // 一節一節：所有習慣加起來記了幾節
-        .init(id: "node1", title: "第一節", detail: "記下第一節", icon: "leaf", group: "一節一節"),
-        .init(id: "node7", title: "七節", detail: "累積記 7 節", icon: "leaf.fill", group: "一節一節"),
-        .init(id: "node30", title: "三十節", detail: "累積記 30 節", icon: "camera.macro", group: "一節一節"),
-        .init(id: "node66", title: "六十六節", detail: "累積記 66 節", icon: "tree", group: "一節一節"),
-        .init(id: "node100", title: "一百節", detail: "累積記 100 節", icon: "tree.fill", group: "一節一節"),
-        .init(id: "node365", title: "一整年的份", detail: "累積記 365 節", icon: "sun.max.fill", group: "一節一節"),
+        .init(id: "node1", title: "第一顆", detail: "餵了第一顆", icon: "leaf", group: "一顆一顆"),
+        .init(id: "node7", title: "七顆", detail: "累積餵 7 顆", icon: "leaf.fill", group: "一顆一顆"),
+        .init(id: "node30", title: "三十顆", detail: "累積餵 30 顆", icon: "camera.macro", group: "一顆一顆"),
+        .init(id: "node66", title: "六十六顆", detail: "累積餵 66 顆", icon: "tree", group: "一顆一顆"),
+        .init(id: "node100", title: "一百顆", detail: "累積餵 100 顆", icon: "tree.fill", group: "一顆一顆"),
+        .init(id: "node365", title: "一整年的份", detail: "累積餵 365 顆", icon: "sun.max.fill", group: "一顆一顆"),
         // 回來：斷了又接上
-        .init(id: "return1", title: "接回來了", detail: "斷了之後回來記一節", icon: "arrow.uturn.backward", group: "回來"),
+        .init(id: "return1", title: "接回來了", detail: "斷了之後回來餵一顆", icon: "arrow.uturn.backward", group: "回來"),
         .init(id: "return5", title: "常回來的人", detail: "回來過 5 次", icon: "arrow.triangle.2.circlepath", group: "回來"),
         .init(id: "skipReason", title: "照顧自己", detail: "跳過一天，說了理由", icon: "hand.raised", group: "回來"),
         // 田：習慣長得怎樣
@@ -28,7 +28,7 @@ enum ShujiAchievements {
 
     /// 成就頁分組標題旁邊的小字
     static let groupNotes: [String: String] = [
-        "一節一節": "記了幾節",
+        "一顆一顆": "餵了幾顆",
         "回來": "斷了又接上",
         "田": "習慣長得怎樣",
         "養成了": "長好的習慣",

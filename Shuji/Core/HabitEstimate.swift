@@ -82,7 +82,7 @@ struct FieldEstimate: Equatable {
     var stageNote: String {
         switch stage {
         case 0: return "頭一週只求每天出現，做多少不重要。"
-        case 1: return "開始會有忘記的日子，漏了就從下一節接上，不用補。"
+        case 1: return "開始會有忘記的日子，漏了就從下一顆接上，不用補。"
         case 2: return "開始比較不用想了。留意哪個時機最常卡住，換掉它。"
         case 3: return "快變成自動的了。試試看不靠提醒，時機一到會不會自己做。"
         default: return "預計的天數走完了。之後開始四問的分數會說它長好了沒。"
@@ -91,14 +91,14 @@ struct FieldEstimate: Equatable {
 
     /// 最近的速度：一句話
     var paceNote: String {
-        guard recentDays > 0 else { return "今天是第一天，從這一節開始算。" }
+        guard recentDays > 0 else { return "今天是第一天，從這一顆開始算。" }
         let rate = Double(recentDone) / Double(recentDays)
         let head = "最近 \(recentDays) 天記了 \(recentDone) 天"
         switch rate {
         case 0.85...: return "\(head)，很穩。"
         case 0.5..<0.85: return "\(head)，大部分的日子都有出現。"
         case 0.01..<0.5: return "\(head)。少的時候，最小一步可以再小一點。"
-        default: return "\(head)。從今天這一節接上就好。"
+        default: return "\(head)。從今天這一顆接上就好。"
         }
     }
 }

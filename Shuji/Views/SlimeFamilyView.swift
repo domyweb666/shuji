@@ -22,7 +22,11 @@ struct SlimeFamilyView: View {
             nextEgg
             // 有畢業的住在農場才有入口
             if !store.state.slimeResidents(today: store.today).isEmpty {
-                DomyButton("去農場", variant: .secondary) { store.route.append(.farm) }
+                // 農場是第 0 頁（2026-12-22 三頁重排）：收掉第二層、滑過去，不再多推一層
+                DomyButton("去農場", variant: .secondary) {
+                    store.route = []
+                    store.page = 0
+                }
             }
         }
         .navigationTitle("家譜")

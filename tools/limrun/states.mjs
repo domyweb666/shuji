@@ -11,7 +11,7 @@ const SP = process.argv[3], OUT = join(SP, 'shots'); mkdirSync(OUT, { recursive:
 const only = process.argv[4] ? process.argv[4].split(',') : null;
 const want = n => !only || only.includes(n);
 const apiKey = process.env.LIM_API_KEY ?? readFileSync(join(process.env.USERPROFILE, '.lim', 'config.yaml'), 'utf8').match(/api-key:\s*(\S+)/)[1];
-const BUNDLE = 'org.domyweb.shuji', HOLD = '按住一秒半，記一節';
+const BUNDLE = 'org.domyweb.shuji', HOLD = '按住一秒半，餵一顆';
 const lim = new Limrun({ apiKey }); const t0 = Date.now();
 const log = (...a) => console.log(((Date.now() - t0) / 1000).toFixed(1) + 's', ...a);
 const sleep = ms => new Promise(r => setTimeout(r, ms));

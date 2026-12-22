@@ -32,6 +32,8 @@ enum Route: Hashable {
     case slimeFamily
     /// 畢業的史萊姆住的農場（2026-12-22）
     case farm
+    /// 設定（2026-12-22 三頁重排：設定不再是一頁，從農場、紀錄右上角的齒輪推進來）
+    case settings
 }
 
 /// 整個 app 唯一的狀態容器。動作都在這裡，畫面只負責畫。
@@ -41,7 +43,7 @@ enum Route: Hashable {
 @Observable
 final class Store {
     var state: AppState
-    /// 0 田、1 今天、2 設定
+    /// 0 農場、1 今天、2 紀錄（2026-12-22 三頁重排；設定改成 Route.settings）。沒有存檔，每次打開都停在今天
     var page: Int = 1 {
         didSet { if page != oldValue { route = [] } }
     }
@@ -340,7 +342,7 @@ final class Store {
         addRecord(.done, day: day, source: .backfill)
         vineGrow = false
         save()
-        show("昨天那一節補上了。")
+        show("昨天那一顆補上了。")
     }
 
     func leaveToday(reason: String) { skip(day: today, reason: reason) }
@@ -378,7 +380,7 @@ final class Store {
     func undoToday() {
         let struck = strike(today)
         guard struck.contains(where: { $0.kind == .done }) else { return }
-        show("撤掉這一節了", icon: "arrow.uturn.backward", action: "還原") { [weak self] in self?.restore(struck) }
+        show("撤掉這一顆了", icon: "arrow.uturn.backward", action: "還原") { [weak self] in self?.restore(struck) }
     }
 
     /// 標記，不刪（原則 3）。回傳撤掉的那幾筆（撤掉之前的樣子）
@@ -755,11 +757,11 @@ final class Store {
 
     // MARK: 設定
 
-    /// 從今天、田、這週的田過來改開關句：切到設定，直接推進開關句那頁
+    /// 從今天、田、這週的田過來改開關句：先推設定、再推開關句那頁（返回會先到設定，再回原本那一頁）。
+    /// 設定不是一頁了（2026-12-22），所以不換頁
     func openSentence(_ target: SettingsTarget?) {
         settingsTarget = target
-        page = 2
-        route = [.sentence]
+        route = [.settings, .sentence]
     }
 
     /// 改開關句：每個改到的欄位留一筆改版（原值、新值、從哪裡改）

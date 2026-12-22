@@ -2,7 +2,7 @@ import SwiftUI
 import UIKit
 import VeggieKit
 
-/// 三頁：田｜今天｜設定，左右滑換頁，下面沒有分頁列（多米 2026-12-13：「不用下面選單了，改用左右滑」）。
+/// 三頁：農場｜今天｜紀錄（2026-12-22 重排，設定收到農場、紀錄右上角的齒輪），左右滑換頁，下面沒有分頁列（多米 2026-12-13：「不用下面選單了，改用左右滑」）。
 /// 最下面只留三個小點告訴你在第幾頁。
 /// 從沒種過（第一次用）才是整頁的首次設定；收起最後一個之後三頁照舊在，今天頁換成空狀態（03 第 1 項）。
 struct RootView: View {
@@ -16,7 +16,7 @@ struct RootView: View {
     private static let minute = Timer.publish(every: 60, on: .main, in: .common).autoconnect()
 
     /// 三頁的名字（小點的讀屏用）
-    private static let pageNames = ["田", "今天", "設定"]
+    private static let pageNames: [String] = ["農場", "今天", "紀錄"]
 
     /// 頁點在不在：第一次用（首次設定）和推進第二層時不在
     private var dotsShown: Bool { !store.state.isFirstRun && store.route.isEmpty }
@@ -122,9 +122,9 @@ struct RootView: View {
     private func pager(page: Binding<Int>) -> some View {
         ScrollView(.horizontal) {
             HStack(spacing: 0) {
-                pageBox(0, page.wrappedValue) { FieldView() }
+                pageBox(0, page.wrappedValue) { FarmView(paged: true) }
                 pageBox(1, page.wrappedValue) { TodayView() }
-                pageBox(2, page.wrappedValue) { SettingsView() }
+                pageBox(2, page.wrappedValue) { FieldView() }
             }
             .scrollTargetLayout()
         }
@@ -206,7 +206,8 @@ struct RouteView: View {
     var body: some View {
         switch route {
         case .sentence: SentenceView()
-        // 原本的「全部習慣」收進農場了（2026-12-22 第二批）。Route.basket 留著，畫的是同一頁
+        // 原本的「全部習慣」收進農場了（2026-12-22 第二批）。Route.basket 留著，畫的是同一頁。
+        // 農場現在是第 0 頁，沒有地方再推 .basket／.farm 了，這兩個留著當保險
         case .basket: FarmView()
         case .family: VeggieFamilyView(config: .shuji)
         case .skipReasons: SkipReasonsView().navigationTitle("跳過的理由")
@@ -215,6 +216,7 @@ struct RouteView: View {
         case .nursery: NurseryView()
         case .slimeFamily: SlimeFamilyView()
         case .farm: FarmView()
+        case .settings: SettingsView().navigationTitle("設定")
         case .support:
             // 走 route 推進來，頁點才會藏起來（對話頁最下面是輸入列）；這款 app 沒有浮動分頁列，onChatVisible 不用接
             if let chat = SupportChatSetup.config {

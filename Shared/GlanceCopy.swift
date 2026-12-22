@@ -18,17 +18,17 @@ enum GlanceCopy {
     }
 
     static let table: [ID: String] = [
-        .todaySub: "{date} · 第 {n} 節",
+        .todaySub: "{date} · 第 {n} 顆",
         .todaySubFirst: "{date}",
-        .widgetDone: "今天記了 · 第 {n} 節",
-        .widgetNone: "今天還沒記 · 已長 {n} 節",
+        .widgetDone: "今天記了 · 第 {n} 顆",
+        .widgetNone: "今天還沒記 · 已吃 {n} 顆",
         .widgetNoneFirst: "今天還沒記",
         .widgetLeave: "今天跳過",
         .widgetLetGo: "放手測試中，不用記",
         .widgetDug: "挖出來了，種下一個",
         .widgetEmpty: "還沒種東西",
-        .siriDone: "記好了。{floor}，第 {n} 節。",
-        .siriReturn: "回來了。{floor}，第 {n} 節。",
+        .siriDone: "記好了。{floor}，第 {n} 顆。",
+        .siriReturn: "回來了。{floor}，第 {n} 顆。",
     ]
 
     static func t(_ id: ID, _ args: [String: String] = [:]) -> String {

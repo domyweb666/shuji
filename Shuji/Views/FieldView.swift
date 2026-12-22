@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 紀錄（原本叫「田」，2026-12-13 多米改名）：大標「紀錄」、右邊獎盃和「全部習慣」膠囊；下面一條系統分段控制「月曆｜分析」。
+/// 紀錄（原本叫「田」，2026-12-13 多米改名）：大標「紀錄」、右邊獎盃和進設定的齒輪（2026-12-22 三頁重排，這頁排第 2 頁）；下面一條系統分段控制「月曆｜分析」。
 /// 月曆照方向 A 整理版：預計縮成一條，月格和三個數字放同一張卡，點日子跳小卡（補記昨天、復原都在小卡裡）。
 /// 分析照方向 B 一張大圖：每週做了幾天的直條和三個數字，再兩張小圖（星期幾、幾點做）。
 /// 三頁左右滑換頁，這頁裡面不能再有橫滑的東西（會搶手勢）：看過的週報改成直排的列，放在分析下面。
@@ -73,7 +73,8 @@ struct FieldView: View {
                     .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 0)
                 achievementButton
-                allHabitsButton
+                // 原本這裡是「農場 N」膠囊；農場變成第 0 頁了（2026-12-22 三頁重排），換成進設定的齒輪
+                SettingsGearButton()
             }
             // 兩個以上習慣才寫是哪一個
             if let name = store.state.fieldHabitName {
@@ -87,7 +88,7 @@ struct FieldView: View {
         .padding(.top, Theme.pageTop - Sp.s2)
     }
 
-    /// 成就：圓的小鈕，在「農場」左邊
+    /// 成就：圓的小鈕，在齒輪左邊
     private var achievementButton: some View {
         Button { store.route = [.achievements] } label: {
             Image(systemName: "trophy")
@@ -99,27 +100,6 @@ struct FieldView: View {
         }
         .buttonStyle(DomyPressStyle())
         .accessibilityLabel("成就，解鎖了 \(store.achievements.count) 個")
-    }
-
-    /// 進農場（原本的「全部習慣」收進去了，2026-12-22）：在養的、畢業的、收起來的、排隊的都在裡面。
-    /// 數字照舊是畢業的、收起來的、排隊的三種加起來，0 就不寫
-    private var allHabitsButton: some View {
-        let n = store.state.allHabitsCount
-        let title: String = n > 0 ? "農場 \(n)" : "農場"
-        let spoken: String = n > 0 ? "農場，\(n) 個" : "農場"
-        return Button { store.route = [.farm] } label: {
-            Text(title)
-                .domyType(Ty.callout)
-                .fontWeight(.semibold)
-                .monospacedDigit()
-                .foregroundStyle(Theme.strong)
-                .padding(.horizontal, Sp.s4)
-                .frame(minHeight: Sz.touch)
-                .background(Theme.surface, in: Capsule())
-                .contentShape(Capsule())
-        }
-        .buttonStyle(DomyPressStyle())
-        .accessibilityLabel(spoken)
     }
 
     // MARK: 月曆（方向 A 整理版）

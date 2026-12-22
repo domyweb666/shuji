@@ -66,6 +66,8 @@ struct ReplanView: View {
 
     var body: some View {
         PlantFlow(onExit: { dismiss() }, onDone: {
+            // 設定在第二層（2026-12-22）：本來就在今天頁時換頁不會收掉第二層，自己收
+            store.route = []
             store.page = 1
             dismiss()
         })
@@ -82,6 +84,7 @@ struct AddHabitView: View {
 
     var body: some View {
         PlantFlow(onExit: { dismiss() }, onDone: {
+            store.route = []
             store.page = 1
             dismiss()
         })

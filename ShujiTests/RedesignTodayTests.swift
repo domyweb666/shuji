@@ -94,7 +94,7 @@ final class RedesignTodayTests: XCTestCase {
         let original = s.state.activeRecords.last!
         s.undoToday()
         XCTAssertNil(s.state.log(on: s.today))
-        XCTAssertEqual(s.toast, "撤掉這一節了")
+        XCTAssertEqual(s.toast, "撤掉這一顆了")
         XCTAssertEqual(s.toastAction, "還原")
         s.tapToastAction()
         let back = s.state.activeRecords.last!
