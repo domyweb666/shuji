@@ -74,7 +74,7 @@ final class FieldReportTests: XCTestCase {
         var p = everyDay()
         XCTAssertEqual(p.cards.week?.answer, "6 天，平常 7 天", "今天還沒記")
         p.done(T)
-        XCTAssertEqual(p.s.fieldCards(today: T.adding(1)).week?.answer, "這週還沒記", "新的一週第一天不寫 0")
+        XCTAssertEqual(p.s.fieldCards(today: T.adding(1)).week?.answer, "這週還沒餵", "新的一週第一天不寫 0")
     }
 
     /// 這週還沒過完只講到現在幾天，回顧日當天才跟平常比
@@ -237,9 +237,9 @@ final class FieldReportTests: XCTestCase {
 
     func testMonthDaySpoken() {
         let m = november().s.monthReport(today: T, back: 0)!
-        XCTAssertEqual(m.days[21].spoken(today: T), "11月22日 星期日，今天，還沒記")
+        XCTAssertEqual(m.days[21].spoken(today: T), "11月22日 星期日，今天，還沒餵")
         XCTAssertEqual(m.days[3].spoken(today: T), "11月4日 星期三，回來")
-        XCTAssertEqual(m.days[2].spoken(today: T), "11月3日 星期二，沒記")
+        XCTAssertEqual(m.days[2].spoken(today: T), "11月3日 星期二，沒餵")
         XCTAssertEqual(m.days[10].spoken(today: T), "11月11日 星期三，放手測試")
         XCTAssertEqual(m.days[0].spoken(today: T), "11月1日 星期日", "種下之前只念日期")
         XCTAssertEqual(m.days[25].spoken(today: T), "11月26日 星期四")
@@ -248,11 +248,11 @@ final class FieldReportTests: XCTestCase {
     func testDayCard() {
         let p = november()
         let d = { (n: Int) in DayKey(year: 2026, month: 11, day: n) }
-        XCTAssertEqual(p.s.dayCard(T, today: T, editable: true), DayCard(title: "今天", status: "還沒記", action: .goToday))
-        XCTAssertEqual(p.s.dayCard(d(21), today: T, editable: true), DayCard(title: "昨天", status: "記了", action: .undo))
-        XCTAssertEqual(p.s.dayCard(d(3), today: d(4), editable: true), DayCard(title: "昨天", status: "沒記", action: .answer),
+        XCTAssertEqual(p.s.dayCard(T, today: T, editable: true), DayCard(title: "今天", status: "還沒餵", action: .goToday))
+        XCTAssertEqual(p.s.dayCard(d(21), today: T, editable: true), DayCard(title: "昨天", status: "餵了", action: .undo))
+        XCTAssertEqual(p.s.dayCard(d(3), today: d(4), editable: true), DayCard(title: "昨天", status: "沒餵", action: .answer),
                        "昨天沒記：跳過、有做")
-        XCTAssertEqual(p.s.dayCard(d(3), today: T, editable: false), DayCard(title: "11月3日 星期二", status: "沒記", action: .none),
+        XCTAssertEqual(p.s.dayCard(d(3), today: T, editable: false), DayCard(title: "11月3日 星期二", status: "沒餵", action: .none),
                        "前天以前只寫狀態")
         XCTAssertEqual(p.s.dayCard(d(5), today: T, editable: false).status, "跳過，出門")
         XCTAssertEqual(p.s.dayCard(d(4), today: T, editable: false).status, "回來")

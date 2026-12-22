@@ -335,7 +335,7 @@ private struct FarmCell: View {
     var onLook: () -> Void
 
     private var canAsk: Bool { resident.due && !resident.waiting }
-    private var status: String { resident.waiting ? "等著重新種" : resident.stay }
+    private var status: String { resident.waiting ? "等著重新養" : resident.stay }
     private var name: String { resident.slime.look.kind.name }
 
     /// 「仙草，早睡，住了 5 個月」
@@ -418,7 +418,7 @@ struct ResidentAskCard: View {
                 .accessibilityAddTraits(.isHeader)
             VStack(spacing: Sp.s2) {
                 DomyButton("還在，跟平常一樣") { answer(true) }
-                DomyButton("最近掉了，想重新種", variant: .secondary) { answer(false) }
+                DomyButton("最近掉了，想重新養", variant: .secondary) { answer(false) }
             }
         }
     }

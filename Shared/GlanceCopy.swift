@@ -20,14 +20,14 @@ enum GlanceCopy {
     static let table: [ID: String] = [
         .todaySub: "{date} · 第 {n} 顆",
         .todaySubFirst: "{date}",
-        .widgetDone: "今天記了 · 第 {n} 顆",
-        .widgetNone: "今天還沒記 · 已吃 {n} 顆",
-        .widgetNoneFirst: "今天還沒記",
+        .widgetDone: "今天餵了 · 第 {n} 顆",
+        .widgetNone: "今天還沒餵 · 已吃 {n} 顆",
+        .widgetNoneFirst: "今天還沒餵",
         .widgetLeave: "今天跳過",
         .widgetLetGo: "放手測試中，不用記",
-        .widgetDug: "挖出來了，種下一個",
-        .widgetEmpty: "還沒種東西",
-        .siriDone: "記好了。{floor}，第 {n} 顆。",
+        .widgetDug: "畢業了，養下一個",
+        .widgetEmpty: "還沒開始養",
+        .siriDone: "餵好了。{floor}，第 {n} 顆。",
         .siriReturn: "回來了。{floor}，第 {n} 顆。",
     ]
 

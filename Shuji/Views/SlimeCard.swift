@@ -47,7 +47,7 @@ struct SlimeHeirTags: View {
 
     var body: some View {
         WrapChips(spacing: Sp.s2) {
-            if second { tag("二次發芽") }
+            if second { tag("第二次孵") }
             ForEach(Array(list.enumerated()), id: \.offset) { _, item in
                 tag("\(item.trait.label)・來自 \(item.from)")
             }

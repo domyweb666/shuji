@@ -655,13 +655,13 @@ struct PaywallSheet: View {
             .frame(maxWidth: .infinity)
             .padding(.vertical, Sp.s4)
             .background(Theme.tint, in: RoundedRectangle(cornerRadius: Rd.xl, style: .continuous))
-            SheetNote("一次買斷，不訂閱。按住餵一顆、這週的田這些一直免費。AI 幫忙想用點數，跟完整版分開。")
+            SheetNote("一次買斷，不訂閱。按住餵一顆、這週的週報這些一直免費。AI 幫忙想用點數，跟完整版分開。")
             Card {
                 feature("square.grid.2x2", "更多習慣格", "同時養到 \(Store.fullHabits) 個習慣（免費 \(Store.freeHabits) 個）")
                 RowSep()
                 feature("leaf", "季稽核", "一季一次，選維持、加量、換情境或退場")
                 RowSep()
-                feature("rectangle.on.rectangle", "小工具", "桌面和鎖定畫面看得到你的習慣、今天記了沒")
+                feature("rectangle.on.rectangle", "小工具", "桌面和鎖定畫面看得到你的習慣、今天餵了沒")
             }
             if purchases.isFull {
                 DomyInfoStrip(text: "這台裝置已經是完整版了。")

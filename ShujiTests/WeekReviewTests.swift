@@ -224,7 +224,7 @@ final class WeekReviewTests: XCTestCase {
         XCTAssertEqual(weeks.map(\.end), [T, T.adding(-7), T.adding(-14)], "最新的在最左；同一週只一張；別的習慣、還沒到的不算")
         XCTAssertEqual(weeks.map(\.number), [7, 6, 5])
         XCTAssertEqual(weeks[0].done, 5)
-        XCTAssertEqual(weeks[0].spoken, "第 7 週，記了 5 天")
+        XCTAssertEqual(weeks[0].spoken, "第 7 週，餵了 5 天")
         XCTAssertEqual(weeks[0].leaves, s.ledger(today: T).weekLeaves(end: T), "卡上的藤跟週報同一份")
     }
 

@@ -72,7 +72,7 @@ enum SlimeTrait: Equatable, Codable {
         case .home: return "在家做的"
         case .road: return "在路上做的"
         case .work: return "在公司做的"
-        case .quick: return days.map { "\($0) 天就長好" } ?? "很快就長好"
+        case .quick: return days.map { "\($0) 天就養成" } ?? "很快就養成"
         case .steady: return days.map { "養了 \($0) 天" } ?? "慢慢養大的"
         }
     }

@@ -225,7 +225,7 @@ final class SlimeTests: XCTestCase {
             XCTAssertEqual(p?.days, days, "挖出來之後天數不再長")
             XCTAssertEqual(p?.own.last, trait)
         }
-        XCTAssertEqual(SlimeTrait.quick.why(days: 56), "56 天就長好")
+        XCTAssertEqual(SlimeTrait.quick.why(days: 56), "56 天就養成")
         XCTAssertEqual(SlimeTrait.steady.why(days: 120), "養了 120 天")
     }
 

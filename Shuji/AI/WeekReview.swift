@@ -237,7 +237,7 @@ enum WeekWords {
             let names = leaves.filter { $0.kind == kind }.map { $0.day.weekName }
             return names.isEmpty ? nil : "星期\(names.joined(separator: "、"))\(verb)"
         }
-        return parts.isEmpty ? "這週沒有葉子。" : parts.joined(separator: "，") + "。"
+        return parts.isEmpty ? "這週還沒有紀錄。" : parts.joined(separator: "，") + "。"
     }
 }
 
@@ -253,7 +253,7 @@ struct ReviewedWeek: Equatable, Identifiable {
     var id: String { end.string }
     var done: Int { leaves.filter(\.grown).count }
     /// 讀屏念的一句
-    var spoken: String { "第 \(number) 週，記了 \(done) 天" }
+    var spoken: String { "第 \(number) 週，餵了 \(done) 天" }
 }
 
 extension AppState {

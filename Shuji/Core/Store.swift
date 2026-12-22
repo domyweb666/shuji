@@ -301,7 +301,7 @@ final class Store {
         state.nextGene = nil
         if let i = state.queue.firstIndex(of: floor) { state.queue.remove(at: i) }
         save()
-        show("種下去了。做完最小一步，就按住。")
+        show("開始養了。做完最小一步，就按住。")
     }
 
     // MARK: 記
@@ -440,13 +440,13 @@ final class Store {
             picked = open.first?.id ?? current
         }
         guard let id = picked, let h = state.growing.first(where: { $0.id == id }) else {
-            return "還沒種東西。先打開薯記種一個。"
+            return "還沒開始養。先打開薯記養一個。"
         }
         let v = state.viewing(id)
-        if v.justDug != nil { return "剛挖出來了。先打開薯記種下一個。" }
+        if v.justDug != nil { return "牠剛畢業了。先打開薯記養下一個。" }
         if v.letgo != nil { return "放手測試中，照常做就好，不用記。" }
         if let log = v.log(on: t) {
-            return log.t == .leave ? "今天跳過了。" : "今天已經記過了。"
+            return log.t == .leave ? "今天跳過了。" : "今天已經餵過了。"
         }
         addRecord(.done, day: t, source: .shortcut, habit: id)
         let after = state.viewing(id)
@@ -600,7 +600,7 @@ final class Store {
         state.checks.append(BasketCheck(id: makeID("chk"), potato: p.key, day: today, still: still, at: st.at, tz: st.tz))
         if state.faded(p) || (resident && !still), !state.queue.contains(p.floor) {
             state.queue.insert(p.floor, at: 0)
-            show("排到下一個種。")
+            show("排到下一個養。")
         }
         save()
     }
@@ -611,7 +611,7 @@ final class Store {
     func dig() {
         let t = today
         guard let h = state.habit else { return }
-        writeBackup(tag: "挖地瓜")
+        writeBackup(tag: "畢業")
         let st = state.stats(today: t)
         let p = Potato(floor: h.floor, trigger: h.trigger, nodes: st.nodes, ret: st.ret,
                        days: DayKey.days(from: h.planted, to: t) + 1, planted: h.planted, dug: t,
@@ -693,7 +693,7 @@ final class Store {
         vineGrow = false
         lastShelve = ShelveUndo(habit: h, addedToPast: added, markID: markID, trials: trials)
         save()
-        show("收進全部習慣了", icon: "tray.and.arrow.down", action: "復原") { [weak self] in self?.undoShelve() }
+        show("收進農場了", icon: "tray.and.arrow.down", action: "復原") { [weak self] in self?.undoShelve() }
     }
 
     /// 提示條「復原」：剛收起的那個回到現在看的，換上來的那個放回一起養的最前面
@@ -737,7 +737,7 @@ final class Store {
         }
         state.queue.insert(floor, at: 0)
         save()
-        show("排到下一個種。")
+        show("排到下一個養。")
     }
 
     /// 種回來：同一句、同一個時機重新種。現在種著的收起來，跟一般換習慣一樣，紀錄都留著
@@ -937,7 +937,7 @@ final class Store {
         state.ensureSlimes()
         save()
         page = 1
-        show("載入示範資料：種了 45 天。")
+        show("載入示範資料：養了 45 天。")
     }
 
     // MARK: 提示

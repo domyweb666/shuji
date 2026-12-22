@@ -21,7 +21,7 @@ extension AppState {
     private static let estimateMinRate = 0.4
     private static let estimateWindow = 14
 
-    /// 走到哪：記了幾天／預估幾天。沒有預估天數（舊的習慣）是 nil
+    /// 走到哪：餵了幾天／預估幾天。沒有預估天數（舊的習慣）是 nil
     func estimateProgress(today: DayKey) -> (done: Int, total: Int)? {
         guard let total = habit?.estimatedDays else { return nil }
         return (doneKeys.filter { $0 <= today }.count, total)
@@ -51,7 +51,7 @@ extension AppState {
 struct FieldEstimate: Equatable {
     /// 種下去的第幾天（種的那天是第 1 天）
     var dayNumber: Int
-    /// 記了幾節
+    /// 餵了幾節
     var done: Int
     /// 預計幾節養成
     var total: Int
@@ -59,7 +59,7 @@ struct FieldEstimate: Equatable {
     var guessed: Bool
     /// 照最近速度大概哪天走完；走完了是 nil
     var finish: DayKey?
-    /// 最近 14 天（不含今天）記了幾天、看了幾天
+    /// 最近 14 天（不含今天）餵了幾天、看了幾天
     var recentDone: Int
     var recentDays: Int
 
@@ -76,16 +76,16 @@ struct FieldEstimate: Equatable {
         }
     }
 
-    var stageName: String { ["剛種下去", "紮根中", "長藤中", "快長好了", "走完預計"][stage] }
+    var stageName: String { ["剛開始養", "還很小", "長大中", "快養成了", "走完預計"][stage] }
 
     /// 這一段的分析：現在這時候在意什麼
     var stageNote: String {
         switch stage {
         case 0: return "頭一週只求每天出現，做多少不重要。"
-        case 1: return "開始會有忘記的日子，漏了就從下一顆接上，不用補。"
+        case 1: return "開始會有忘記的日子，漏了就從下一顆再開始，不用補。"
         case 2: return "開始比較不用想了。留意哪個時機最常卡住，換掉它。"
         case 3: return "快變成自動的了。試試看不靠提醒，時機一到會不會自己做。"
-        default: return "預計的天數走完了。之後開始四問的分數會說它長好了沒。"
+        default: return "預計的天數走完了。之後開始四問的分數會說它養成了沒。"
         }
     }
 
@@ -93,12 +93,12 @@ struct FieldEstimate: Equatable {
     var paceNote: String {
         guard recentDays > 0 else { return "今天是第一天，從這一顆開始算。" }
         let rate = Double(recentDone) / Double(recentDays)
-        let head = "最近 \(recentDays) 天記了 \(recentDone) 天"
+        let head = "最近 \(recentDays) 天餵了 \(recentDone) 天"
         switch rate {
         case 0.85...: return "\(head)，很穩。"
         case 0.5..<0.85: return "\(head)，大部分的日子都有出現。"
         case 0.01..<0.5: return "\(head)。少的時候，最小一步可以再小一點。"
-        default: return "\(head)。從今天這一顆接上就好。"
+        default: return "\(head)。從今天這一顆再開始就好。"
         }
     }
 }

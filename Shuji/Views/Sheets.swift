@@ -261,9 +261,9 @@ struct DaySheet: View {
     private var status: String {
         guard let log else {
             if store.state.ledger(today: store.today).isLetGo(day) { return "放手測試" }
-            return isToday ? "還沒記" : "沒記"
+            return isToday ? "還沒餵" : "沒餵"
         }
-        if log.t == .done { return "記了" }
+        if log.t == .done { return "餵了" }
         let reason = log.reason ?? ""
         return reason.isEmpty ? "跳過" : "跳過，\(reason)"
     }
@@ -532,11 +532,11 @@ struct PotatoSheet: View {
             Card {
                 RowLabel(text: "時機", value: potato.trigger)
                 RowSep()
-                RowLabel(text: "根", value: "\(potato.nodes) 條")
+                RowLabel(text: "吃了", value: "\(potato.nodes) 顆")
                 RowSep()
                 RowLabel(text: "回來", value: "\(potato.ret) 次")
                 RowSep()
-                RowLabel(text: "種了", value: "\(potato.planted.short) – \(potato.dug.short)")
+                RowLabel(text: "養了", value: "\(potato.planted.short) – \(potato.dug.short)")
             }
         }
     }
@@ -558,10 +558,10 @@ struct UnfinishedSheet: View {
                 RowSep()
                 RowLabel(text: "做了", value: "\(item.done) 天")
                 RowSep()
-                RowLabel(text: "種了", value: "\(item.habit.planted.short) – \(item.end.short)")
+                RowLabel(text: "養了", value: "\(item.habit.planted.short) – \(item.end.short)")
             }
             VStack(spacing: Sp.s2) {
-                DomyButton("現在種回來") {
+                DomyButton("現在養回來") {
                     // 還有位子就一起養，不用問；滿了才問要不要換掉現在的
                     if store.state.habit == nil || store.canAddHabit { replant() } else { confirmReplant = true }
                 }
@@ -571,11 +571,11 @@ struct UnfinishedSheet: View {
                 }
             }
         }
-        .alert("換掉現在種的？", isPresented: $confirmReplant) {
+        .alert("換掉現在養的？", isPresented: $confirmReplant) {
             Button("取消", role: .cancel) {}
-            Button("種回來") { replant() }
+            Button("養回來") { replant() }
         } message: {
-            Text("「\(store.state.habit?.floor ?? "")」會收進種到一半的，紀錄都留著。")
+            Text("「\(store.state.habit?.floor ?? "")」會先收起來，紀錄都留著。")
         }
     }
 

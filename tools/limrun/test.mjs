@@ -211,12 +211,12 @@ try {
   // 短按不該記；按住一秒半才記
   const f = await frameOf(HOLD);
   if (f) { await c.tap(f.x + f.width / 2, f.y + f.height / 2); await sleep(900); }
-  check('短按一下不會記', !(await has('今天記好了')));
+  check('短按一下不會記', !(await has('今天餵過了')));
   await hold(1800);
   await sleep(1400);
   await shot('06-after-hold');
   await dump('after-hold');
-  check('按住一秒半後變成「今天記好了」', await has('今天記好了'));
+  check('按住一秒半後變成「今天餵過了」', await has('今天餵過了'));
   check('顆數變 1', await has('第 1 顆'));
 
   // 復原今天，再按住時手指滑開 15 點也要算
@@ -227,7 +227,7 @@ try {
   await hold(1800, 15);
   await sleep(1400);
   await shot('09-hold-with-drift');
-  check('按住時手指滑開 15 點仍記得到', await has('今天記好了'));
+  check('按住時手指滑開 15 點仍記得到', await has('今天餵過了'));
 
   // 三頁橫排：點小點與滑頁
   await goPage('紀錄');
@@ -276,7 +276,7 @@ try {
     await hold(1800);
     await sleep(1400);
     await shot('17-next-day-done');
-    check('往後一天按住記得到', await has('今天記好了'));
+    check('往後一天按住記得到', await has('今天餵過了'));
   } else {
     check('往後一天後主畫面有按住鈕', false, '沒看到按住鈕，看 16-next-day.jpg');
   }

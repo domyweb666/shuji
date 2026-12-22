@@ -7,7 +7,7 @@ import Foundation
 /// 好幾個在養時（5-01）：今天只剩一個沒記就直接記那個；兩個以上照系統的方式問要記哪個。
 struct LogNodeIntent: AppIntent {
     static let title: LocalizedStringResource = "餵一顆"
-    static let description = IntentDescription("做完最小一步之後餵一顆。今天記過、跳過、放手測試中都不會重複記。")
+    static let description = IntentDescription("做完最小一步之後餵一顆。今天餵過、跳過、放手測試中都不會重複餵。")
     static let openAppWhenRun = false
 
     @Parameter(title: "習慣")
@@ -23,7 +23,7 @@ struct LogNodeIntent: AppIntent {
             if open.count > 1 {
                 // 參數是可選的：系統的簽名不管是收 [HabitEntity?] 還是 [HabitEntity]，這樣寫都對得上
                 let picked: HabitEntity? = try await $habit.requestDisambiguation(among: open,
-                                                                                  dialog: IntentDialog("要記哪個？"))
+                                                                                  dialog: IntentDialog("要餵哪個？"))
                 id = picked?.id
             }
         }

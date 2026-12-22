@@ -93,7 +93,7 @@ private struct SlimeFamilyCard: View {
 
     private var spoken: String {
         var parts = [heading, slime.title, slime.look.stage.label]
-        if slime.second { parts.append("二次發芽") }
+        if slime.second { parts.append("第二次孵") }
         parts += slime.look.traits.map(\.label)
         return parts.joined(separator: "，")
     }
@@ -145,7 +145,7 @@ private struct SlimeFamilyCard: View {
             if slime.second {
                 // 重新種回來的：「二次發芽」排最前面。整張卡讀屏一次念完，這排不另外念
                 WrapChips(spacing: Sp.s2) {
-                    Chip("二次發芽")
+                    Chip("第二次孵")
                     ForEach(Array(slime.look.traits.enumerated()), id: \.offset) { _, trait in
                         Chip(trait.label)
                     }

@@ -119,7 +119,7 @@ struct ShujiWidgetView: View {
                         .lineLimit(family == .systemSmall ? 4 : 3)
                         .minimumScaleFactor(0.8)
                 } else {
-                    Text("打開薯記，種一個習慣。")
+                    Text("打開薯記，養一個習慣。")
                         .font(Ty.subheadline.font)
                         .foregroundStyle(DomyTokens.Neutral.textPrimary)
                 }
@@ -150,7 +150,7 @@ struct ShujiWidget: Widget {
                 }
         }
         .configurationDisplayName("薯記")
-        .description("我的習慣，和今天記了沒。餵一顆還是要進 app 按住。")
+        .description("我的習慣，和今天餵了沒。餵一顆還是要進 app 按住。")
         .supportedFamilies([.systemSmall, .systemMedium, .accessoryRectangular, .accessoryInline])
     }
 }

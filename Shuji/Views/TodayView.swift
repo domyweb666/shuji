@@ -80,11 +80,11 @@ struct TodayView: View {
 
     private var emptyState: some View {
         VStack(alignment: .leading, spacing: Sp.s3) {
-            Text("現在沒有在種的")
+            Text("現在沒有在養的")
                 .domyType(Ty.title2)
                 .foregroundStyle(Theme.fg)
                 .accessibilityAddTraits(.isHeader)
-            DomyButton("種一個") { adding = true }
+            DomyButton("養一個") { adding = true }
         }
         .padding(.horizontal, Sz.screenMargin)
         .padding(.top, Theme.pageTop)
@@ -171,7 +171,7 @@ struct TodayView: View {
                 }
                 // 這兩週沒事做，快長好了：先想下一個
                 if store.state.queue.isEmpty, AIClient.shared.isAvailable {
-                    textLink("先想下一個要種什麼") { sheet = .next }
+                    textLink("先想下一個要養什麼") { sheet = .next }
                 }
             } else if store.state.longAbsence(today: t) {
                 absence(h)
@@ -202,7 +202,7 @@ struct TodayView: View {
             Text("你回來了")
                 .domyType(Ty.title1)
                 .foregroundStyle(Theme.fg)
-            Text("藤還在，根都還在。")
+            Text("牠還在，之前養的都還在。")
                 .domyType(Ty.title3)
                 .foregroundStyle(Theme.fg)
             if !h.why.isEmpty {
@@ -355,7 +355,7 @@ struct DugView: View {
                     DomyStat(value: "\(p.days)", unit: "天", label: "養了"),
                 ])
             }
-            DomyInfoStrip(text: "時機、東西擺的位置都留著，只是不用再記了。")
+            DomyInfoStrip(text: "時機、東西擺的位置都留著，只是不用再餵了。")
             DomyButton("孵下一顆蛋" + (store.state.queue.first.map { "：\($0)" } ?? "")) {
                 store.plantNext()
             }
@@ -462,7 +462,7 @@ struct HabitSwitcher: View {
                         store.switchHabit(to: h.id)
                     })) {
                         Text(h.title)
-                        Text(store.state.didLog(h.id, on: t) ? "今天記好了" : "今天還沒記")
+                        Text(store.state.didLog(h.id, on: t) ? "今天餵過了" : "今天還沒餵")
                     }
                 }
             }
@@ -495,7 +495,7 @@ struct HabitSwitcher: View {
             .frame(minHeight: Sz.touch)
             .contentShape(Rectangle())
         }
-        .accessibilityLabel(waiting > 0 ? "切換習慣，還有 \(waiting) 個今天沒記" : "切換習慣")
+        .accessibilityLabel(waiting > 0 ? "切換習慣，還有 \(waiting) 個今天沒餵" : "切換習慣")
         .accessibilityValue(store.state.habit?.title ?? "")
     }
 

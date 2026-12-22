@@ -30,8 +30,8 @@ final class RedesignTodayTests: XCTestCase {
     func testToastWithActionRunsOnceAndClears() {
         let s = makeStore()
         var ran = 0
-        s.show("收進全部習慣了", icon: "tray.and.arrow.down", action: "復原") { ran += 1 }
-        XCTAssertEqual(s.toast, "收進全部習慣了")
+        s.show("收進農場了", icon: "tray.and.arrow.down", action: "復原") { ran += 1 }
+        XCTAssertEqual(s.toast, "收進農場了")
         XCTAssertEqual(s.toastIcon, "tray.and.arrow.down")
         XCTAssertEqual(s.toastAction, "復原")
         s.tapToastAction()
@@ -64,7 +64,7 @@ final class RedesignTodayTests: XCTestCase {
         let second = s.state.habit!.id
         s.shelveHabit()
         XCTAssertEqual(s.state.habit?.id, first, "換到下一個")
-        XCTAssertEqual(s.toast, "收進全部習慣了")
+        XCTAssertEqual(s.toast, "收進農場了")
         XCTAssertEqual(s.toastAction, "復原")
         XCTAssertEqual(s.state.unfinished.map(\.id), [second], "沒記過一節也進種到一半的")
         s.tapToastAction()
@@ -178,11 +178,11 @@ final class RedesignTodayTests: XCTestCase {
         XCTAssertEqual(s.loggableHabits.count, 2)
         s.logToday()
         XCTAssertEqual(s.loggableHabits.map(\.id), [first])
-        XCTAssertTrue(s.shortcutLog().hasPrefix("記好了。坐上蒲團"), "只剩一個沒記就記那個")
+        XCTAssertTrue(s.shortcutLog().hasPrefix("餵好了。坐上蒲團"), "只剩一個沒記就記那個")
         XCTAssertTrue(s.state.didLog(first, on: s.today))
         XCTAssertEqual(s.state.habit?.id, second, "Siri 記別的不換今天頁在看的")
-        XCTAssertEqual(s.shortcutLog(), "今天已經記過了。")
-        XCTAssertEqual(s.shortcutLog(habitID: first), "今天已經記過了。")
+        XCTAssertEqual(s.shortcutLog(), "今天已經餵過了。")
+        XCTAssertEqual(s.shortcutLog(habitID: first), "今天已經餵過了。")
     }
 
     func testWidgetFollowsTheOneNotLogged() {

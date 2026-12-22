@@ -16,22 +16,22 @@ enum ShujiAchievements {
         .init(id: "return5", title: "常回來的人", detail: "回來過 5 次", icon: "arrow.triangle.2.circlepath", group: "回來"),
         .init(id: "skipReason", title: "照顧自己", detail: "跳過一天，說了理由", icon: "hand.raised", group: "回來"),
         // 田：習慣長得怎樣
-        .init(id: "halfway", title: "走了一半", detail: "記到預計天數的一半", icon: "flag", group: "田"),
-        .init(id: "estimate", title: "走完預計", detail: "記滿預計的天數", icon: "flag.checkered", group: "田"),
-        .init(id: "review1", title: "開始四問", detail: "做完一次開始四問", icon: "checklist", group: "田"),
-        .init(id: "letgoPass", title: "放手也會做", detail: "放手測試那幾天照樣做了", icon: "hand.thumbsup", group: "田"),
-        .init(id: "twoHabits", title: "兩塊田", detail: "同時養兩個習慣", icon: "square.split.2x1", group: "田"),
+        .init(id: "halfway", title: "走了一半", detail: "餵到預計天數的一半", icon: "flag", group: "長大"),
+        .init(id: "estimate", title: "走完預計", detail: "餵滿預計的天數", icon: "flag.checkered", group: "長大"),
+        .init(id: "review1", title: "開始四問", detail: "做完一次開始四問", icon: "checklist", group: "長大"),
+        .init(id: "letgoPass", title: "放手也會做", detail: "放手測試那幾天照樣做了", icon: "hand.thumbsup", group: "長大"),
+        .init(id: "twoHabits", title: "兩隻一起養", detail: "同時養兩個習慣", icon: "square.split.2x1", group: "長大"),
         // 養成了：挖出來的地瓜（2026-12-13 竹籃改名全部習慣，分組跟著改）
-        .init(id: "potato1", title: "第一顆地瓜", detail: "挖出第一顆地瓜", icon: "basket", group: "養成了"),
-        .init(id: "potato3", title: "三顆地瓜", detail: "養成 3 個習慣", icon: "basket.fill", group: "養成了"),
+        .init(id: "potato1", title: "第一隻畢業", detail: "第一隻史萊姆畢業了", icon: "basket", group: "養成了"),
+        .init(id: "potato3", title: "三隻畢業", detail: "養成 3 個習慣", icon: "basket.fill", group: "養成了"),
     ]
 
     /// 成就頁分組標題旁邊的小字
     static let groupNotes: [String: String] = [
         "一顆一顆": "餵了幾顆",
-        "回來": "斷了又接上",
-        "田": "習慣長得怎樣",
-        "養成了": "長好的習慣",
+        "回來": "斷了又回來",
+        "長大": "養得怎樣",
+        "養成了": "畢業的習慣",
     ]
 
     /// 一節一節那六張要幾節（達成和進度環共用這一張表）

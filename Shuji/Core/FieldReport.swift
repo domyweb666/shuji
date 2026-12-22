@@ -23,12 +23,12 @@ extension MonthDay.Kind {
     /// 狀態的字；種下之前與未來不念
     var word: String {
         switch self {
-        case .done: return "記了"
+        case .done: return "餵了"
         case .back: return "回來"
         case .leave: return "跳過"
-        case .missed: return "沒記"
+        case .missed: return "沒餵"
         case .letgo: return "放手測試"
-        case .pending: return "還沒記"
+        case .pending: return "還沒餵"
         case .before, .future: return ""
         }
     }
