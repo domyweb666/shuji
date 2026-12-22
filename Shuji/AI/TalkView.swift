@@ -1,6 +1,6 @@
 import SwiftUI
 
-// 跟地瓜對答（任務 8）：首次設定、重新規劃、加一個、想下一個要種什麼都用這一頁。
+// 跟蛋對答（任務 8；2026-12-22 說話的從地瓜換成一顆蛋）：首次設定、重新規劃、加一個、想下一個要養什麼都用這一頁。
 // 一頁一題，AI 直接給答案，人只要點；都不是才自己填。
 // 樣子照改版研究 2026-11-28 第 2、6 項與畫布 Talk-1、Talk-Wait：
 // 頂列左右兩顆白圓、中間一點一步；第 2 到 6 步選項接在卡下由上往下排，出口釘在底部；等 AI 時選項位置放三個空框。
@@ -34,6 +34,8 @@ struct TalkView: View {
 
     private static let inputID = "input"
     private static let potato: CGFloat = 150 // domy-ignore: 插畫尺寸
+    /// 最後一頁蛋說的那一句：答完進今天頁，蛋在中間，餵第一顆牠才孵出來
+    static let hatchLine = "做完第一次，餵我一顆地瓜，我就孵出來。"
     private static let optionHeight = Sz.button + Sp.s2
     private static let inputHeight = Sz.button + Sp.s1
 
@@ -145,7 +147,7 @@ struct TalkView: View {
     private var talk: some View {
         VStack(spacing: Sp.s3) {
             if let said = model.bubble { AnswerBubble(text: said) }
-            TalkPotato(width: TalkView.potato, thinking: isWaiting, label: isWaiting ? waitingText : nil)
+            TalkEgg(kind: eggKind, width: TalkView.potato, thinking: isWaiting, label: isWaiting ? waitingText : nil)
             card
             if listsOptions {
                 pickArea
@@ -159,6 +161,11 @@ struct TalkView: View {
     }
 
     private var isWaiting: Bool { model.phase == .waiting }
+
+    /// 照現在答的字，開始養的時候會派到哪一隻：蛋先用牠的顏色，進今天頁就是同一顆
+    private var eggKind: SlimeKind {
+        store.state.slimeKindPreview(name: model.goal, floor: model.floor, today: store.today)
+    }
 
     /// 第 2 到 6 步（挑一個）照常或在等：選項接在卡下面由上往下排，出口在底部那一列
     private var listsOptions: Bool {
@@ -189,12 +196,13 @@ struct TalkView: View {
                     big(words.big, style: Ty.title1)
                     if model.step == .plan { planExtras }
                     if !words.foot.isEmpty { small(words.foot) }
+                    if model.step == .plan { small(TalkView.hatchLine) }
                 }
             }
         }
     }
 
-    /// 種下去那頁：擋住什麼、做完給自己什麼。跳過的不寫
+    /// 最後那頁：擋住什麼、做完給自己什麼。跳過的不寫
     @ViewBuilder
     private var planExtras: some View {
         if !model.block.isEmpty { small("擋住：\(model.block)") }
@@ -249,7 +257,7 @@ struct TalkView: View {
         switch model.step {
         case .goal:
             // 首次以外不再自我介紹（第 6 項改法 5）
-            return Words(lead: firstTime ? "我是地瓜。" : "", big: "你想養成什麼？", foot: "")
+            return Words(lead: firstTime ? "我是一顆蛋，還沒孵出來。" : "", big: "你想養成什麼？", foot: "")
         case .floor:
             return Words(lead: model.floorOffer.lead.isEmpty ? "最累那天也做得到的是？" : model.floorOffer.lead,
                          big: model.showsInput ? "打一個最小的" : "挑一個最小的", foot: "")
@@ -304,7 +312,7 @@ struct TalkView: View {
             // 這幾步在卡下面的選項區（pickArea）
             EmptyView()
         case .plan:
-            if isWaiting { placeholder } else { option("種下去", primary: true) { plant() } }
+            if isWaiting { placeholder } else { option("開始養", primary: true) { plant() } }
         }
     }
 
@@ -441,7 +449,7 @@ struct TalkView: View {
         .id(TalkView.inputID)
     }
 
-    /// 等 AI 時念給讀屏聽（畫面上不寫，靠地瓜三點眼睛和空框表示在等）
+    /// 等 AI 時念給讀屏聽（畫面上不寫，靠蛋上面三個點和空框表示在等）
     private var waitingText: String {
         switch model.step {
         case .goal, .floor: return "在想最小的一步"
@@ -656,16 +664,75 @@ struct AnswerBubble: View {
 }
 
 extension View {
-    /// 答過題才按取消：動作表單「不種了」「繼續回答」
+    /// 答過題才按取消：動作表單「不養了」「繼續回答」
     func quitConfirm(_ shown: Binding<Bool>, quit: @escaping () -> Void) -> some View {
-        confirmationDialog("不種了", isPresented: shown, titleVisibility: .hidden) {
-            Button("不種了", role: .destructive) { quit() }
+        confirmationDialog("不養了", isPresented: shown, titleVisibility: .hidden) {
+            Button("不養了", role: .destructive) { quit() }
             Button("繼續回答", role: .cancel) {}
         }
     }
 }
 
-/// 有眼睛的地瓜。thinking：眼睛變三個點輪流亮，開了「減少動態」就停著不動
+/// 對答裡說話的那顆蛋（2026-12-22 取代 TalkPotato）：跟今天頁還沒餵時那顆同一個畫法（SlimeView 的蛋）。
+/// thinking：蛋上面三個點輪流亮，開了「減少動態」就停著不動。
+/// 位子跟原本地瓜一樣是 寬 × 130/180，蛋靠底站；哪一隻的蛋都佔一樣大，換顏色版面不跳
+struct TalkEgg: View {
+    var kind: SlimeKind
+    var width: CGFloat
+    var thinking: Bool = false
+    /// 給讀屏念的一句（等 AI 時念在想什麼）；nil 就整個藏起來
+    var label: String? = nil
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private static let beat: Double = 0.4
+    /// 蛋那張圖的寬佔位子多寬（蛋本身是圖寬的一半、高是圖寬的 0.62）
+    private static let eggScale: CGFloat = 0.8
+
+    var body: some View {
+        let slot: CGSize = CGSize(width: width, height: width * 130 / 180)
+        // 還沒餵過：顏色跟今天頁那顆一樣淡（ease 0），沒有基因
+        let look: SlimeLook = SlimeLook(kind: kind, stage: SlimeStage.egg, ease: 0, traits: [])
+        ZStack(alignment: .top) {
+            Color.clear
+            SlimeView(look: look, width: width * TalkEgg.eggScale)
+                .frame(width: slot.width, height: slot.height, alignment: .bottom)
+            if thinking { dots }
+        }
+        .frame(width: slot.width, height: slot.height)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(label ?? "")
+        .accessibilityHidden(label == nil)
+    }
+
+    @ViewBuilder
+    private var dots: some View {
+        if reduceMotion {
+            dotRow(lit: nil)
+        } else {
+            TimelineView(.periodic(from: .now, by: TalkEgg.beat)) { context in
+                dotRow(lit: Int(context.date.timeIntervalSinceReferenceDate / TalkEgg.beat) % 3)
+            }
+        }
+    }
+
+    private func dotOpacity(_ i: Int, lit: Int?) -> Double {
+        if let lit { return lit == i ? 1 : 0.4 }
+        return [1.0, 0.7, 0.4][i]
+    }
+
+    private func dotRow(lit: Int?) -> some View {
+        HStack(spacing: Sp.s2) {
+            ForEach(0..<3, id: \.self) { i in
+                Circle()
+                    .fill(Theme.fg2)
+                    .opacity(dotOpacity(i, lit: lit))
+                    .frame(width: Sp.s2, height: Sp.s2)
+            }
+        }
+    }
+}
+
+/// 有眼睛的地瓜（回來卡 BackSheet 還在用；對答 2026-12-22 改用 TalkEgg）。thinking：眼睛變三個點輪流亮，開了「減少動態」就停著不動
 struct TalkPotato: View {
     var width: CGFloat
     var thinking = false

@@ -206,7 +206,8 @@ struct RouteView: View {
     var body: some View {
         switch route {
         case .sentence: SentenceView()
-        case .basket: BasketView().navigationTitle("全部習慣")
+        // 原本的「全部習慣」收進農場了（2026-12-22 第二批）。Route.basket 留著，畫的是同一頁
+        case .basket: FarmView()
         case .family: VeggieFamilyView(config: .shuji)
         case .skipReasons: SkipReasonsView().navigationTitle("跳過的理由")
         case .ai: AIHubView()

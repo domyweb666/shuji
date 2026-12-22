@@ -54,8 +54,8 @@ struct FieldView: View {
         }
         .sheet(item: $dayPick) { pick in RecordDayCard(day: pick.day) }
         .sheet(item: $openWeek) { w in
-            WeekVineView(report: store.state.pastWeekReport(end: w.end, today: t),
-                         close: { openWeek = nil }, readOnly: true)
+            WeekPotatoesView(report: store.state.pastWeekReport(end: w.end, today: t),
+                             close: { openWeek = nil }, readOnly: true)
                 .fullSheet()
         }
         .sheet(isPresented: $showAudit) { AuditSheet() }
@@ -87,7 +87,7 @@ struct FieldView: View {
         .padding(.top, Theme.pageTop - Sp.s2)
     }
 
-    /// 成就：圓的小鈕，在「全部習慣」左邊
+    /// 成就：圓的小鈕，在「農場」左邊
     private var achievementButton: some View {
         Button { store.route = [.achievements] } label: {
             Image(systemName: "trophy")
@@ -101,12 +101,13 @@ struct FieldView: View {
         .accessibilityLabel("成就，解鎖了 \(store.achievements.count) 個")
     }
 
-    /// 原本的「竹籃」：長好的、種到一半收起來的、排隊的都在裡面。數字是三種加起來，0 就不寫
+    /// 進農場（原本的「全部習慣」收進去了，2026-12-22）：在養的、畢業的、收起來的、排隊的都在裡面。
+    /// 數字照舊是畢業的、收起來的、排隊的三種加起來，0 就不寫
     private var allHabitsButton: some View {
         let n = store.state.allHabitsCount
-        let title: String = n > 0 ? "全部習慣 \(n)" : "全部習慣"
-        let spoken: String = n > 0 ? "全部習慣，\(n) 個" : "全部習慣"
-        return Button { store.route = [.basket] } label: {
+        let title: String = n > 0 ? "農場 \(n)" : "農場"
+        let spoken: String = n > 0 ? "農場，\(n) 個" : "農場"
+        return Button { store.route = [.farm] } label: {
             Text(title)
                 .domyType(Ty.callout)
                 .fontWeight(.semibold)

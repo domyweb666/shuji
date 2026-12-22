@@ -161,14 +161,14 @@ try {
   await sleep(4000);
   await shot('01-launch');
   await dump('launch');
-  if (!(await has('種一個習慣'))) {
+  if (!(await has('養一個習慣'))) {
     log('app not in front, launching via simctl');
     try { await c.simctl(['launch', 'booted', BUNDLE]); } catch (e) { log('simctl launch failed', e?.message); }
     await sleep(3000);
     await shot('01b-launch');
     await dump('launch2');
   }
-  check('首次打開停在「種一個習慣」', await has('種一個習慣'));
+  check('首次打開停在「養一個習慣」', await has('養一個習慣'));
 
   // 首次設定兩步
   await tapLabel('打開檔案寫一句', { wait: 600 }); // 點範例片，等於填進去
@@ -178,13 +178,13 @@ try {
   check('第二步出現「掛在哪裡」', await has('掛在哪裡'));
   await tapLabel('起床喝完第一杯水', { wait: 600 }); // 點範例片
   await shot('04-ob2-typed');
-  // 鍵盤蓋住「種下去」，按 return（欄位的 onSubmit 也會種下去）；不行再捲下去點
+  // 鍵盤蓋住「開始養」，按 return（欄位的 onSubmit 也會開始養）；不行再捲下去點
   try { await c.pressKey('enter'); log('pressed enter'); } catch (e) { log('enter failed', e?.message); }
   await sleep(1500);
   if (!(await has(HOLD))) {
     try { await c.scroll('down', 800); } catch {}
     await sleep(600);
-    await tapLabel('種下去', { wait: 1500 });
+    await tapLabel('開始養', { wait: 1500 });
   }
   await allowIfAsked();
   await waitFor(HOLD);
@@ -289,7 +289,7 @@ try {
   await relaunch();
   await shot('20-relaunch');
   await dump('relaunch');
-  check('重開後不回首次設定', !(await has('種一個習慣')));
+  check('重開後不回首次設定', !(await has('養一個習慣')));
 
   // 深色模式
   try {
@@ -312,7 +312,7 @@ try {
     await dump('wipe-confirm');
     await tapLabel('清除全部，不可復原', { wait: 1500 });
     await shot('25-after-wipe');
-    check('全部清除後回到「種一個習慣」', await has('種一個習慣'));
+    check('全部清除後回到「養一個習慣」', await has('養一個習慣'));
   } else {
     check('測試區有全部清除', false);
   }

@@ -22,6 +22,8 @@ struct TodayStage: View {
     /// 吃到那一下身體壓扁
     @State private var squashed = false
     @State private var feedTask: Task<Void, Never>? = nil
+    /// 點牠彈出來的那張卡開著沒
+    @State private var showCard: Bool = false
 
     /// 史萊姆最寬多少（照畫布）；土面以上最少、最多留多高。畫面矮的時候先縮牠
     private static let slimeWidth: CGFloat = 240 // domy-ignore: 插畫尺寸
@@ -84,6 +86,12 @@ struct TodayStage: View {
         .layoutPriority(1)
         // 換習慣就是換一隻：飛到一半的收掉
         .onChange(of: slime?.id) { _, _ in settle() }
+        // 點牠（或蛋）彈一張卡：兩條進度、看家譜（SlimeCard.swift）
+        .sheet(isPresented: $showCard) {
+            if let slime {
+                SlimeCardSheet(slime: slime, onFamily: { openFamily() })
+            }
+        }
     }
 
     // MARK: 土
@@ -124,24 +132,32 @@ struct TodayStage: View {
         sky + TodayStage.foot - size.height * CGFloat(SlimeShape.of(kind).bottom)
     }
 
-    /// 點一下進苗圃；按住再拖是捏一捏（SlimeSqueeze 分得開這兩個）
+    /// 點一下彈一張卡；按住再拖是捏一捏（SlimeSqueeze 分得開這兩個）
     private func figure(_ p: SlimeProfile, size: CGSize, sky: CGFloat) -> some View {
         let kind = p.look.kind
         let feet = UnitPoint(x: 0.5, y: CGFloat(SlimeShape.of(kind).bottom))
-        return SlimeView(look: p.look, width: size.width, asleep: asleep, moving: watched, bloom: back)
+        // 卡開著的時候牠先不動
+        return SlimeView(look: p.look, width: size.width, asleep: asleep, moving: watched && !showCard, bloom: back)
             .scaleEffect(x: squashed ? 1.1 : 1, y: squashed ? 0.8 : 1, anchor: feet)
-            .modifier(SlimeSqueeze(width: size.width, anchor: feet, onTap: { openNursery() }))
+            .modifier(SlimeSqueeze(width: size.width, anchor: feet, onTap: { openCard() }))
             // 換習慣就是換一隻，不要從上一隻變過去
             .id(p.id)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("\(SlimeView.label(p.look))，看苗圃")
+            .accessibilityLabel(SlimeView.label(p.look))
+            .accessibilityHint("點兩下看牠長到哪了")
             .accessibilityAddTraits(.isButton)
-            .accessibilityAction { openNursery() }
+            .accessibilityAction { openCard() }
             .padding(.top, max(0, figureTop(kind, size: size, sky: sky)))
     }
 
-    private func openNursery() {
-        store.route = [.nursery]
+    private func openCard() {
+        showCard = true
+    }
+
+    /// 卡上的「看家譜」：先收卡，再推進家譜
+    private func openFamily() {
+        showCard = false
+        store.route = [.slimeFamily]
     }
 
     /// 嘴在這一塊的哪裡

@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// 苗圃：現在養的那一隻（今天頁點史萊姆推進來，docs/史萊姆-規格.md）。
+/// 苗圃：現在養的那一隻（docs/史萊姆-規格.md）。2026-12-22 第二批起今天頁點牠改成彈一張卡（SlimeCard.swift），
+/// 這頁沒有入口了，先留著。
 /// 主角是大卡裡的史萊姆，下面一張卡兩條進度，最下面去家譜。不寫分數和門檻。
 struct NurseryView: View {
     @Environment(Store.self) private var store
@@ -41,7 +42,9 @@ struct NurseryView: View {
         // 捏一捏的支點在腳底，底貼著土不動
         let foot = UnitPoint(x: 0.5, y: CGFloat(SlimeShape.of(kind).bottom))
         return VStack(alignment: .leading, spacing: 0) {
-            if p.second || !p.inherited.isEmpty { heirs(p.inherited, second: p.second) }
+            if p.second || !p.inherited.isEmpty {
+                SlimeHeirTags(list: p.inherited, second: p.second, fill: Theme.surface)
+            }
             // 小芽、旗子高出位子，不要碰到標籤
             Spacer(minLength: width * SlimeView.headroom + Sp.s2)
             SlimeView(look: p.look, width: width, asleep: doneToday,
@@ -69,27 +72,6 @@ struct NurseryView: View {
     /// 跟今天頁一樣，記好了就在打盹
     private var doneToday: Bool { store.state.log(on: store.today)?.t == .done }
 
-    /// 繼承了什麼、誰給的。習慣名長了在籤裡換行。重新種回來的最前面多一籤「二次發芽」
-    private func heirs(_ list: [SlimeInherited], second: Bool) -> some View {
-        WrapChips(spacing: Sp.s2) {
-            if second { tag("二次發芽") }
-            ForEach(Array(list.enumerated()), id: \.offset) { _, item in
-                tag("\(item.trait.label)・來自 \(item.from)")
-            }
-        }
-    }
-
-    private func tag(_ text: String) -> some View {
-        Text(text)
-            .domyType(Ty.footnote)
-            .foregroundStyle(Theme.strong)
-            .multilineTextAlignment(.leading)
-            .fixedSize(horizontal: false, vertical: true)
-            .padding(.horizontal, Sp.s3)
-            .padding(.vertical, Sp.s2)
-            .background(Theme.surface, in: RoundedRectangle(cornerRadius: Rd.lg, style: .continuous))
-    }
-
     // MARK: 兩條進度
 
     private func growth(_ p: SlimeProfile) -> some View {
@@ -106,65 +88,9 @@ struct NurseryView: View {
                 }
                 .accessibilityElement(children: .combine)
                 .accessibilityAddTraits(.isHeader)
-                GrowthBar(label: "長大", value: "\(p.nodes) 節", part: NurseryView.grown(p))
-                GrowthBar(label: "變自動", value: NurseryView.easeText(p), part: p.look.ease)
+                // 兩條進度跟今天頁點牠的那張卡共用（SlimeCard.swift）
+                SlimeGrowth(slime: p)
             }
-        }
-    }
-
-    /// 離成體走了多少，長到成體就是滿的。對著同一個終點走，換體型時才不會往回掉
-    static func grown(_ p: SlimeProfile) -> Double {
-        min(1, Double(p.nodes) / Double(SlimeRule.adultNodes))
-    }
-
-    /// 白話，不寫分數
-    static func easeText(_ p: SlimeProfile) -> String {
-        if p.score == nil { return "還沒問過" }
-        if p.look.ease >= 1 { return "幾乎自動了" }
-        return p.look.ease < 0.5 ? "還要提醒自己" : "快要自動了"
-    }
-}
-
-/// 一條進度：左邊是什麼、右邊到哪了，下面一條
-private struct GrowthBar: View {
-    var label: String
-    var value: String
-    /// 0 到 1
-    var part: Double
-
-    private static let thick: CGFloat = 10 // domy-ignore: 進度條粗細
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: Sp.s2) {
-            HStack(alignment: .firstTextBaseline, spacing: Sp.s3) {
-                Text(label)
-                    .domyType(Ty.body)
-                    .foregroundStyle(Theme.fg)
-                Spacer(minLength: 0)
-                Text(value)
-                    .domyType(Ty.body)
-                    .foregroundStyle(Theme.fg2)
-                    .monospacedDigit()
-                    .multilineTextAlignment(.trailing)
-            }
-            .fixedSize(horizontal: false, vertical: true)
-            Capsule()
-                .fill(Theme.soft)
-                .frame(height: GrowthBar.thick)
-                .overlay(alignment: .leading) { filled }
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(label)
-        .accessibilityValue(value)
-    }
-
-    private var filled: some View {
-        GeometryReader { geo in
-            let p = CGFloat(min(1, max(0, part)))
-            // 有一點點就至少是一顆圓點
-            Capsule()
-                .fill(Theme.accent)
-                .frame(width: p > 0 ? max(GrowthBar.thick, geo.size.width * p) : 0)
         }
     }
 }

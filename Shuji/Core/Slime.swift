@@ -429,3 +429,17 @@ extension AppState {
         return (own.first { !carried.contains($0.ref.gene) } ?? own.first)?.ref
     }
 }
+
+// MARK: - 還沒養之前先看
+
+extension AppState {
+    /// 照現在答的字，開始養的時候會派哪一隻（跟 addSlime 同一個挑法）。只算、不存。
+    /// 新手引導那顆蛋用這個上色，答完進今天頁才不會換一顆
+    func slimeKindPreview(name: String, floor: String, today: DayKey) -> SlimeKind {
+        var copy: AppState = self
+        // 前面的先補齊，才知道哪幾隻用過了（Store.plant 也是先補再派）
+        copy.ensureSlimes()
+        let draft: Habit = Habit(floor: floor, trigger: "", planted: today, name: name)
+        return copy.pickKind(for: draft)
+    }
+}

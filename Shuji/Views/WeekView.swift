@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 週回顧：開始四問 → 週報（WeekVineView），同一張整頁的卡，中途不換高度。
+/// 週回顧：開始四問 → 週報（WeekPotatoesView，一排七個盤子），同一張整頁的卡，中途不換高度。
 /// 時間到了打開 app 自動跳出來（AutoAsk）。看過的週報在田・分析最上面一列找得回來（只能看）。
 struct WeekSheet: View {
     @Environment(Store.self) private var store
@@ -10,7 +10,7 @@ struct WeekSheet: View {
     var body: some View {
         Group {
             if let report {
-                WeekVineView(report: report, close: { dismiss() }, fake: fakeReply)
+                WeekPotatoesView(report: report, close: { dismiss() }, fake: fakeReply)
             } else {
                 ReviewQuestions(onSubmit: submitted, later: { dismiss() })
             }
@@ -53,7 +53,7 @@ struct WeekDemo: View {
 
     var body: some View {
         if let report = store.state.weekReport(today: store.today) {
-            WeekVineView(report: report, close: {}, fake: WeekDemo.reply)
+            WeekPotatoesView(report: report, close: {}, fake: WeekDemo.reply)
                 .environment(store)
         }
     }

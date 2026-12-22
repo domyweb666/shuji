@@ -45,6 +45,30 @@ extension SlimeRule {
         let d = max(0, days)
         return d >= 30 ? "住了 \(d / 30) 個月" : "住了 \(d) 天"
     }
+
+    /// 農場最上面那行：「在養 1 隻・畢業 2 隻」。哪個是 0 就不寫，兩個都 0 是 nil
+    static func farmSummary(raising: Int, graduated: Int) -> String? {
+        var parts: [String] = []
+        if raising > 0 { parts.append("在養 \(raising) 隻") }
+        if graduated > 0 { parts.append("畢業 \(graduated) 隻") }
+        return parts.isEmpty ? nil : parts.joined(separator: "・")
+    }
+
+    /// 「長大」那條右邊的字：餵過幾顆地瓜。還沒餵過（蛋）寫「還沒吃過」
+    static func fedText(nodes: Int) -> String {
+        nodes > 0 ? "吃了 \(nodes) 顆" : "還沒吃過"
+    }
+}
+
+// MARK: - 在養的（農場最上面那一段）
+
+struct SlimeRaising: Identifiable, Equatable {
+    /// 習慣編號
+    var id: String
+    var slime: SlimeProfile
+    var ground: SlimeGround
+    /// 種下去的第幾天，種的那天是第 1 天
+    var day: Int
 }
 
 // MARK: - 居民
@@ -111,6 +135,18 @@ extension AppState {
             count += l.doneDays.filter { l.isReturn($0) }.count
         }
         return count
+    }
+
+    /// 農場「在養的」那一段：在養的全部，照種下去的先後。剛畢業那隻同時在 growing 和 basket 裡，只算畢業的
+    func slimeRaising(today: DayKey) -> [SlimeRaising] {
+        let dug: Set<String> = Set(basket.compactMap { $0.habit })
+        var out: [SlimeRaising] = []
+        for h in growing where !dug.contains(h.id) {
+            guard let slime: SlimeProfile = slimeProfile(h.id, today: today) else { continue }
+            let day: Int = max(1, DayKey.days(from: h.planted, to: today) + 1)
+            out.append(SlimeRaising(id: h.id, slime: slime, ground: SlimeRule.ground(for: h), day: day))
+        }
+        return out
     }
 
     /// 這個習慣是不是重新種回來的：basket 裡有另一顆同一句最小一步、挖出來那天不晚於它種下那天

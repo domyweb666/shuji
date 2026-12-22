@@ -185,6 +185,24 @@ final class TalkFlowTests: XCTestCase {
 
     // MARK: 錯誤分三句
 
+    // MARK: 對答那顆蛋的顏色（2026-12-22）
+
+    /// 蛋先用開始養之後會派到的那一隻：跟真的派的同一個挑法，而且只算不存
+    func testEggKindPreviewMatchesTheSlimeYouGet() {
+        let today = DayKey(year: 2026, month: 11, day: 28)
+        var s = AppState()
+        XCTAssertEqual(s.slimeKindPreview(name: "", floor: "", today: today), .honey, "還沒答：沒有類別的那一隻")
+        let guess: SlimeKind = s.slimeKindPreview(name: "每天寫作", floor: "打開檔案寫一句", today: today)
+        XCTAssertTrue(s.slimes.isEmpty, "只算不存")
+        let fresh = Habit(floor: "打開檔案寫一句", trigger: "咖啡端上桌", planted: today, id: "hab-egg", name: "每天寫作")
+        s.habit = fresh
+        s.addSlime(for: fresh, inherit: nil)
+        XCTAssertEqual(s.slimes.first?.kind, guess)
+        // 那一隻用過了：下一個同類的會換一隻，預先看的也要跟著換
+        let next: SlimeKind = s.slimeKindPreview(name: "每天寫作", floor: "寫三行日記", today: today)
+        XCTAssertNotEqual(next, guess)
+    }
+
     func testErrorsSayWhatHappened() {
         XCTAssertEqual(AIClient.failureMessage(for: URLError(.notConnectedToInternet)), AIClient.offlineMessage)
         XCTAssertEqual(AIClient.failureMessage(for: URLError(.networkConnectionLost)), AIClient.offlineMessage)

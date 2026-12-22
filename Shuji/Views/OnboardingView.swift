@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 還沒種的時候：一打開就是跟地瓜對答
+/// 還沒養的時候：一打開就是跟蛋對答（2026-12-22 說話的從地瓜換成蛋，在 TalkView 的 TalkEgg）
 struct OnboardingView: View {
     @Environment(Store.self) private var store
 
@@ -9,7 +9,7 @@ struct OnboardingView: View {
     }
 }
 
-/// 種一個：跟地瓜對答，隨時可以改成自己填。首次設定、重新規劃、加一個共用
+/// 養一個：跟蛋對答，隨時可以改成自己填。首次設定、重新規劃、加一個共用
 struct PlantFlow: View {
     /// 先填在第一步的字（排隊的第一個）
     var prefill: String = ""
@@ -170,7 +170,7 @@ struct ManualPlantView: View {
     private var stepOne: some View {
         DomyScreen {
             said
-            DomyHeader(title: "種一個習慣", sub: "一次只種一個，長好了再種下一個。") { EmptyView() }
+            DomyHeader(title: "養一個習慣", sub: "一次只養一個，養成了再養下一個。") { EmptyView() }
             VStack(alignment: .leading, spacing: Sp.s3) {
                 fieldLabel("每天想多做的事，最小的那一步是？")
                 bigInput("打開檔案寫一句", text: $floor, limit: 40, field: .floor)
@@ -224,7 +224,9 @@ struct ManualPlantView: View {
             if Wording.isFood(triggerValue) && !Wording.isFood(floorValue) {
                 warnings(floor: "", trigger: triggerValue)
             }
-            DomyButton("種下去", disabled: triggerValue.isEmpty) { plant() }
+            // 答完進今天頁是一顆蛋，餵第一顆才孵出來：最後一句先講
+            Foot("做完第一次，回來餵蛋一顆地瓜，牠就孵出來。")
+            DomyButton("開始養", disabled: triggerValue.isEmpty) { plant() }
         }
     }
 
