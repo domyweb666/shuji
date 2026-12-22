@@ -26,6 +26,16 @@ struct WidgetSnapshot: Codable, Equatable {
     var updated: Date
     /// 小工具是完整版的功能。舊快照沒有這欄，讀成 nil，當沒買
     var full: Bool? = nil
+    // 下面四個是畫牠要的（docs/史萊姆-不無聊五樣-規格.md 第三節）。舊快照沒有，讀成 nil，小工具就照舊只有字。
+    // 今天餵了沒看 status，第幾顆看 nodes
+    /// 哪一隻：SlimeKind 的 rawValue（honey、taro…）
+    var slimeKind: String? = nil
+    /// 還是一顆蛋
+    var slimeEgg: Bool? = nil
+    /// 畫面上叫牠什麼：取過的名字，沒取是角色名
+    var slimeName: String? = nil
+    /// 習慣名（Habit.title）
+    var title: String? = nil
 
     static let groupID = "group.org.domyweb.shuji"
     static let fileName = "widget.json"
@@ -59,5 +69,6 @@ struct WidgetSnapshot: Codable, Equatable {
 
     /// 預覽、還沒拿到資料時用
     static let sample = WidgetSnapshot(trigger: "起床喝完第一杯水", floor: "打開檔案寫一句", nodes: 12,
-                                       status: .none, day: DayKey.today().string, updated: Date(), full: true)
+                                       status: .none, day: DayKey.today().string, updated: Date(), full: true,
+                                       slimeKind: "taro", slimeEgg: false, slimeName: "芋圓", title: "寫一句")
 }

@@ -89,6 +89,40 @@ struct SlimeBirth: Codable, Equatable {
     var habit: String
     var kind: SlimeKind
     var inherit: GeneRef? = nil
+    /// 使用者取的名字（2026-12-22）。沒取、清掉都是 nil，畫面用角色名。舊存檔沒有這欄
+    var name: String? = nil
+    /// 取名字那張卡問過了沒。nil 當成還沒問；舊存檔沒有這欄
+    var asked: Bool? = nil
+}
+
+/// 牠會的動作：吃到第幾顆學會。全部從 nodes 算，不存
+enum SlimeMove: String, CaseIterable, Equatable {
+    case bubble, flat, roll, hop, spin, nap, carry
+
+    var label: String {
+        switch self {
+        case .bubble: return "吐泡泡"
+        case .flat: return "變扁"
+        case .roll: return "打滾"
+        case .hop: return "彈高"
+        case .spin: return "轉圈"
+        case .nap: return "裝睡"
+        case .carry: return "頂東西"
+        }
+    }
+
+    /// 吃到第幾顆學會。20 與 45 是長大，不排動作
+    var at: Int {
+        switch self {
+        case .bubble: return 5
+        case .flat: return 10
+        case .roll: return 15
+        case .hop: return 25
+        case .spin: return 30
+        case .nap: return 35
+        case .carry: return 40
+        }
+    }
 }
 
 // MARK: - 畫面要的樣子
@@ -144,6 +178,12 @@ struct SlimeProfile: Identifiable, Equatable {
     var days: Int? = nil
     /// 重新種回來的那隻：小籤「二次發芽」（SlimeFarm.swift）
     var second: Bool = false
+    /// 畫面上叫牠什麼：取過就是取的名字，沒取就是角色名（芋圓）
+    var name: String
+    /// 角色名，給「芋圓・讀一頁書」那行用
+    var kindName: String
+    /// 已經會的動作，照學會的先後
+    var moves: [SlimeMove]
 }
 
 /// 下一顆蛋可以繼承的一個
@@ -370,14 +410,75 @@ extension AppState {
         // 自己的基因蓋過同一種的繼承
         let inherited = line.inherited.filter { !ownGenes.contains($0.trait.gene) }
 
-        let look = SlimeLook(kind: slimeBirth(habitID)?.kind ?? SlimeRule.kind(for: h),
+        let birth: SlimeBirth? = slimeBirth(habitID)
+        let kind: SlimeKind = birth?.kind ?? SlimeRule.kind(for: h)
+        let look = SlimeLook(kind: kind,
                              stage: potato == nil ? SlimeRule.stage(nodes: nodes) : .graduate,
                              ease: SlimeRule.ease(score: score),
                              traits: own + inherited.map(\.trait))
         return SlimeProfile(id: habitID, title: h.title, generation: line.generation, look: look, nodes: nodes,
                             nodesToNext: potato == nil ? SlimeRule.nodesToNext(nodes: nodes) : nil,
                             score: score, own: own, inherited: inherited, days: potato.map { slimeDays($0) },
-                            second: isSecondSprout(habitID))
+                            second: isSecondSprout(habitID),
+                            name: SlimeRule.displayName(birth?.name, kind: kind), kindName: kind.name,
+                            moves: SlimeRule.moves(nodes: nodes))
+    }
+}
+
+// MARK: - 名字、會的動作（docs/史萊姆-不無聊五樣-規格.md）
+
+extension SlimeRule {
+    /// 名字最長幾個字
+    static let maxNameLength = 8
+
+    /// 去頭尾空白、截到 8 個字。空的是 nil（回到角色名）
+    static func cleanName(_ raw: String) -> String? {
+        let v: String = String(raw.trimmingCharacters(in: .whitespacesAndNewlines).prefix(maxNameLength))
+        return v.isEmpty ? nil : v
+    }
+
+    /// 畫面上叫牠什麼：取過就是取的名字，沒取就是角色名
+    static func displayName(_ name: String?, kind: SlimeKind) -> String {
+        guard let name, !name.isEmpty else { return kind.name }
+        return name
+    }
+
+    /// 已經會的動作，照學會的先後
+    static func moves(nodes: Int) -> [SlimeMove] {
+        SlimeMove.allCases.filter { $0.at <= nodes }
+    }
+
+    /// 這一顆剛好學會哪個；不是學動作的那一顆是 nil
+    static func learned(at nodes: Int) -> SlimeMove? {
+        SlimeMove.allCases.first { $0.at == nodes }
+    }
+
+    /// 下一個動作還差幾顆；七個都會了是 nil
+    static func nextMove(nodes: Int) -> (move: SlimeMove, left: Int)? {
+        guard let next: SlimeMove = SlimeMove.allCases.first(where: { $0.at > nodes }) else { return nil }
+        return (move: next, left: next.at - nodes)
+    }
+
+    /// 今天頁腳下那一排（growthDots）裡，哪幾格是「吃到就學會動作」的那一顆，畫大一點。格子從 0 算。
+    /// 幼體那排第 0 格是第 1 顆、少年那排第 0 格是第 21 顆；成體那排全亮，照少年那排標；蛋沒有格子
+    static func moveDots(nodes: Int) -> [Int] {
+        guard let total: Int = growthDots(nodes: nodes)?.total else { return [] }
+        let first: Int = stage(nodes: nodes) == .baby ? babyNodes : teenNodes
+        return SlimeMove.allCases.map { $0.at - first }.filter { $0 >= 0 && $0 < total }
+    }
+}
+
+extension AppState {
+    /// 要不要彈取名字那張卡：孵出來了（只吃過 1 顆）、還在養、沒問過、也還沒取名字。
+    /// 舊存檔裡已經吃超過 1 顆的不補問。只讀，問過要叫 Store.markSlimeAsked
+    func slimeShouldAskName(_ habitID: String, today: DayKey) -> Bool {
+        guard let birth: SlimeBirth = slimes.first(where: { $0.habit == habitID }) else { return false }
+        guard birth.asked != true, birth.name == nil else { return false }
+        guard let h: Habit = slimeHabit(habitID) else { return false }
+        // 畢業的不問
+        guard !basket.contains(where: { $0.habit == habitID }) else { return false }
+        let ledger: Ledger = slimeLedger(of: h, today: today)
+        return ledger.doneDays.count == 1
     }
 }
 

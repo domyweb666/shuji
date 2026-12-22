@@ -295,8 +295,10 @@ private struct RaisingCell: View {
 
     private var status: String { "第 \(item.day) 天" }
 
-    /// 「芋圓，少年，每天寫作，第 32 天」
-    private var spoken: String { "\(SlimeView.label(item.slime.look))，\(item.slime.title)，\(status)" }
+    /// 「阿圓，少年，每天寫作，第 32 天」。念牠的名字，沒取過就是角色名
+    private var spoken: String {
+        "\(item.slime.name)，\(item.slime.look.stage.label)，\(item.slime.title)，\(status)"
+    }
 
     var body: some View {
         Button(action: onOpen) {
@@ -327,7 +329,7 @@ private struct RaisingCell: View {
     }
 }
 
-/// 畢業的一格：史萊姆站在地上，下面角色名、習慣名、住了多久。
+/// 畢業的一格：史萊姆站在地上，下面名字（沒取過就是角色名）、習慣名、住了多久。
 /// 整格能點：可以問的開每月問一句，其他的開原本那張卡
 private struct FarmCell: View {
     var resident: SlimeResident
@@ -336,7 +338,7 @@ private struct FarmCell: View {
 
     private var canAsk: Bool { resident.due && !resident.waiting }
     private var status: String { resident.waiting ? "等著重新養" : resident.stay }
-    private var name: String { resident.slime.look.kind.name }
+    private var name: String { resident.slime.name }
 
     /// 「仙草，早睡，住了 5 個月」
     private var spoken: String { "\(name)，\(resident.slime.title)，\(status)" }
@@ -361,6 +363,8 @@ private struct FarmCell: View {
                         .domyType(Ty.headline)
                         .foregroundStyle(Theme.fg)
                         .multilineTextAlignment(.center)
+                        // 取的名字最長 8 個字，半張卡寬排不下就換行
+                        .fixedSize(horizontal: false, vertical: true)
                     if canAsk { dot }
                 }
                 Text(resident.slime.title)
@@ -403,11 +407,26 @@ struct ResidentAskCard: View {
         let look: SlimeLook = resident.slime.look
         let width: CGFloat = SlimeView.fitted(look.kind, width: ResidentAskCard.slimeWidth,
                                               height: ResidentAskCard.slimeHeight)
+        // 現在算一次：格子帶進來的那份可能是改名字之前的
+        let slime: SlimeProfile = store.state.slimeProfile(resident.id, today: store.today) ?? resident.slime
         SheetFrame {
             SlimeView(look: look, width: width)
                 .frame(maxWidth: .infinity)
                 // 草帽高出位子，不要頂到卡的上緣
                 .padding(.top, width * SlimeView.headroom)
+                // 讀屏念牠的名字，不念角色名
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("\(slime.name)，\(look.stage.label)")
+                .accessibilityAddTraits(.isImage)
+            // 取過名字的才多這一行；沒取過的卡跟原本一樣
+            if slime.name != slime.kindName {
+                Text(slime.name)
+                    .domyType(Ty.subheadline)
+                    .foregroundStyle(Theme.fg2)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity)
+            }
             Text("「\(resident.potato.floor)」\n最近還在嗎？")
                 .domyType(Ty.title2)
                 .foregroundStyle(Theme.fg)

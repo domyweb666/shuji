@@ -22,7 +22,12 @@ extension WidgetSnapshot {
         } else {
             status = .none
         }
+        // 畫牠要的：哪一隻、是不是蛋、叫什麼。算不出來就留 nil，小工具照舊只有字
+        let slime: SlimeProfile? = state.slimeProfile(h.id, today: t)
+        let egg: Bool? = slime.map { $0.look.stage == .egg }
         return WidgetSnapshot(trigger: h.trigger, floor: state.activeFloor, nodes: nodes,
-                              status: status, day: t.string, updated: now, full: full)
+                              status: status, day: t.string, updated: now, full: full,
+                              slimeKind: slime?.look.kind.rawValue, slimeEgg: egg,
+                              slimeName: slime?.name, title: h.title)
     }
 }

@@ -83,13 +83,13 @@ private struct SlimeFamilyLink: View {
     }
 }
 
-/// 一隻一張卡：「第 2 代・芋圓」、習慣名、基因小籤。正在養的用產品色描邊
+/// 一隻一張卡：「第 2 代・芋圓」（取過名字就寫名字）、習慣名、基因小籤。正在養的用產品色描邊
 private struct SlimeFamilyCard: View {
     var slime: SlimeProfile
     @Environment(\.dynamicTypeSize) private var typeSize
 
     private var growing: Bool { slime.look.stage != .graduate }
-    private var heading: String { "第 \(slime.generation) 代・\(slime.look.kind.name)" }
+    private var heading: String { "第 \(slime.generation) 代・\(slime.name)" }
 
     private var spoken: String {
         var parts = [heading, slime.title, slime.look.stage.label]

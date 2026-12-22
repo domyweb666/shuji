@@ -11,6 +11,10 @@ struct TodayView: View {
     @State private var sheet: TodaySheet? = nil
     @State private var adding = false
     @State private var paywall = false
+    /// 下半那塊餵完還在演（取名字的卡、學會動作的卡）：自動問的卡等它演完（TodayStage.busy）
+    @State private var stageBusy: Bool = false
+    /// 該問的時候它還在演，演完補問
+    @State private var askWaiting: Bool = false
 
     enum TodaySheet: String, Identifiable {
         case skip
@@ -47,6 +51,12 @@ struct TodayView: View {
         // 挖出來之後沒有別的在養：直接打開種一個（取消就停在空狀態）
         .onAppear { takePlantRequest() }
         .onChange(of: store.plantRequested) { _, _ in takePlantRequest() }
+        // 取名字、學會的卡收了，才輪到自動問的卡
+        .onChange(of: stageBusy) { _, busy in
+            guard !busy, askWaiting else { return }
+            askWaiting = false
+            store.readyToAsk()
+        }
         // 聲音引擎先在背景開好，第一次按住就不會頓（效能審查 2026-11-26 第 1 列）
         .onAppear { warmSound() }
         .onChange(of: store.page) { _, page in
@@ -112,7 +122,7 @@ struct TodayView: View {
                     .fixedSize(horizontal: false, vertical: true)
                     // 字和史萊姆之間至少隔一級；畫面矮的時候 TodayStage 會先縮牠
                     Spacer(minLength: Sp.s5)
-                    TodayStage(watched: slimeWatched) { recordNode() }
+                    TodayStage(watched: slimeWatched, busy: $stageBusy) { recordNode() }
                 }
                 .frame(minHeight: geo.size.height)
             }
@@ -270,7 +280,8 @@ struct TodayView: View {
         // 地瓜飛過去、炸開、回來開花都播完，才讓 RootView 跳自動問的卡（03 第 3 項）
         let s = store
         DispatchQueue.main.asyncAfter(deadline: .now() + max(isReturn ? TodayView.returnAskDelay : TodayView.askDelay, HoldFX.burstDuration)) {
-            s.readyToAsk()
+            // 下半那塊還在演（取名字、學會的卡）就先等，演完再問
+            if stageBusy { askWaiting = true } else { s.readyToAsk() }
         }
     }
 
@@ -328,7 +339,7 @@ struct DugView: View {
     var onAdd: () -> Void = {}
 
     var body: some View {
-        SwitcherScreen(title: "牠長大了", sub: store.today.long, canShelve: false, onAdd: onAdd) {
+        SwitcherScreen(title: heading, sub: store.today.long, canShelve: false, onAdd: onAdd) {
             if let p = store.state.justDug {
                 let slime = graduate(p)
                 VStack(spacing: Sp.s3) {
@@ -363,6 +374,12 @@ struct DugView: View {
     }
 
     private static let slimeWidth: CGFloat = 160 // domy-ignore: 插畫尺寸
+
+    /// 大標「（名字）長大了」，沒取過名字就是角色名。舊地瓜對不到是哪一隻才寫「牠長大了」
+    private var heading: String {
+        guard let p: Potato = store.state.justDug, let slime: SlimeProfile = graduate(p) else { return "牠長大了" }
+        return "\(slime.name)長大了"
+    }
 
     /// 畢業的那隻，永遠畫牠。舊地瓜對不到習慣才是 nil，退回畫地瓜
     private func graduate(_ p: Potato) -> SlimeProfile? {

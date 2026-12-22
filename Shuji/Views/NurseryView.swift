@@ -78,7 +78,7 @@ struct NurseryView: View {
         Card {
             CardBody(spacing: Sp.s6) {
                 VStack(alignment: .leading, spacing: Sp.s1) {
-                    Text(p.look.kind.name)
+                    Text(p.name)
                         .domyType(Ty.title2)
                         .foregroundStyle(Theme.fg)
                     Text(p.title)

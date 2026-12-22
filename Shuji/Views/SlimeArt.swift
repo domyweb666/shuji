@@ -39,6 +39,7 @@ private enum SlimeInk {
 }
 
 /// 一隻的尺寸和顏色。眼睛位置、R、眼睛大小照規格的表；位置都是圖寬高的比例
+/// 改這張表（眼睛位置、圖檔）要同步改 ShujiWidget/WidgetSlime.swift，小工具自己那份圖（ShujiWidget/Assets.xcassets）也要重新複製
 struct SlimeShape {
     /// 圖高／圖寬
     let ratio: Double
@@ -173,6 +174,19 @@ struct SlimeView: View {
     static func mouth(_ look: SlimeLook, width: CGFloat) -> CGPoint {
         let p = SlimeDraw.mouth(look, shape: SlimeShape.of(look.kind))
         return CGPoint(x: p.x / 100 * width, y: p.y / 100 * width)
+    }
+
+    /// 這個體型畫成位子的幾倍（幼體、少年比位子小，腳站在同一條底線上）
+    static func bodyScale(_ stage: SlimeStage) -> CGFloat { SlimeDraw.scale(stage) }
+
+    /// 位子裡的一點（寬、高的比例）照體型縮到牠身上之後在哪（點，原點在位子左上角）。
+    /// 動作的泡泡、身上的泥點用
+    static func spot(_ unit: CGPoint, look: SlimeLook, width: CGFloat) -> CGPoint {
+        let shape: SlimeShape = SlimeShape.of(look.kind)
+        let s: CGFloat = SlimeDraw.scale(look.stage)
+        let height: CGFloat = width * CGFloat(shape.ratio)
+        let floor: CGFloat = height * CGFloat(shape.bottom)
+        return CGPoint(x: width / 2 + (unit.x - 0.5) * width * s, y: floor + (unit.y * height - floor) * s)
     }
 
     /// 讀屏念的：「芋圓，少年」
@@ -707,6 +721,13 @@ struct SlimeSqueeze: ViewModifier {
     var anchor: UnitPoint
     /// 點一下要做的事（今天頁：進苗圃）。有給的話，沒按滿 delay 就放開算點一下，按住了就只捏、不算點
     var onTap: (() -> Void)? = nil
+    /// 哪一隻、會哪些動作：有給的話，捏完放開牠從會的裡面輪流做一個（今天頁）
+    var look: SlimeLook? = nil
+    var moves: [SlimeMove] = []
+    /// 輪到第幾個、做了幾次、這次做哪個
+    @State private var turn: Int = 0
+    @State private var plays: Int = 0
+    @State private var doing: SlimeMove? = nil
     /// 按住之後手指拖了多遠；沒按住是 nil。放開、被打斷都會自己回到 nil
     @GestureState private var pinch: CGSize? = nil
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -717,7 +738,7 @@ struct SlimeSqueeze: ViewModifier {
     func body(content: Content) -> some View {
         let held: Bool = pinch != nil
         let shape: CGSize = squished
-        let figure = content
+        let figure = acted(content)
             .scaleEffect(x: shape.width, y: shape.height, anchor: anchor)
             // 按住、放開那一下用彈的；拖的過程直接跟手指
             .animation(Feel.open, value: held)
@@ -735,7 +756,29 @@ struct SlimeSqueeze: ViewModifier {
             }
         }
         .onChange(of: held) { _, down in
-            if down { Haptic.squeeze() }
+            if down { Haptic.squeeze() } else { release() }
+        }
+    }
+
+    /// 有給 look 才掛動作；沒給的（苗圃）跟原本一樣
+    @ViewBuilder
+    private func acted(_ content: Content) -> some View {
+        if let look {
+            content.modifier(SlimeMoveFX(look: look, width: width, move: doing, play: plays))
+        } else {
+            content
+        }
+    }
+
+    /// 放開：從會的裡面輪流做一個。等身體彈回來一點再做
+    private func release() {
+        guard look != nil, !moves.isEmpty, !reduceMotion else { return }
+        let next: SlimeMove = moves[turn % moves.count]
+        turn += 1
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(SlimeSqueeze.delay))
+            doing = next
+            plays += 1
         }
     }
 

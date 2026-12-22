@@ -630,6 +630,27 @@ final class Store {
         save()
     }
 
+    // MARK: 史萊姆的名字（docs/史萊姆-不無聊五樣-規格.md）
+
+    /// 給牠取名字：去頭尾空白、最長 8 個字；空的就清掉，回到角色名。取了就算問過
+    func renameSlime(_ habitID: String, to name: String) {
+        // 還沒派到的先補，才有地方記
+        if !state.slimes.contains(where: { $0.habit == habitID }) { state.ensureSlimes() }
+        guard let i: Int = state.slimes.firstIndex(where: { $0.habit == habitID }) else { return }
+        state.slimes[i].name = SlimeRule.cleanName(name)
+        state.slimes[i].asked = true
+        save()
+    }
+
+    /// 取名字那張卡問過了：取不取都記，之後不再自己彈
+    func markSlimeAsked(_ habitID: String) {
+        if !state.slimes.contains(where: { $0.habit == habitID }) { state.ensureSlimes() }
+        guard let i: Int = state.slimes.firstIndex(where: { $0.habit == habitID }) else { return }
+        guard state.slimes[i].asked != true else { return }
+        state.slimes[i].asked = true
+        save()
+    }
+
     private func stopTrials(of habit: String) {
         for i in state.trials.indices where state.trials[i].habit == habit && state.trials[i].status == .running {
             state.trials[i].status = .stopped

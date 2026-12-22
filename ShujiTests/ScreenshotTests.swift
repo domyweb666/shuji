@@ -511,6 +511,146 @@ final class ScreenshotTests: XCTestCase {
         }
     }
 
+    // MARK: 名字與「牠會的」（2026-12-22 不無聊五樣）
+
+    /// 每天寫作那隻芋圓只吃過 count 顆（連續到昨天），順便取名字。吃 15 顆是會三個動作
+    private func funStore(fed count: Int, name: String?) throws -> Store {
+        var st: AppState = ShotData.slimeFamily()
+        let first: DayKey = ShotData.today.adding(-count)
+        st.records.removeAll { $0.habit == ShotData.writeID && $0.day < first }
+        let s: Store = try makeStore(st)
+        if let name { s.renameSlime(ShotData.writeID, to: name) }
+        return s
+    }
+
+    /// 取名字（第一次）：今天餵了第一顆、剛孵出來。小的牠、「牠孵出來了，是一隻芋圓」、輸入框提示字「芋圓」、
+    /// 主按鈕「就叫芋圓」、次按鈕「先叫芋圓就好」
+    func testFunName() throws {
+        var st: AppState = ShotData.slimeFamily()
+        st.records.removeAll { $0.habit == ShotData.writeID }
+        st.reviews.removeAll { $0.habit == ShotData.writeID }
+        st.habit?.planted = ShotData.today
+        st.records.append(DayRecord(id: "rec-shot-hatch", habit: ShotData.writeID, kind: .done, day: ShotData.today,
+                                    at: nil, tz: TimeZone.current.identifier, source: .hold))
+        let s: Store = try makeStore(st)
+        XCTAssertEqual(s.state.slimeProfile(ShotData.writeID, today: s.today)?.look.stage, .baby)
+        XCTAssertTrue(s.state.slimeShouldAskName(ShotData.writeID, today: s.today))
+        // 今天頁自己也會彈這張卡，先記成問過，畫面上才只有這裡掛的這一張
+        s.markSlimeAsked(ShotData.writeID)
+        try shoot("Fun-Name", store: s, settle: 3) {
+            RootView()
+                .sheet(isPresented: .constant(true)) {
+                    SlimeNameSheet(habitID: ShotData.writeID, onDone: {}).environment(s)
+                }
+        }
+    }
+
+    /// 改名字：標題「要叫牠什麼？」、沒有副標、輸入框先填「阿圓」、主按鈕「就叫阿圓」
+    func testFunRename() throws {
+        let s: Store = try funStore(fed: 15, name: "阿圓")
+        try shoot("Fun-Rename", store: s, settle: 3) {
+            RootView()
+                .sheet(isPresented: .constant(true)) {
+                    SlimeNameSheet(habitID: ShotData.writeID, renaming: true, onDone: {}).environment(s)
+                }
+        }
+    }
+
+    /// 點牠的卡：最上面「阿圓」、下面「芋圓・每天寫作」、右邊「改名字」；
+    /// 兩條進度下面一排「牠會的」：吐泡泡、變扁、打滾，最後一顆虛線「再 10 顆學下一個」
+    func testFunCard() throws {
+        let s: Store = try funStore(fed: 15, name: "阿圓")
+        let slime: SlimeProfile = try XCTUnwrap(s.state.slimeProfile(ShotData.writeID, today: s.today))
+        XCTAssertEqual(slime.name, "阿圓")
+        XCTAssertEqual(slime.kindName, "芋圓")
+        XCTAssertEqual(slime.moves, [.bubble, .flat, .roll])
+        XCTAssertEqual(SlimeRule.nextMove(nodes: slime.nodes)?.left, 10)
+        try shoot("Fun-Card", store: s, settle: 3) {
+            RootView()
+                .sheet(isPresented: .constant(true)) { SlimeCardSheet(slime: slime, onFamily: {}).environment(s) }
+        }
+    }
+
+    func testFunCardDark() throws {
+        let s: Store = try funStore(fed: 15, name: "阿圓")
+        let slime: SlimeProfile = try XCTUnwrap(s.state.slimeProfile(ShotData.writeID, today: s.today))
+        try shoot("Fun-Card-Dark", store: s, dark: true, settle: 3) {
+            RootView()
+                .sheet(isPresented: .constant(true)) { SlimeCardSheet(slime: slime, onFamily: {}).environment(s) }
+        }
+    }
+
+    /// 七個動作都會了（吃超過 40 顆）：一排七籤，沒有虛線那顆。沒取名字：最上面「芋圓」，下面只寫習慣名
+    func testFunCardAllMoves() throws {
+        let s: Store = try makeStore(ShotData.slimeNow())
+        let slime: SlimeProfile = try XCTUnwrap(s.state.slimeProfile(ShotData.writeID, today: s.today))
+        XCTAssertEqual(slime.moves, SlimeMove.allCases)
+        XCTAssertNil(SlimeRule.nextMove(nodes: slime.nodes))
+        XCTAssertEqual(slime.name, slime.kindName)
+        try shoot("Fun-Card-AllMoves", store: s, settle: 3) {
+            RootView()
+                .sheet(isPresented: .constant(true)) { SlimeCardSheet(slime: slime, onFamily: {}).environment(s) }
+        }
+    }
+
+    // MARK: 不無聊五樣：今天頁（泡泡、你不在的時候、學會動作）
+
+    /// 芋圓吃過 count 顆（連續到昨天），今天再餵一顆。這次打開要自動問的卡先用掉，才不會蓋住今天頁
+    private func funFedToday(before count: Int) throws -> Store {
+        let s: Store = try funStore(fed: count, name: nil)
+        s.state.records.append(DayRecord(id: "rec-shot-fun-today", habit: ShotData.writeID, kind: .done,
+                                         day: ShotData.today, at: nil, tz: TimeZone.current.identifier, source: .hold))
+        _ = s.takeAsk()
+        return s
+    }
+
+    /// 餵完牠講一句：牠在打盹，頭上一個白泡泡，腳下那排第 5、10、15 格是大的（前兩個亮了）
+    func testFunTalk() throws {
+        let s: Store = try funFedToday(before: 12)
+        XCTAssertNotNil(s.state.slimeLine(ShotData.writeID, today: s.today))
+        try shoot("Fun-Talk", store: s) { RootView() }
+    }
+
+    func testFunTalkDark() throws {
+        let s: Store = try funFedToday(before: 12)
+        try shoot("Fun-Talk-Dark", store: s, dark: true) { RootView() }
+    }
+
+    /// 你不在的時候：還沒餵，土上多一樣小東西，上面一行白底小字。哪一種平常是算出來的，這裡直接指定
+    private func shootTrace(_ name: String, _ trace: SlimeTrace) throws {
+        let s: Store = try funStore(fed: 12, name: nil)
+        XCTAssertNil(s.state.log(on: s.today))
+        try shoot(name, store: s) { RootView().environment(\.slimeFunPreview, SlimeFunPreview.trace(trace)) }
+    }
+
+    /// 洞在牠左邊
+    func testFunTraceHole() throws { try shootTrace("Fun-Trace-Hole", .hole) }
+
+    /// 石頭在牠右邊
+    func testFunTracePebble() throws { try shootTrace("Fun-Trace-Pebble", .pebble) }
+
+    /// 身上兩塊泥
+    func testFunTraceMud() throws { try shootTrace("Fun-Trace-Mud", .mud) }
+
+    /// 頭上一片葉子
+    func testFunTraceLeaf() throws { try shootTrace("Fun-Trace-Leaf", .leaf) }
+
+    /// 餵到第 15 顆學會打滾：牠滾到一半，上面一張卡「第 15 顆／芋圓學會打滾了／捏牠的時候，牠會滾給你看。」，
+    /// 腳下那排第 15 格（大的）剛亮。卡平常三秒自己收，截圖固定開著
+    func testFunLearn() throws {
+        let s: Store = try funFedToday(before: 14)
+        let slime: SlimeProfile = try XCTUnwrap(s.state.slimeProfile(ShotData.writeID, today: s.today))
+        XCTAssertEqual(SlimeRule.learned(at: slime.nodes), .roll)
+        try shoot("Fun-Learn", store: s) { RootView().environment(\.slimeFunPreview, SlimeFunPreview.learned) }
+    }
+
+    func testFunLearnDark() throws {
+        let s: Store = try funFedToday(before: 14)
+        try shoot("Fun-Learn-Dark", store: s, dark: true) {
+            RootView().environment(\.slimeFunPreview, SlimeFunPreview.learned)
+        }
+    }
+
     // MARK: 工具
 
     /// 截圖放哪：讀 SHOT_DIR；沒設就整組跳過（本機與一般測試不拍）
