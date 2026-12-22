@@ -1,4 +1,4 @@
-# Handoff：習慣地瓜，第三批改字做完（雲端綠、沒出 TestFlight）；多米說 app 無聊，「不無聊五樣」畫布畫好等他點頭
+# Handoff：習慣地瓜，「不無聊五樣」程式寫完已推，雲端 run 50971671092 還沒看結果（上下文滿了，換新對話接）
 
 > 更新時間：2026-12-22。repo `E:\習慣地瓜\shuji`，現在分支 `work/slime-main-1222`（從 `work/slime-1221` 開），都沒併 main。
 > 上一份：`.vibe/handoff/archive/2026-12-22-before-batch3.md`。
@@ -18,6 +18,23 @@
 - 規格 `docs/史萊姆為主-第一批規格.md`，程式在 `work/slime-main-1222`（已推）。雲端 run 50919023797 一次全綠，截圖看過：今天頁淺深色、蛋、餵完、按住中、放手中、跳過單、回來那節開花、畢業頁、「養成了」卡、設定頁（開關那列沒了）。
 - 新檔 `Shuji/Views/TodayStage.swift`（今天頁下半）；`HoldButton.swift` 多了 `PotatoFood`、`FeedDish`；`SlimeArt.swift` 多了共用的 `SlimeSqueeze`；`SlimeRule.growthDots`。舊的藤、拔地瓜、竹籃檔都還在，只是今天頁不用。
 - 還沒出 TestFlight。下一個版號 22。
+
+## ⏭️ 新對話第一件事（2026-12-22 交接時的狀態）
+- 多米看完畫布說「照這樣做」。五樣的程式都寫完、提交、已推（「不無聊五樣：…（還沒編譯）」那一筆），**雲端 run 50971671092 剛啟動，結果還沒看**。
+- 接著做：
+  1. `gh run view 50971671092 --json status,conclusion,jobs`。紅的話 `gh run view 50971671092 --log-failed` 看哪裡編不過，修、提交、推、`gh workflow run ios.yml --ref work/slime-main-1222` 再跑。子代理列過沒把握的地方：`SlimeMoves.swift:112` 起（閉包用 $0 改 inout）、`:163` rotation3DEffect 省略 anchorZ、`TodayStage.swift` 兩個 `.sheet` 與 `growth` 的換行算式、`SlimeLines.swift:276` scramble 的 UInt64、`SlimeNameSheet.swift:101`、`SlimeCard.swift:144`、`WidgetSlime.swift:38-130`、`ShujiWidget.swift:133、199`、測試 `SlimeFunTests`（testSeedIsStable 寫死 21097）、`WidgetSlimeTests`（假設種「讀一頁書」派蝶豆）。
+  2. 綠了 `gh run download 50971671092` 看截圖：`Fun-Talk`、`Fun-Talk-Dark`、`Fun-Trace-Hole／Pebble／Mud／Leaf`、`Fun-Learn`、`Fun-Learn-Dark`、`Fun-Name`、`Fun-Rename`、`Fun-Card`、`Fun-Card-Dark`、`Fun-Card-AllMoves`，還有舊的 `Slime-Nursery`、`Farm*`、`Main`、`Today-Done` 有沒有被弄壞。特別看：泡泡有沒有蓋到開關句、學會的卡有沒有蓋到牠的頭。
+  3. 把截圖總表傳給多米，問要不要出 TestFlight 1.0（24）（出之前先問）。現在分支比 1.0（23）多：第三批改字、不無聊五樣。
+- 規格 `docs/史萊姆-不無聊五樣-規格.md`；牠講的 122 句 `docs/史萊姆-牠講的話.md`（多米可以改）；十隻個性：蜜蜜黏人、薄荷坐不住、芋圓愛發呆、桃桃愛乾淨、仙草話很少、蝶豆愛問、汽水急性子、布丁貪吃、湯圓膽小、珍奶愛漂亮。
+- 新檔：`Shuji/Core/SlimeLines.swift`、`Shuji/Views/SlimeBubble.swift`、`SlimeMoves.swift`、`SlimeNameSheet.swift`、`ShujiWidget/WidgetSlime.swift`、`ShujiWidget/Assets.xcassets`（十隻圖複製一份，915KB，pbxproj 沒動，會不會自動進小工具 target 沒驗過）、測試 `SlimeFunTests.swift`、`WidgetSlimeTests.swift`。存檔只多 `SlimeBirth.name`、`asked` 兩個選填欄位。
+- 已知的洞與跟畫布不同的地方（要跟多米講）：
+  - 小工具沒有自動截圖，只能真機看；圖沒進 target 的話身體是空的只剩眼睛。
+  - 取名字只在第一顆餵完那一刻彈，當下關掉 app 之後不會補問（卡上還是可以改名字）。
+  - 腳下大點只標學動作的那幾顆（5、10、15、25…），第 20 顆長大不畫大；畫布是每 5 顆都大。
+  - 畫布寫「再 5 顆學下一個」，實際 15 顆時是「再 10 顆」（20 是長大不算動作）。
+  - SE 上學會的卡放不下，會蓋到牠的頭，沒實測。
+  - 重新養回來的那隻名字不會跟過來，會再問一次。
+- 還沒回的題：農場有事可做（A 玩具箱／B 佈置／C 每天一件小事我推薦／D 餵畢業的），多米先做五樣；他是哪一種無聊也還沒回。
 
 ## 多米說 app 很無聊（2026-12-22），選了我建議的五樣，先畫畫布
 - 他的話：「目前我覺得 app 很無聊，給我多點點子」→「做你建議的那五樣，先畫畫布」。更早一句「讓農場有事可做，提幾個方向給我選」我給了 A 玩具箱／B 自己佈置／C 每天餵完農場有一件小事（我推薦）／D 畢業的也可以餵，他還沒選，先做這五樣。
