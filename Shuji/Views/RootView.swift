@@ -78,7 +78,7 @@ struct RootView: View {
     /// 停在今天頁、沒推進第二層才問。這次打開問過了就排下次（Store.takeAsk）。
     /// 「新功能」頁開著就不問：一次只跳一個，這張留到下次打開
     private func presentAsk() {
-        guard ask == nil, store.page == 1, store.route.isEmpty, UpdateNoticeSetup.notice.whatsNew == nil else { return }
+        guard ask == nil, !store.postcardOpen, store.page == 1, store.route.isEmpty, UpdateNoticeSetup.notice.whatsNew == nil else { return }
         ask = store.takeAsk()
     }
 
@@ -224,6 +224,7 @@ struct RouteView: View {
         case .achievements: VeggieAchievementsView(book: store.achievements)
         case .nursery: NurseryView()
         case .slimeFamily: SlimeFamilyView()
+        case .postcards: PostcardsView()
         case .farm: FarmView()
         case .settings: SettingsView().navigationTitle("設定")
         case .support:

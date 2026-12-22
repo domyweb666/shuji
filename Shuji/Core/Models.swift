@@ -558,6 +558,8 @@ struct AppState: Codable, Equatable {
     var slimes: [SlimeBirth] = []
     /// 下一顆蛋要帶的基因。種下去就清掉
     var nextGene: GeneRef? = nil
+    /// 彈出窗外的紀錄，照先後（Fling.swift）。明信片從這裡算
+    var outings: [Outing] = []
     var settings: Settings = Settings()
     /// 測試區「往後 N 天」。正式版永遠是 0。
     var dayOffset: Int = 0
@@ -566,7 +568,7 @@ struct AppState: Codable, Equatable {
 
     enum CodingKeys: String, CodingKey {
         case v, habit, others, pastHabits, records, reviews, marks, changes, observations, trials, seen,
-             gaps, checks, basket, queue, justDug, slimes, nextGene, settings, dayOffset
+             gaps, checks, basket, queue, justDug, slimes, nextGene, outings, settings, dayOffset
     }
 
     init(from decoder: Decoder) throws {
@@ -597,6 +599,9 @@ struct AppState: Codable, Equatable {
         let births: [Lenient<SlimeBirth>]? = try? c.decodeIfPresent([Lenient<SlimeBirth>].self, forKey: .slimes)
         slimes = births?.compactMap(\.value) ?? []
         nextGene = try? c.decodeIfPresent(GeneRef.self, forKey: .nextGene)
+        // 舊存檔沒有這欄
+        let trips: [Lenient<Outing>]? = try? c.decodeIfPresent([Lenient<Outing>].self, forKey: .outings)
+        outings = trips?.compactMap(\.value) ?? []
         settings = try c.decodeIfPresent(Settings.self, forKey: .settings) ?? Settings()
         dayOffset = Int(try c.decodeIfPresent(Double.self, forKey: .dayOffset) ?? 0)
     }

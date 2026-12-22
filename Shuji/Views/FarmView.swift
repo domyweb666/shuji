@@ -41,6 +41,8 @@ struct FarmView: View {
                     .monospacedDigit()
                     .padding(.horizontal, Sp.s1)
             }
+            // 出門帶回來的明信片：頭兩個月還沒有畢業的，這裡第二天就有東西看
+            FarmPostcards()
             if !raising.isEmpty {
                 section("在養的") { raisingCard(raising) }
             }

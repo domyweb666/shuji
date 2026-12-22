@@ -221,6 +221,8 @@ enum SlimeFunPreview: Equatable {
     case trace(SlimeTrace)
     /// 今天這一顆剛好學會動作：卡一直開著，牠停在動作做到一半
     case learned
+    /// 拉著彈弓：手指拖了多少
+    case pull(dx: Double, dy: Double)
 }
 
 private struct SlimeFunPreviewKey: EnvironmentKey {

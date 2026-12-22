@@ -30,6 +30,8 @@ enum Route: Hashable {
     /// 史萊姆的苗圃、家譜（2026-12-21）
     case nursery
     case slimeFamily
+    /// 全部的明信片（2026-12-23）
+    case postcards
     /// 畢業的史萊姆住的農場（2026-12-22）
     case farm
     /// 設定（2026-12-22 三頁重排：設定不再是一頁，從農場、紀錄右上角的齒輪推進來）
@@ -378,9 +380,11 @@ final class Store {
 
     /// 今天頁右上「復原」。撤掉的是記好的一節，提示條給「還原」，還原用原本的時間（3-08）
     func undoToday() {
+        let id = state.habit?.id
+        let trips = state.outings.filter { $0.habit == id && $0.day == today }
         let struck = strike(today)
         guard struck.contains(where: { $0.kind == .done }) else { return }
-        show("撤掉這一顆了", icon: "arrow.uturn.backward", action: "還原") { [weak self] in self?.restore(struck) }
+        show("撤掉這一顆了", icon: "arrow.uturn.backward", action: "還原") { [weak self] in self?.restore(struck, trips: trips) }
     }
 
     /// 標記，不刪（原則 3）。回傳撤掉的那幾筆（撤掉之前的樣子）
@@ -393,13 +397,15 @@ final class Store {
             struck.append(state.records[i])
             state.records[i].deletedAt = at
         }
+        // 那天出的門一起收回
+        state.outings.removeAll { $0.habit == h.id && $0.day == day }
         save()
         return struck
     }
 
     /// 提示條「還原」：撤掉的那幾筆照原本的時間、來源再加回去（撤銷的那筆留著，原則 3）。
     /// 那天已經又記了就不動
-    func restore(_ records: [DayRecord]) {
+    func restore(_ records: [DayRecord], trips: [Outing] = []) {
         var changed = false
         for r in records {
             guard !state.records.contains(where: { $0.habit == r.habit && $0.day == r.day && $0.isActive }) else { continue }
@@ -410,6 +416,9 @@ final class Store {
             changed = true
         }
         guard changed else { return }
+        for trip in trips where !state.outings.contains(where: { $0.habit == trip.habit && $0.day == trip.day }) {
+            state.outings.append(trip)
+        }
         vineGrow = false
         save()
     }
@@ -649,6 +658,29 @@ final class Store {
         guard state.slimes[i].asked != true else { return }
         state.slimes[i].asked = true
         save()
+    }
+
+    // MARK: 彈出窗外（Fling.swift）
+
+    /// 帶回來的明信片正開著：自動問的卡先等它收掉。不存檔
+    var postcardOpen: Bool = false
+
+    /// 牠出門了，落在哪裡。今天已經出去過、還沒餵都不算
+    func sendOut(_ habitID: String, to spot: HomeSpot) {
+        guard state.canFling(habitID, today: today) else { return }
+        state.outings.append(Outing(habit: habitID, day: today, spot: spot.id))
+        save()
+    }
+
+    /// 明信片看過了：以前帶回來的一起算看過
+    func markPostcardSeen(_ habitID: String) {
+        var changed = false
+        for i in state.outings.indices
+        where state.outings[i].habit == habitID && state.outings[i].day < today && state.outings[i].seen != true {
+            state.outings[i].seen = true
+            changed = true
+        }
+        if changed { save() }
     }
 
     private func stopTrials(of habit: String) {

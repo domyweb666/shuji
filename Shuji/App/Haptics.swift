@@ -69,6 +69,26 @@ enum Haptic {
         light.impactOccurred(intensity: 0.7)
     }
 
+    /// 彈出窗外：拉到會飛了、拉滿了，各一下
+    static func pullTick(full: Bool) {
+        guard VeggieHaptics.isEnabled else { return }
+        if full { rigid.impactOccurred(intensity: 0.7) } else { light.impactOccurred(intensity: 0.5) }
+        medium.prepare()
+    }
+
+    /// 放手飛出去
+    static func fling(_ force: Double) {
+        guard VeggieHaptics.isEnabled else { return }
+        medium.impactOccurred(intensity: 0.6 + 0.4 * min(1, max(0, force)))
+        light.prepare()
+    }
+
+    /// 撞到、落地，越後面越輕
+    static func bump(_ power: Double) {
+        guard VeggieHaptics.isEnabled else { return }
+        light.impactOccurred(intensity: 0.3 + 0.7 * min(1, max(0, power)))
+    }
+
     /// 成就貼紙貼上去那一下
     static func thunk() {
         guard VeggieHaptics.isEnabled else { return }

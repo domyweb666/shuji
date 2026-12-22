@@ -16,6 +16,8 @@ final class SoundPlayer {
     private let queue = DispatchQueue(label: "shuji.sound", qos: .userInitiated)
     private let engine = AVAudioEngine()
     private let player = AVAudioPlayerNode()
+    /// 風鈴的尾巴長，自己一條，落地的聲音才不會切掉它
+    private let chimePlayer = AVAudioPlayerNode()
     private let sampleRate: Double = 44_100
     private let format: AVAudioFormat
     // 以下都只在 queue 上讀寫
@@ -23,6 +25,8 @@ final class SoundPlayer {
     private var sessionReady = false
     private var popBuffer: AVAudioPCMBuffer?
     private var pingBuffer: AVAudioPCMBuffer?
+    private var boingBuffer: AVAudioPCMBuffer?
+    private var plopBuffer: AVAudioPCMBuffer?
     /// 捏、放開的錄音（Shuji/Sounds，從捏捏史萊姆搬來）：各三段輪流播。第一次捏才讀
     private var squeezeClips: [AVAudioPCMBuffer]?
     private var unsqueezeClips: [AVAudioPCMBuffer]?
@@ -91,6 +95,36 @@ final class SoundPlayer {
         }
     }
 
+    /// 彈出窗外：往上揚的一聲。前面捏的聲音還沒播完就切掉，才跟得上手
+    func boing() {
+        queue.async { [weak self] in
+            guard let self else { return }
+            if self.boingBuffer == nil { self.renderBuffers() }
+            self.play(self.boingBuffer, now: true)
+        }
+    }
+
+    /// 飛的時候撞到風鈴
+    func chime() {
+        queue.async { [weak self] in
+            guard let self else { return }
+            if self.pingBuffer == nil { self.renderBuffers() }
+            guard let buffer = self.pingBuffer, self.start() else { return }
+            if !self.chimePlayer.isPlaying { self.chimePlayer.play() }
+            self.chimePlayer.scheduleBuffer(buffer, at: nil, options: .interrupts, completionHandler: nil)
+            self.scheduleIdle()
+        }
+    }
+
+    /// 落地：短短一聲往下掉
+    func plop() {
+        queue.async { [weak self] in
+            guard let self else { return }
+            if self.plopBuffer == nil { self.renderBuffers() }
+            self.play(self.plopBuffer, now: true)
+        }
+    }
+
     /// 捏下去：濕濕軟軟的一聲
     func squeeze() {
         queue.async { [weak self] in
@@ -135,6 +169,8 @@ final class SoundPlayer {
         guard !wired else { return }
         engine.attach(player)
         engine.connect(player, to: engine.mainMixerNode, format: format)
+        engine.attach(chimePlayer)
+        engine.connect(chimePlayer, to: engine.mainMixerNode, format: format)
         wired = true
     }
 
@@ -153,6 +189,12 @@ final class SoundPlayer {
                 Pluck(freq: 1760, dur: 0.8, triangle: false, vol: 0.05, delay: 0.09, slide: 1),
                 Pluck(freq: 3243, dur: 0.35, triangle: false, vol: 0.03, slide: 1),
             ])
+        }
+        if boingBuffer == nil {
+            boingBuffer = render([Pluck(freq: 820, dur: 0.24, triangle: false, vol: 0.2, slide: 0.3, slideTime: 0.22)])
+        }
+        if plopBuffer == nil {
+            plopBuffer = render([Pluck(freq: 130, dur: 0.14, triangle: false, vol: 0.3, slide: 3.2, slideTime: 0.12)])
         }
     }
 
@@ -174,10 +216,10 @@ final class SoundPlayer {
         }
     }
 
-    private func play(_ buffer: AVAudioPCMBuffer?) {
+    private func play(_ buffer: AVAudioPCMBuffer?, now: Bool = false) {
         guard let buffer, start() else { return }
         if !player.isPlaying { player.play() }
-        player.scheduleBuffer(buffer, at: nil, options: [], completionHandler: nil)
+        player.scheduleBuffer(buffer, at: nil, options: now ? .interrupts : [], completionHandler: nil)
         scheduleIdle()
     }
 
@@ -198,6 +240,7 @@ final class SoundPlayer {
         idle = nil
         guard wired else { return }
         if player.isPlaying { player.stop() }
+        if chimePlayer.isPlaying { chimePlayer.stop() }
         if engine.isRunning { engine.stop() }
     }
 

@@ -756,6 +756,11 @@ struct SlimeSqueeze: ViewModifier {
     /// 哪一隻、會哪些動作：有給的話，捏完放開牠從會的裡面輪流做一個（今天頁）
     var look: SlimeLook? = nil
     var moves: [SlimeMove] = []
+    /// 彈出窗外（今天頁餵過之後）：有給就改成拉彈弓，身體跟著手指壓扁、歪過去。
+    /// onPull 拉到哪（沒按住是 nil）；onFling 放手，回 true 就是飛出去了，不做捏完那些事
+    var onPull: ((CGSize?) -> Void)? = nil
+    var onFling: ((CGSize) -> Bool)? = nil
+    @State private var flung: Bool = false
     /// 輪到第幾個、做了幾次、這次做哪個
     @State private var turn: Int = 0
     @State private var plays: Int = 0
@@ -769,6 +774,8 @@ struct SlimeSqueeze: ViewModifier {
 
     /// 按住多久才算捏。比這個早滑走的是在捲頁面，比這個早放開的是點一下
     static let delay: Double = 0.15
+    /// 拉彈弓要跟手：按得更短就算。左右滑換頁的手指比這個早滑走
+    static let pullDelay: Double = 0.06
     /// 放開之後笑多久
     private static let smileSeconds: Double = 0.9
 
@@ -781,13 +788,14 @@ struct SlimeSqueeze: ViewModifier {
             .transformEnvironment(\.slimeMood) { mood in
                 if let face { mood = face }
             }
+            .modifier(SlimeLean(shift: lean, foot: anchor.y))
             .scaleEffect(x: shape.width, y: shape.height, anchor: anchor)
             // 按住、放開那一下用彈的；拖的過程直接跟手指
             .animation(Feel.open, value: held)
             .contentShape(Rectangle())
         Group {
             if let onTap {
-                if reduceMotion {
+                if reduceMotion && onFling == nil {
                     figure.onTapGesture { onTap() }
                 } else {
                     // 先看是不是按住：按住那一段成立了，點一下就不算
@@ -801,12 +809,15 @@ struct SlimeSqueeze: ViewModifier {
             if down {
                 Haptic.squeeze()
                 SoundPlayer.shared.squeeze()
+            } else if flung {
+                flung = false
             } else {
                 SoundPlayer.shared.unsqueeze()
                 smile()
                 release()
             }
         }
+        .onChange(of: pinch) { _, now in onPull?(now) }
     }
 
     /// 有給 look 才掛動作；沒給的（苗圃）跟原本一樣
@@ -845,7 +856,7 @@ struct SlimeSqueeze: ViewModifier {
     /// 先按住一下，接著才跟手指。直接用拖的手勢會把捲動吃掉；
     /// 這樣還沒按住就滑走的，按住那一段先失敗，頁面照樣捲
     private var squeeze: some Gesture {
-        LongPressGesture(minimumDuration: SlimeSqueeze.delay)
+        LongPressGesture(minimumDuration: onFling == nil ? SlimeSqueeze.delay : SlimeSqueeze.pullDelay)
             .sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .global))
             .updating($pinch) { value, state, _ in
                 switch value {
@@ -857,14 +868,45 @@ struct SlimeSqueeze: ViewModifier {
                     state = nil
                 }
             }
+            .onEnded { value in
+                guard let onFling, case .second(true, let drag?) = value else { return }
+                flung = onFling(drag.translation)
+            }
+    }
+
+    /// 拉彈弓的時候頭往手指那邊偏多少
+    private var lean: CGFloat {
+        guard onFling != nil, let pinch, !reduceMotion else { return 0 }
+        let far = CGFloat(FlingPull.full)
+        return max(-far, min(far, pinch.width)) * 0.42
     }
 
     /// 現在壓成幾倍。按住還沒拖就先陷下去一點；減少動態時永遠是原形
     private var squished: CGSize {
         guard let pinch, !reduceMotion else { return CGSize(width: 1, height: 1) }
+        if onFling != nil {
+            let tall: Double = FlingPull(dx: Double(pinch.width), dy: Double(pinch.height)).tall
+            return CGSize(width: 1 / tall.squareRoot(), height: tall)
+        }
         let s = FeelMath.squish(dx: Double(pinch.width), dy: Double(pinch.height) + FeelMath.squishPress,
                                 size: Double(width))
         return CGSize(width: s.wide, height: s.tall)
+    }
+}
+
+/// 腳不動、頭往旁邊偏。foot 是腳底在位子的哪裡（高的比例）
+struct SlimeLean: GeometryEffect {
+    var shift: CGFloat
+    var foot: CGFloat
+
+    var animatableData: CGFloat {
+        get { shift }
+        set { shift = newValue }
+    }
+
+    func effectValue(size: CGSize) -> ProjectionTransform {
+        let floor: CGFloat = max(1, size.height * foot)
+        return ProjectionTransform(CGAffineTransform(a: 1, b: 0, c: -shift / floor, d: 1, tx: shift, ty: 0))
     }
 }
 

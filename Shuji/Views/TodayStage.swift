@@ -14,6 +14,8 @@ struct TodayStage: View {
     var watched: Bool
     /// 餵完還在演（取名字的卡、學會的卡）：外面自動問的卡先等（TodayView）
     @Binding var busy: Bool
+    /// 窗戶打開了（今天餵過、可以彈出去或牠在外面）：上面那句開關句先收掉，讓窗戶長高（TodayView）
+    @Binding var opened: Bool
     /// 按滿：記一節（TodayView.recordNode，震動和聲音都在那裡）
     var onRecord: () -> Void
     @Environment(Store.self) private var store
@@ -45,6 +47,12 @@ struct TodayStage: View {
     /// 取名字的卡收了之後要接著出的那張學會的卡
     @State private var waitingMove: SlimeMove? = nil
     @State private var showTask: Task<Void, Never>? = nil
+    /// 彈出窗外：手指拉到哪、正在飛的那一趟、風鈴哪一刻被撞、帶回來的明信片開著沒
+    @State private var pull: FlingPull? = nil
+    @State private var flight: SlimeFlight? = nil
+    @State private var flightTask: Task<Void, Never>? = nil
+    @State private var bellHit: Date? = nil
+    @State private var postcard: Postcard? = nil
 
     /// 史萊姆最寬多少（照畫布）；土面以上最少、最多留多高。畫面矮的時候先縮牠
     private static let slimeWidth: CGFloat = 240 // domy-ignore: 插畫尺寸
@@ -99,28 +107,50 @@ struct TodayStage: View {
         TodayStage.dishTop + FeedDish.size + Sp.s3 + TodayStage.captionHeight + Sp.s5 + bottomInset
     }
 
+    /// 今天牠落在窗外哪裡；還在飛的時候也先不算
+    private var away: HomeSpot? {
+        guard flight == nil, let slime else { return nil }
+        return store.state.outSpot(slime.id, today: t)
+    }
+
+    /// 可以拉彈弓：餵過、演完了、今天還沒出去
+    private var ready: Bool {
+        guard let slime, !staging, !chewing, !naming, learned == nil, preview != .learned else { return false }
+        return slime.look.stage != .egg && store.state.canFling(slime.id, today: t)
+    }
+
+    /// 窗戶要不要打開
+    private var wantsOpen: Bool { ready || flight != nil || away != nil }
+
     var body: some View {
         let below: CGFloat = self.below
         let slime: SlimeProfile? = self.slime
         // 牠頭上的三樣，一次只有一樣：學會的卡、泡泡、你不在的時候那一行
         let card: SlimeMove? = slime.flatMap { shownCard($0) }
-        let line: String? = card == nil ? slime.flatMap { shownLine($0) } : nil
-        let trace: SlimeTrace? = slime.flatMap { shownTrace($0) }
+        let line: String? = card == nil ? slime.flatMap { shownLine($0) ?? homeLine($0) } : nil
+        let trace: SlimeTrace? = line == nil ? slime.flatMap { shownTrace($0) } : nil
         let room: CGFloat = headRoom(card: card, line: line, trace: trace)
         GeometryReader { geo in
             let width: CGFloat = geo.size.width
             // 土面離這一塊的頂多高
             let sky: CGFloat = max(0, geo.size.height - below)
             let over: CGFloat = slime.map { self.crown($0.look, leaf: trace == .leaf) } ?? 0
-            let size: CGSize? = slime.map { slimeSize($0.look, sky: sky, width: width, room: room, crown: over) }
+            let place: HomeWindow? = HomeWindow.of(sky: sky, width: width, open: opened)
+            let size: CGSize? = slime.map { slimeSize($0.look, sky: sky, width: width, room: room, crown: over, place: place) }
+            let away: HomeSpot? = self.away
+            let indoors: Bool = flight == nil && away == nil
             ZStack(alignment: .top) {
-                HomeScene(day: t, sky: sky, width: width, moving: watched && !showCard && !naming)
+                HomeScene(day: t, sky: sky, width: width, moving: watched && !showCard && !naming, open: opened,
+                          guests: guests(slime, away), bellHit: bellHit)
                 if let slime, let size, let trace {
                     groundTrace(trace, look: slime.look, size: size, sky: sky, width: width)
                         .transition(.opacity)
                 }
-                if let slime, let size {
-                    figure(slime, size: size, sky: sky, card: card)
+                if let slime, let size, indoors {
+                    figure(slime, size: size, sky: sky, card: card, place: place)
+                }
+                if let slime, let away, let place {
+                    awayDoor(slime, away, place: place)
                 }
                 if let slime, let size, let trace {
                     bodyTrace(trace, look: slime.look, size: size, sky: sky, width: width)
@@ -136,7 +166,7 @@ struct TodayStage: View {
                         above(top - Sp.s3, own: SlimeTraceLine.height) { SlimeTraceLine(trace: trace) }
                             .transition(.opacity)
                     }
-                    if let line {
+                    if let line, indoors, pull == nil {
                         above(top - Sp.s2, own: SlimeBubble.height + SlimeBubble.tail) {
                             SlimeBubble(text: line, name: slime.name)
                         }
@@ -147,6 +177,13 @@ struct TodayStage: View {
                             SlimeLearnCard(name: slime.name, move: card, nodes: slime.nodes) { closeLearn() }
                         }
                         .transition(.scale(scale: 0.9, anchor: .bottom).combined(with: .opacity))
+                    }
+                    if let aim = previewPull ?? pull, aim.armed, indoors, let place {
+                        FlingDots(pull: aim, from: footLine(sky, place), place: place,
+                                  lift: size.width * SlimeView.bodyScale(slime.look.stage) * 0.35)
+                    }
+                    if let flight, let place {
+                        SlimeFlightView(flight: flight, look: slime.look, size: size, place: place)
                     }
                 }
             }
@@ -159,6 +196,14 @@ struct TodayStage: View {
         .layoutPriority(1)
         // 換習慣就是換一隻：飛到一半的收掉
         .onChange(of: slime?.id) { _, _ in settle() }
+        .onChange(of: wantsOpen, initial: true) { _, open in
+            withAnimation(Feel.transition) { opened = open }
+        }
+        // 出門帶回來的明信片：打開今天頁就給看
+        .task(id: PostcardMoment(habit: slime?.id, day: t, watched: watched)) { await showPostcard() }
+        .sheet(item: $postcard, onDismiss: { postcardClosed() }) { card in
+            PostcardSheet(card: card, onKeep: { postcard = nil })
+        }
         // 復原今天那一顆：卡、泡泡都收掉
         .onChange(of: doneToday) { _, done in
             if !done { settle() }
@@ -180,7 +225,8 @@ struct TodayStage: View {
     // MARK: 史萊姆
 
     /// 記好了就打盹；地瓜還在飛的那一下、學會的卡開著的時候先醒著
-    private var asleep: Bool { doneToday && !chewing && learned == nil && preview != .learned }
+    /// 等著被彈出去的時候也醒著
+    private var asleep: Bool { doneToday && !chewing && learned == nil && preview != .learned && !(ready && opened) }
 
     /// 今天是回來的那一節：頭上開一朵花
     private var back: Bool { doneToday && !chewing && store.state.isReturn(t) }
@@ -212,7 +258,8 @@ struct TodayStage: View {
 
     /// 牠畫多大：最寬 slimeWidth，土面以上放不下就照高縮。成體頭上有配件的多留一截給配件。
     /// room 是頭上要留給泡泡、卡的高度：放不下就縮牠，最多縮到一半（再小就讓卡蓋到牠）
-    private func slimeSize(_ look: SlimeLook, sky: CGFloat, width: CGFloat, room: CGFloat, crown: CGFloat) -> CGSize {
+    private func slimeSize(_ look: SlimeLook, sky: CGFloat, width: CGFloat, room: CGFloat, crown: CGFloat,
+                           place: HomeWindow?) -> CGSize {
         let kind = look.kind
         let shape: SlimeShape = SlimeShape.of(kind)
         let ratio = CGFloat(shape.ratio)
@@ -223,7 +270,11 @@ struct TodayStage: View {
         let drawn: CGFloat = CGFloat(shape.bottom) * SlimeView.bodyScale(look.stage) + crown / ratio
         let under: CGFloat = (sky + TodayStage.foot - room) / drawn
         let tall: CGFloat = max(Sz.touch, min(whole, max(whole / 2, under)))
-        let wide: CGFloat = max(Sz.touch, min(TodayStage.slimeWidth, width - Sz.screenMargin * 2))
+        var wide: CGFloat = max(Sz.touch, min(TodayStage.slimeWidth, width - Sz.screenMargin * 2))
+        // 窗戶打開：牠縮到窗景的四成多寬，才看得到要瞄哪裡
+        if opened, let place {
+            wide = max(Sz.touch, min(wide, place.picture.width * 0.44 / SlimeView.bodyScale(look.stage)))
+        }
         let w = SlimeView.fitted(kind, width: wide, height: tall)
         return CGSize(width: w, height: SlimeView.height(kind, width: w))
     }
@@ -249,11 +300,12 @@ struct TodayStage: View {
     }
 
     /// 點一下彈一張卡；按住再拖是捏一捏，放開牠做一個會的動作（SlimeSqueeze 分得開這兩個）
-    private func figure(_ p: SlimeProfile, size: CGSize, sky: CGFloat, card: SlimeMove?) -> some View {
+    private func figure(_ p: SlimeProfile, size: CGSize, sky: CGFloat, card: SlimeMove?, place: HomeWindow?) -> some View {
         let kind = p.look.kind
         let feet = UnitPoint(x: 0.5, y: CGFloat(SlimeShape.of(kind).bottom))
         // 截圖：停在剛學會的那個動作做到一半
         let frozen: Bool = preview == .learned && card != nil
+        let canPull: Bool = ready && opened && (place?.roomy ?? false)
         // 卡開著的時候牠先不動
         return SlimeView(look: p.look, width: size.width, asleep: asleep,
                          moving: watched && !showCard && !naming, bloom: back)
@@ -266,14 +318,20 @@ struct TodayStage: View {
                                   play: actPlays, frozen: frozen))
             .scaleEffect(x: squashed ? 1.1 : 1, y: squashed ? 0.8 : 1, anchor: feet)
             .modifier(SlimeSqueeze(width: size.width, anchor: feet, onTap: { openCard() },
-                                   look: p.look, moves: p.moves))
+                                   look: p.look, moves: p.moves,
+                                   onPull: canPull ? { pulled($0) } : nil,
+                                   onFling: canPull ? { fling($0, p, size: size, sky: sky, place: place) } : nil))
             // 換習慣就是換一隻，不要從上一隻變過去
             .id(p.id)
+            .transition(.identity)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("\(p.name)，\(p.look.stage.label)")
             .accessibilityHint("點兩下看牠長到哪了")
             .accessibilityAddTraits(.isButton)
             .accessibilityAction { openCard() }
+            .accessibilityActions {
+                if canPull { Button("讓牠出去玩") { sendQuietly(p) } }
+            }
             .padding(.top, max(0, figureTop(kind, size: size, sky: sky)))
     }
 
@@ -301,6 +359,12 @@ struct TodayStage: View {
         guard doneToday, !staging, !chewing, !naming, preview != .learned else { return nil }
         guard p.look.stage != .egg, p.look.stage != .graduate else { return nil }
         return store.state.slimeLine(p.id, today: t)
+    }
+
+    /// 昨天又去了同一個地方：還沒餵之前先講這一句
+    private func homeLine(_ p: SlimeProfile) -> String? {
+        guard preview == nil, log == nil, !onLetGo, p.look.stage != .graduate else { return nil }
+        return store.state.homecomingLine(p.id, today: t)
     }
 
     /// 學會的卡開著的話是哪個動作。截圖可以固定開著
@@ -470,7 +534,138 @@ struct TodayStage: View {
             let reason: String = log.reason ?? ""
             return reason.isEmpty ? "跳過" : "跳過・\(reason)"
         }
+        if let away { return "今天在\(away.name)" }
+        // 頭三次教一下，之後就不講了
+        if ready, opened, store.state.outings.count < 3 { return "按住牠往下拉，放手" }
         return "明天見"
+    }
+
+    // MARK: 彈出窗外
+
+    /// 截圖用：停在拉著的時候
+    private var previewPull: FlingPull? {
+        if case .pull(let dx, let dy)? = preview { return FlingPull(dx: dx, dy: dy) }
+        return nil
+    }
+
+    private func guests(_ slime: SlimeProfile?, _ away: HomeSpot?) -> [HomeGuest] {
+        guard let slime, let away else { return [] }
+        return [HomeGuest(look: slime.look, spot: away)]
+    }
+
+    /// 牠的腳在窗景圖的哪裡（圖高的倍數，會大於 1）
+    private func footLine(_ sky: CGFloat, _ place: HomeWindow) -> Double {
+        Double((sky + TodayStage.foot - place.picture.minY) / place.picture.height)
+    }
+
+    /// 在外面的那隻：點了一樣彈那張卡
+    private func awayDoor(_ p: SlimeProfile, _ spot: HomeSpot, place: HomeWindow) -> some View {
+        let wide: CGFloat = max(Sz.touch, CGFloat(spot.size) * place.picture.width)
+        let foot: CGPoint = place.point(spot.x, spot.y)
+        return Button { openCard() } label: {
+            Color.clear
+                .frame(width: wide, height: wide)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(p.name)，今天在\(spot.name)")
+        .accessibilityHint("點兩下看牠長到哪了")
+        .position(x: foot.x, y: foot.y - wide * 0.4)
+    }
+
+    /// 手指在拉：會飛了、拉滿了各震一下。拉著的時候自動問的卡先等
+    private func pulled(_ drag: CGSize?) {
+        let next: FlingPull? = drag.map { FlingPull(dx: Double($0.width), dy: Double($0.height)) }
+        let before: FlingPull? = pull
+        pull = next
+        guard let next else {
+            if flight == nil { busy = false }
+            return
+        }
+        busy = true
+        if next.armed, before?.armed != true { Haptic.pullTick(full: false) }
+        if next.down, next.length >= FlingPull.full, (before?.length ?? 0) < FlingPull.full { Haptic.pullTick(full: true) }
+    }
+
+    /// 放手。拉得不夠就回 false，當成捏一捏。落在哪放手那一刻就定了，先記起來再演
+    private func fling(_ drag: CGSize, _ p: SlimeProfile, size: CGSize, sky: CGFloat, place: HomeWindow?) -> Bool {
+        let aim = FlingPull(dx: Double(drag.width), dy: Double(drag.height))
+        guard aim.armed, ready, let place else { return false }
+        let home = Double(size.width * SlimeView.bodyScale(p.look.stage) / place.picture.width)
+        guard let path = FlingPath(aim, from: footLine(sky, place), home: home,
+                                   spots: HomeSpot.of(HomeView.of(t)), bell: place.bellSpot) else { return false }
+        pull = nil
+        if !reduceMotion {
+            busy = true
+            flight = SlimeFlight(path: path, start: Date())
+        }
+        store.sendOut(p.id, to: path.spot)
+        Haptic.fling(aim.force)
+        SoundPlayer.shared.boing()
+        guard !reduceMotion else {
+            busy = false
+            return true
+        }
+        flightTask?.cancel()
+        flightTask = Task { @MainActor in
+            var clock = 0.0
+            for event in path.events {
+                try? await Task.sleep(for: .seconds(max(0, event.time - clock)))
+                guard !Task.isCancelled else { return }
+                clock = max(clock, event.time)
+                switch event.bump {
+                case .wall:
+                    Haptic.bump(0.3)
+                    SoundPlayer.shared.plop()
+                case .bell:
+                    bellHit = Date()
+                    Haptic.bump(0.5)
+                    SoundPlayer.shared.chime()
+                case .land(let power):
+                    Haptic.bump(power)
+                    SoundPlayer.shared.plop()
+                }
+            }
+            flight = nil
+            busy = false
+            if store.screenReaderOn() {
+                UIAccessibility.post(notification: .announcement, argument: "\(p.name)今天在\(path.spot.name)")
+            }
+        }
+        return true
+    }
+
+    /// 讀屏的「讓牠出去玩」：挑一個還沒去過的，不用瞄
+    private func sendQuietly(_ p: SlimeProfile) {
+        let spots: [HomeSpot] = HomeSpot.of(HomeView.of(t))
+        let gone: Set<String> = Set(store.state.outings.map(\.spot))
+        guard let spot = spots.first(where: { !gone.contains($0.id) }) ?? spots.randomElement() else { return }
+        store.sendOut(p.id, to: spot)
+        UIAccessibility.post(notification: .announcement, argument: "\(p.name)今天在\(spot.name)")
+    }
+
+    private struct PostcardMoment: Equatable {
+        var habit: String?
+        var day: DayKey
+        var watched: Bool
+    }
+
+    /// 打開今天頁、停一下再給。上面有別的東西（新功能頁、餵到一半）就留到下次
+    private func showPostcard() async {
+        guard watched, postcard == nil, let id = slime?.id, store.state.newPostcard(id, today: t) != nil else { return }
+        try? await Task.sleep(for: .seconds(0.5))
+        guard !Task.isCancelled, watched, !feeding, !staging, !showCard, !naming,
+              UpdateNoticeSetup.notice.whatsNew == nil,
+              let card = store.state.newPostcard(id, today: t) else { return }
+        store.postcardOpen = true
+        postcard = card
+        store.markPostcardSeen(id)
+    }
+
+    /// 明信片收掉了：今天已經記好的話，原本要自動問的接著問
+    private func postcardClosed() {
+        store.postcardOpen = false
+        if doneToday { store.readyToAsk() }
     }
 
     // MARK: 按滿那一刻
@@ -600,6 +795,10 @@ struct TodayStage: View {
         staging = false
         learned = nil
         waitingMove = nil
+        flightTask?.cancel()
+        flightTask = nil
+        flight = nil
+        pull = nil
         busy = false
     }
 }

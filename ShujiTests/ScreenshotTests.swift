@@ -651,6 +651,87 @@ final class ScreenshotTests: XCTestCase {
         }
     }
 
+    // MARK: 彈出窗外（2026-12-23）
+
+    /// 餵過了、可以彈：窗戶打開、開關句收掉、牠醒著，下面教一句
+    func testFlingReady() throws {
+        let s: Store = try funFedToday(before: 12)
+        XCTAssertTrue(s.state.canFling(ShotData.writeID, today: s.today))
+        try shoot("Fling-Ready", store: s) { RootView() }
+    }
+
+    /// 拉著：虛線預告（牠自己不會壓扁，手勢假不出來）
+    func testFlingPull() throws {
+        let s: Store = try funFedToday(before: 40)
+        try shoot("Fling-Pull", store: s) {
+            RootView().environment(\.slimeFunPreview, SlimeFunPreview.pull(dx: 40, dy: 110))
+        }
+    }
+
+    /// 今天在外面：窗台空著，窗外小小一隻
+    func testFlingOut() throws {
+        for dark in [false, true] {
+            let s: Store = try funFedToday(before: 12)
+            s.sendOut(ShotData.writeID, to: HomeSpot.of(HomeView.of(s.today))[1])
+            try shoot(dark ? "Fling-Out-Dark" : "Fling-Out", store: s, dark: dark) { RootView() }
+        }
+    }
+
+    /// 十扇窗各五隻一次畫出來，看有沒有切到頭、被墊布擋住、站錯地方
+    func testFlingSpots() throws {
+        let s: Store = try funFedToday(before: 12)
+        let look: SlimeLook = try XCTUnwrap(s.state.slimeProfile(ShotData.writeID, today: s.today)).look
+        let monday = DayKey(year: 2026, month: 12, day: 21)
+        for i in 0..<10 {
+            let day: DayKey = monday.adding(i * 7)
+            let view: HomeView = HomeView.of(day)
+            try shoot("Spots-\(view.rawValue)", store: s, settle: 0.4) {
+                HomeScene(day: day, sky: 392, width: 402, moving: false, open: true,
+                          guests: HomeSpot.of(view).map { HomeGuest(look: look, spot: $0) })
+            }
+        }
+    }
+
+    /// 隔天打開：明信片自己出來
+    func testFlingPostcard() throws {
+        let s: Store = try funStore(fed: 12, name: nil)
+        s.state.outings = [Outing(habit: ShotData.writeID, day: s.today.adding(-1), spot: "jingyu.whale")]
+        try shoot("Fling-Postcard", store: s, settle: 2.5) { RootView() }
+        XCTAssertNil(s.state.newPostcard(ShotData.writeID, today: s.today), "看過就記起來")
+    }
+
+    /// 又去同一個地方：講一句，不出卡
+    func testFlingAgain() throws {
+        let s: Store = try funStore(fed: 12, name: nil)
+        s.state.outings = [Outing(habit: ShotData.writeID, day: s.today.adding(-4), spot: "jingyu.whale", seen: true),
+                           Outing(habit: ShotData.writeID, day: s.today.adding(-1), spot: "jingyu.whale")]
+        try shoot("Fling-Again", store: s) { RootView() }
+    }
+
+    private func postcardStore(page: Int) throws -> Store {
+        let s: Store = try funStore(fed: 12, name: nil)
+        let ids: [String] = ["baobing.cherry", "baobing.pudding", "jingyu.whale", "jingyu.jelly", "jingyu.coral",
+                             "haibian.light", "haibian.umbrella"]
+        s.state.outings = ids.enumerated().map { i, id in
+            Outing(habit: ShotData.writeID, day: s.today.adding(i - ids.count), spot: id, seen: true)
+        }
+        s.page = page
+        return s
+    }
+
+    /// 農場最上面的明信片
+    func testFarmPostcards() throws {
+        try shoot("Farm-Postcards", store: postcardStore(page: 0)) { RootView() }
+        try shoot("Farm-Postcards-Dark", store: postcardStore(page: 0), dark: true) { RootView() }
+    }
+
+    /// 全部的明信片
+    func testPostcardsAll() throws {
+        let s: Store = try postcardStore(page: 0)
+        s.route = [.postcards]
+        try shoot("Postcards-All", store: s) { RootView() }
+    }
+
     // MARK: 工具
 
     /// 截圖放哪：讀 SHOT_DIR；沒設就整組跳過（本機與一般測試不拍）

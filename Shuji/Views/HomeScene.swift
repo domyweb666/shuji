@@ -24,12 +24,98 @@ enum HomeView: String, CaseIterable {
         }
     }
 
+    /// 明信片那一頁的小標題
+    var title: String {
+        switch self {
+        case .daotian: return "稻田"
+        case .yinghua: return "河邊的櫻花"
+        case .shancheng: return "山城"
+        case .haibian: return "夏天的海"
+        case .yinxing: return "銀杏路"
+        case .dingceng: return "頂樓曬衣場"
+        case .yundao: return "雲上的島"
+        case .xueye: return "雪地小屋"
+        case .jingyu: return "鯨魚經過"
+        case .baobing: return "剉冰山"
+        }
+    }
+
     /// 這一週窗外是哪一扇：每週一換，照順序輪。只看日期，跟有沒有餵無關
     static func of(_ day: DayKey) -> HomeView {
         // dayNumber 0 是 1970-01-01（星期四），加 3 讓星期一當一週的頭
         let week: Int = Int((Double(day.dayNumber + 3) / 7).rounded(.down))
         let n: Int = allCases.count
         return allCases[((week % n) + n) % n]
+    }
+}
+
+/// 在窗外玩的那一隻
+struct HomeGuest: Identifiable {
+    var look: SlimeLook
+    var spot: HomeSpot
+    var id: String { spot.id }
+}
+
+/// 窗戶擺在哪、窗景圖畫在哪（都是今天頁下半那一塊的座標）。
+/// 平常窗景填滿窗洞、上下切掉一些；打開（可以彈出去）的時候窗戶照圖的比例變窄，從上到下幾乎整張都看得到
+struct HomeWindow: Equatable {
+    var frame: CGRect
+    var hole: CGRect
+    var picture: CGRect
+
+    /// 打開的時候看得到圖的哪一段：頂上 5%、最底下 3% 切掉
+    private static let top: CGFloat = 0.05
+    private static let seen: CGFloat = 0.92
+    /// 窗洞矮到這樣就不彈了，牠會小到看不見
+    private static let flingMin: CGFloat = 120 // domy-ignore: 插畫尺寸
+    /// 打開的時候窗戶最窄多少
+    private static let narrowest: CGFloat = 160 // domy-ignore: 插畫尺寸
+
+    var roomy: Bool { hole.height >= HomeWindow.flingMin }
+
+    /// 太矮不畫窗就是 nil
+    static func of(sky: CGFloat, width: CGFloat, open: Bool) -> HomeWindow? {
+        let height: CGFloat = sky - HomeScene.sillRise + Sp.s1
+        guard height >= HomeScene.windowMin else { return nil }
+        let bar: CGFloat = HomeScene.bar
+        let ratio: CGFloat = CGFloat(FlingPath.aspect)
+        let holeHeight: CGFloat = height - bar * 2
+        var holeWidth: CGFloat = min(HomeScene.windowWidth, width - Sp.s4 * 2) - bar * 2
+        let pictureHeight: CGFloat
+        if open {
+            let whole: CGFloat = holeHeight / HomeWindow.seen
+            holeWidth = min(holeWidth, max(HomeWindow.narrowest, whole * ratio))
+            pictureHeight = max(whole, holeWidth / ratio)
+        } else {
+            pictureHeight = max(holeHeight, holeWidth / ratio)
+        }
+        let pictureWidth: CGFloat = pictureHeight * ratio
+        let hole = CGRect(x: (width - holeWidth) / 2, y: bar, width: holeWidth, height: holeHeight)
+        let over: CGFloat = pictureHeight - holeHeight
+        let cut: CGFloat = open ? min(over, pictureHeight * HomeWindow.top) : over / 2
+        let picture = CGRect(x: (width - pictureWidth) / 2, y: bar - cut, width: pictureWidth, height: pictureHeight)
+        return HomeWindow(frame: hole.insetBy(dx: -bar, dy: -bar), hole: hole, picture: picture)
+    }
+
+    /// 風鈴畫多大（窗戶窄就跟著小）；窗洞太矮不掛
+    var bell: CGSize? {
+        guard hole.height >= HomeScene.bell.height * 1.6 else { return nil }
+        let scale: CGFloat = min(1, hole.width / 328)
+        return CGSize(width: HomeScene.bell.width * scale, height: HomeScene.bell.height * scale)
+    }
+
+    /// 飛的時候風鈴的玻璃球在哪
+    var bellSpot: FlingPath.Bell? {
+        guard let bell else { return nil }
+        let x: CGFloat = hole.maxX - Sp.s5 - bell.width / 2
+        let y: CGFloat = hole.minY + bell.height * 0.32
+        return FlingPath.Bell(x: Double((x - picture.minX) / picture.width), y: Double((y - picture.minY) / picture.height),
+                              reach: Double(bell.width * 0.4 / picture.width))
+    }
+
+    /// 圖上的一點在哪
+    func point(_ x: Double, _ y: Double) -> CGPoint {
+        CGPoint(x: picture.minX + CGFloat(x) * picture.width, y: picture.minY + CGFloat(y) * picture.height)
     }
 }
 
@@ -40,17 +126,22 @@ struct HomeScene: View {
     var width: CGFloat
     /// 有人在看：風鈴才晃
     var moving: Bool
+    /// 窗戶打開：可以彈出去，或牠在外面
+    var open: Bool = false
+    var guests: [HomeGuest] = []
+    /// 飛的時候撞到風鈴是哪一刻
+    var bellHit: Date? = nil
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// 窗台後緣在站的線上面多少、窗台多厚（後緣到前緣底）。前緣底正好接櫃面
     static let sillRise: CGFloat = 16 // domy-ignore: 插畫位置
     static let sillHeight: CGFloat = 53 // domy-ignore: 插畫尺寸
     /// 窗框最寬多少、木條多粗；矮到這個高度以下就不畫窗，只留牆
-    private static let windowWidth: CGFloat = 480 // domy-ignore: 插畫尺寸
-    private static let bar: CGFloat = 21 // domy-ignore: 插畫尺寸
-    private static let windowMin: CGFloat = 110 // domy-ignore: 插畫尺寸
+    static let windowWidth: CGFloat = 480 // domy-ignore: 插畫尺寸
+    static let bar: CGFloat = 21 // domy-ignore: 插畫尺寸
+    static let windowMin: CGFloat = 110 // domy-ignore: 插畫尺寸
     /// 擺飾：寬、高寬比（圖的比例）
-    private static let bell = CGSize(width: 44, height: 110) // domy-ignore: 插畫尺寸
+    static let bell = CGSize(width: 44, height: 110) // domy-ignore: 插畫尺寸
     private static let candle = CGSize(width: 50, height: 52) // domy-ignore: 插畫尺寸
     private static let jar = CGSize(width: 52, height: 63) // domy-ignore: 插畫尺寸
     private static let cloth = CGSize(width: 210, height: 92) // domy-ignore: 插畫尺寸
@@ -66,8 +157,8 @@ struct HomeScene: View {
                 Image("Home-Front").resizable()
             }
             // 窗框底邊塞到窗台後面一點，接縫才不會露出牆
-            if sillTop + Sp.s1 >= HomeScene.windowMin {
-                window(CGSize(width: min(HomeScene.windowWidth, width - Sp.s4 * 2), height: sillTop + Sp.s1))
+            if let place: HomeWindow = HomeWindow.of(sky: sky, width: width, open: open) {
+                window(place)
             }
             Image("Home-Sill")
                 .resizable()
@@ -75,10 +166,16 @@ struct HomeScene: View {
                 .padding(.top, max(0, sillTop))
             prop("Home-Candle", HomeScene.candle, x: Sp.s4 + HomeScene.candle.width / 2, foot: HomeScene.propFoot)
             prop("Home-Jar", HomeScene.jar, x: width - Sp.s4 - HomeScene.jar.width / 2, foot: HomeScene.propFoot)
-            prop("Home-Cloth", HomeScene.cloth, x: width / 2, foot: HomeScene.clothFoot)
+            prop("Home-Cloth", cloth, x: width / 2, foot: HomeScene.clothFoot)
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
+    }
+
+    /// 窗戶打開的時候墊布小一點，才不會擋到窗景下面的落腳處
+    private var cloth: CGSize {
+        let scale: CGFloat = open ? 0.76 : 1
+        return CGSize(width: HomeScene.cloth.width * scale, height: HomeScene.cloth.height * scale)
     }
 
     private func prop(_ name: String, _ size: CGSize, x: CGFloat, foot: CGFloat) -> some View {
@@ -88,35 +185,66 @@ struct HomeScene: View {
             .position(x: x, y: sky + foot - size.height / 2)
     }
 
-    private func window(_ size: CGSize) -> some View {
+    private func window(_ place: HomeWindow) -> some View {
         let bar: CGFloat = HomeScene.bar
         let caps = EdgeInsets(top: bar + Sp.s1, leading: bar + Sp.s1, bottom: bar + Sp.s1, trailing: bar + Sp.s1) // domy-ignore: 窗框九宮格的切線
-        let hole = CGSize(width: size.width - bar * 2, height: size.height - bar * 2)
-        return ZStack(alignment: .topTrailing) {
+        let hole: CGRect = place.hole
+        let picture: CGRect = place.picture
+        return ZStack(alignment: .topLeading) {
             Image("View-" + HomeView.of(day).rawValue)
                 .resizable()
-                .scaledToFill()
-                .frame(width: hole.width, height: hole.height)
-                .clipped()
-            // 窗夠高才掛風鈴，不然會打到牠
-            if hole.height >= HomeScene.bell.height * 1.6 { chime.padding(.trailing, Sp.s5) }
+                .frame(width: picture.width, height: picture.height)
+            ForEach(guests) { guest in
+                HomeGuestView(guest: guest, picture: picture.size, moving: moving)
+                    .transition(.identity)
+            }
         }
-        .frame(width: size.width, height: size.height)
+        .frame(width: picture.width, height: picture.height, alignment: .topLeading)
+        .offset(x: picture.minX - hole.minX, y: picture.minY - hole.minY)
+        .frame(width: hole.width, height: hole.height, alignment: .topLeading)
+        .clipped()
+        .overlay(alignment: .topTrailing) {
+            // 窗夠高才掛風鈴，不然會打到牠
+            if let bell = place.bell { chime(bell).padding(.trailing, Sp.s5) }
+        }
+        .frame(width: place.frame.width, height: place.frame.height)
         .overlay {
             Image("Home-Frame").resizable(capInsets: caps, resizingMode: .stretch)
         }
     }
 
-    /// 風鈴繞著頂端慢慢晃
-    private var chime: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 20, paused: !moving || reduceMotion)) { timeline in
+    /// 風鈴繞著頂端慢慢晃；被撞到就大晃幾下
+    private func chime(_ size: CGSize) -> some View {
+        TimelineView(.animation(minimumInterval: 1.0 / (bellHit == nil ? 20 : 60), paused: !moving || reduceMotion)) { timeline in
             let t: Double = timeline.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 3600)
             let sway: Double = !moving || reduceMotion ? 0 : 2.4 * sin(t * 2 * Double.pi / 4.5) * (0.6 + 0.4 * sin(t * 2 * Double.pi / 18))
+            let knocked: Double = bellHit.map { max(0, timeline.date.timeIntervalSince($0)) } ?? 99
+            let swing: Double = reduceMotion ? 0 : 26 * exp(-knocked * 0.9) * sin(knocked * 6)
             Image("Home-Bell")
                 .resizable()
-                .frame(width: HomeScene.bell.width, height: HomeScene.bell.height)
-                .rotationEffect(.degrees(sway), anchor: .top)
+                .frame(width: size.width, height: size.height)
+                .rotationEffect(.degrees(sway + swing), anchor: .top)
         }
+    }
+}
+
+/// 窗景裡的一隻：腳踩在落腳處。每一隻畫起來一樣大，不看長到哪一級
+struct HomeGuestView: View {
+    var guest: HomeGuest
+    /// 整張窗景圖畫多大
+    var picture: CGSize
+    var moving: Bool
+
+    var body: some View {
+        let look: SlimeLook = guest.look
+        let spot: HomeSpot = guest.spot
+        let width: CGFloat = CGFloat(spot.size) * picture.width / SlimeView.bodyScale(look.stage)
+        let foot = CGFloat(SlimeShape.of(look.kind).bottom)
+        let height: CGFloat = SlimeView.height(look.kind, width: width)
+        SlimeView(look: look, width: width, asleep: spot.face == .shut, moving: moving)
+            .environment(\.slimeMood, spot.face == .happy ? .happy : (spot.face == .squeeze ? .squeeze : nil))
+            .rotationEffect(.degrees(spot.tilt), anchor: UnitPoint(x: 0.5, y: foot))
+            .position(x: CGFloat(spot.x) * picture.width, y: CGFloat(spot.y) * picture.height + height * (0.5 - foot))
     }
 }
 
