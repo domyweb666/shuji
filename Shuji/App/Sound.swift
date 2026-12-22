@@ -23,6 +23,10 @@ final class SoundPlayer {
     private var sessionReady = false
     private var popBuffer: AVAudioPCMBuffer?
     private var pingBuffer: AVAudioPCMBuffer?
+    /// 捏、放開的錄音（Shuji/Sounds，從捏捏史萊姆搬來）：各三段輪流播。第一次捏才讀
+    private var squeezeClips: [AVAudioPCMBuffer]?
+    private var unsqueezeClips: [AVAudioPCMBuffer]?
+    private var turn = 0
     private var idle: DispatchWorkItem?
     private var observers: [NSObjectProtocol] = []
 
@@ -87,7 +91,45 @@ final class SoundPlayer {
         }
     }
 
+    /// 捏下去：濕濕軟軟的一聲
+    func squeeze() {
+        queue.async { [weak self] in
+            guard let self else { return }
+            if self.squeezeClips == nil { self.squeezeClips = self.clips("ai-press-wet") }
+            self.turn += 1
+            self.playOne(self.squeezeClips)
+        }
+    }
+
+    /// 放開
+    func unsqueeze() {
+        queue.async { [weak self] in
+            guard let self else { return }
+            if self.unsqueezeClips == nil { self.unsqueezeClips = self.clips("ai-release-wet") }
+            self.playOne(self.unsqueezeClips)
+        }
+    }
+
     // MARK: 以下只在 queue 上跑
+
+    private func playOne(_ clips: [AVAudioPCMBuffer]?) {
+        guard let clips, !clips.isEmpty else { return }
+        play(clips[turn % clips.count])
+    }
+
+    /// 讀 <name>-01 到 03。檔都是 44.1k 單聲道；格式對不上的跳過，接上去會當掉
+    private func clips(_ name: String) -> [AVAudioPCMBuffer] {
+        (1...3).compactMap { i -> AVAudioPCMBuffer? in
+            guard let url = Bundle.main.url(forResource: "\(name)-0\(i)", withExtension: "wav"),
+                  let file = try? AVAudioFile(forReading: url),
+                  file.processingFormat.sampleRate == format.sampleRate,
+                  file.processingFormat.channelCount == format.channelCount,
+                  let buffer = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: AVAudioFrameCount(file.length))
+            else { return nil }
+            do { try file.read(into: buffer) } catch { return nil }
+            return buffer
+        }
+    }
 
     private func wire() {
         guard !wired else { return }

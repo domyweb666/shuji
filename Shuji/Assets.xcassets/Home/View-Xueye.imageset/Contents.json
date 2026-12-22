@@ -1,0 +1,24 @@
+{
+  "images": [
+    {
+      "filename": "View-Xueye-day.jpg",
+      "idiom": "universal",
+      "scale": "2x"
+    },
+    {
+      "filename": "View-Xueye-night.jpg",
+      "idiom": "universal",
+      "scale": "2x",
+      "appearances": [
+        {
+          "appearance": "luminosity",
+          "value": "dark"
+        }
+      ]
+    }
+  ],
+  "info": {
+    "author": "xcode",
+    "version": 1
+  }
+}

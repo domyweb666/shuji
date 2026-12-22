@@ -2,12 +2,13 @@ import SwiftUI
 
 /// 主畫面「今天」。狀態照原型 renderMain 的順序：
 /// 挖出來了 → 放手測試 → 停了超過兩週 → 今天做了 → 今天跳過 → 還沒做（按住）。
-/// 版面：日期一行（右邊跳過／復原）→ 習慣那句當大標題 → 站在土面上的史萊姆 → 土裡的格子和地瓜圓盤（TodayStage）。
+/// 版面：日期一行（右邊跳過／復原）→ 習慣那句當大標題 → 坐在窗台上的史萊姆 → 櫃面上的格子和地瓜圓盤（TodayStage、HomeScene）。
 /// 2026-12-22 史萊姆當主角、藤不畫了（docs/史萊姆為主-第一批規格.md）。地瓜圓盤是核心大鈕，按住餵牠；
-/// 記好、跳過、放手時同一個位置換樣子。要讀的字都在土面上。
+/// 記好、跳過、放手時同一個位置換樣子。要讀的字都在牆上。
 struct TodayView: View {
     @Environment(Store.self) private var store
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.colorScheme) private var scheme
     @State private var sheet: TodaySheet? = nil
     @State private var adding = false
     @State private var paywall = false
@@ -128,7 +129,7 @@ struct TodayView: View {
             }
             .scrollIndicators(.hidden)
         }
-        .background(Theme.canvas)
+        .background(Theme.homeWall(scheme))
     }
 
     private var header: some View {

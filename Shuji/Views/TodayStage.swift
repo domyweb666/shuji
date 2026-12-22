@@ -2,7 +2,7 @@ import SwiftUI
 import UIKit
 
 /// 今天頁的下半（docs/史萊姆為主-第一批規格.md，畫布「A 按住下面的地瓜」）。
-/// 史萊姆站在土面上當主角；土裡由上到下是一排長大的格子、餵牠的地瓜圓盤、一行字。藤、根、捲鬚都不畫了。
+/// 史萊姆坐在窗台上當主角（場景在 HomeScene.swift）；窗台下的櫃面由上到下是一排長大的格子、餵牠的地瓜圓盤、一行字。
 /// 每一塊的位置都從這裡的固定高度算，所以按滿那一刻知道小地瓜要從哪裡飛到牠嘴邊。
 /// 沒餵的日子牠照樣站著，畫面上沒有任何催促。
 ///
@@ -49,11 +49,11 @@ struct TodayStage: View {
     /// 史萊姆最寬多少（照畫布）；土面以上最少、最多留多高。畫面矮的時候先縮牠
     private static let slimeWidth: CGFloat = 240 // domy-ignore: 插畫尺寸
     private static let skyMin: CGFloat = 96 // domy-ignore: 插畫畫布高度
-    /// 2026-12-22 從 200 加到 264：畫面夠高的時候多留一截給牠頭上的泡泡，牠就不用縮
-    private static let skyMax: CGFloat = 264 // domy-ignore: 插畫畫布高度
-    /// 腳底踩進土面多少
+    /// 2026-12-22 加到 400：字下面的空位全給窗戶
+    private static let skyMax: CGFloat = 400 // domy-ignore: 插畫畫布高度
+    /// 腳底在窗台線下面多少（坐在墊布中間）
     private static let foot: CGFloat = 10 // domy-ignore: 插畫位置
-    /// 上面那條淺土多厚
+    /// 窗台線到櫃面多高（窗台的前半）
     private static let strip: CGFloat = 36 // domy-ignore: 插畫尺寸
     /// 格子的圓點多大、隔多開；排不下就一起縮
     private static let dot: CGFloat = 9 // domy-ignore: 插畫尺寸
@@ -114,7 +114,7 @@ struct TodayStage: View {
             let over: CGFloat = slime.map { self.crown($0.look, leaf: trace == .leaf) } ?? 0
             let size: CGSize? = slime.map { slimeSize($0.look, sky: sky, width: width, room: room, crown: over) }
             ZStack(alignment: .top) {
-                ground(top: sky)
+                HomeScene(day: t, sky: sky, width: width, moving: watched && !showCard && !naming)
                 if let slime, let size, let trace {
                     groundTrace(trace, look: slime.look, size: size, sky: sky, width: width)
                         .transition(.opacity)
@@ -175,19 +175,6 @@ struct TodayStage: View {
                 SlimeCardSheet(slime: slime, onFamily: { openFamily() })
             }
         }
-    }
-
-    // MARK: 土
-
-    /// 上面一條淺土、下面深土，一路到畫面底
-    private func ground(top: CGFloat) -> some View {
-        let garden = Theme.garden(scheme) // domy-garden: 今天頁的土是插畫
-        return VStack(spacing: 0) {
-            Color.clear.frame(height: top)
-            garden.soil.frame(height: TodayStage.strip) // domy-garden: 今天頁的土是插畫
-            garden.soilDeep // domy-garden: 今天頁的土是插畫
-        }
-        .accessibilityHidden(true)
     }
 
     // MARK: 史萊姆
@@ -270,6 +257,10 @@ struct TodayStage: View {
         // 卡開著的時候牠先不動
         return SlimeView(look: p.look, width: size.width, asleep: asleep,
                          moving: watched && !showCard && !naming, bloom: back)
+            // 吃到了瞇眼笑，後面的卡演完才打盹。捏著的時候外面會給別的表情，不蓋掉
+            .transformEnvironment(\.slimeMood) { mood in
+                if mood == nil, staging, !chewing { mood = .happy }
+            }
             // 剛學會的那一個先做一次
             .modifier(SlimeMoveFX(look: p.look, width: size.width, move: frozen ? card : actMove,
                                   play: actPlays, frozen: frozen))
@@ -330,21 +321,22 @@ struct TodayStage: View {
         CGPoint(x: (width - size.width) / 2, y: max(0, figureTop(look.kind, size: size, sky: sky)))
     }
 
-    /// 畫在牠後面的：洞在牠左邊、石頭在牠右邊，都落在土面上。泥和葉子在牠身上，另外畫
+    /// 畫在牠後面的：書在牠左邊（擋在蠟燭前面）、石頭在牠右邊，都放在窗台上。泥和葉子在牠身上，另外畫
     @ViewBuilder
     private func groundTrace(_ trace: SlimeTrace, look: SlimeLook, size: CGSize, sky: CGFloat, width: CGFloat) -> some View {
         // 牠實際畫多寬的一半
         let half: CGFloat = size.width * SlimeView.bodyScale(look.stage) / 2
         if trace == .hole {
+            // hole 是舊名字：搬到窗台之後挖不了洞，改成牠搬來的兩本書
             let hole: CGSize = SlimeTraceMark.holeSize
             let x: CGFloat = max(Sz.screenMargin + hole.width / 2, width / 2 - half - Sp.s2 - hole.width / 2)
             SlimeTraceMark(trace: trace)
                 .frame(width: hole.width, height: hole.height)
-                .position(x: x, y: sky + hole.height / 2)
+                .position(x: x, y: sky + TodayStage.foot - hole.height / 2)
         } else if trace == .pebble {
             let pebble: CGSize = SlimeTraceMark.pebbleSize
             let x: CGFloat = min(width - Sz.screenMargin - pebble.width / 2, width / 2 + half + Sp.s2 + pebble.width / 2)
-            // 石頭底下一點埋進土裡
+            // 放在窗台前緣，玻璃罐的前面
             SlimeTraceMark(trace: trace)
                 .frame(width: pebble.width, height: pebble.height)
                 .position(x: x, y: sky + TodayStage.foot + Sp.s2 - pebble.height / 2)
@@ -422,8 +414,9 @@ struct TodayStage: View {
                 let side: CGFloat = TodayStage.dot * unit
                 let bigSide: CGFloat = TodayStage.bigDot * unit
                 let ring: CGFloat = TodayStage.dotRing * unit
-                let dim = Theme.garden(scheme).ring.opacity(scheme == .dark ? 0.45 : 1) // domy-garden: 沒亮的格子是深土色
-                let loose: Color = Theme.garden(scheme).looseSoil // domy-garden: 還沒亮的大點外面那一圈
+                // 底下是木頭，沒亮的用半透明的白
+                let dim: Color = Color.white.opacity(0.3)
+                let loose: Color = Color.white.opacity(0.55)
                 HStack(spacing: TodayStage.dotGap * unit) {
                     ForEach(0..<dots.total, id: \.self) { i in
                         let lit: Bool = i < dots.filled

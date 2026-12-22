@@ -185,6 +185,9 @@ enum Theme {
 
     static func farm(_ scheme: ColorScheme) -> Farm { scheme == .dark ? farmDark : farmLight }
 
+    /// 今天頁的牆（HomeScene）：跟窗框圖同一面牆。夜晚壓得夠暗，白字才讀得清楚
+    static func homeWall(_ scheme: ColorScheme) -> Color { scheme == .dark ? hex(0x3B394A) : hex(0xF2E7DC) }
+
     // MARK: 插畫色（Garden）結束
 
     /// 給地瓜小圖（深淺自動切換）

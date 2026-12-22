@@ -373,9 +373,9 @@ final class SlimeFunTests: XCTestCase {
 
     func testTraceLines() {
         XCTAssertEqual(SlimeTrace.allCases, [.hole, .pebble, .mud, .leaf])
-        XCTAssertEqual(SlimeTrace.hole.line, "你不在的時候，牠挖了一個洞。")
+        XCTAssertEqual(SlimeTrace.hole.line, "你不在的時候，牠搬了兩本書來。")
         XCTAssertEqual(SlimeTrace.pebble.line, "你不在的時候，牠撿到一顆石頭。")
-        XCTAssertEqual(SlimeTrace.mud.line, "你不在的時候，牠在土裡滾過。")
+        XCTAssertEqual(SlimeTrace.mud.line, "你不在的時候，牠去花盆裡滾過。")
         XCTAssertEqual(SlimeTrace.leaf.line, "不知道哪來的葉子，牠頂了一整天。")
     }
 

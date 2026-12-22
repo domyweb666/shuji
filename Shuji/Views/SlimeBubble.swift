@@ -50,7 +50,7 @@ struct SlimeBubble: View {
 
 // MARK: - 你不在的時候那一行
 
-/// 白底膠囊小字：「你不在的時候，牠挖了一個洞。」
+/// 白底膠囊小字：「你不在的時候，牠搬了兩本書來。」
 struct SlimeTraceLine: View {
     var trace: SlimeTrace
 
@@ -142,7 +142,7 @@ struct SlimeTraceMark: View {
     @Environment(\.colorScheme) private var scheme
 
     /// 洞、石頭畫多大（照畫板 Fun-Away）；葉子跟著牠的大小，給的是寬高比
-    static let holeSize = CGSize(width: 84, height: 28) // domy-ignore: 插畫尺寸
+    static let holeSize = CGSize(width: 76, height: 52) // domy-ignore: 插畫尺寸
     static let pebbleSize = CGSize(width: 34, height: 26) // domy-ignore: 插畫尺寸
     static let leafRatio: CGFloat = 30.0 / 46.0
 
@@ -150,24 +150,30 @@ struct SlimeTraceMark: View {
     private static let stone = Theme.hex(0xB9B4C4) // domy-ignore: 插畫色
 
     var body: some View {
-        let garden = Theme.garden(scheme) // domy-garden: 土上的小東西是插畫
-        let soil: Color = garden.soil // domy-garden: 洞邊的土屑
-        let deep: Color = garden.soilDeep // domy-garden: 洞口
+        if trace == .hole {
+            Image("Home-Books")
+                .resizable()
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        } else {
+            drawn
+        }
+    }
+
+    private var drawn: some View {
+        let garden = Theme.garden(scheme) // domy-garden: 窗台上的小東西是插畫
         let leaf: Color = garden.leaf // domy-garden: 葉子
         let vein: Color = garden.leafDark // domy-garden: 葉脈
-        Canvas { context, size in
+        return Canvas { context, size in
             var g: GraphicsContext = context
             switch trace {
-            case .hole:
-                g.scaleBy(x: size.width / 120, y: size.height / 40)
-                SlimeTraceMark.hole(g, rim: deep, crumb: soil)
             case .pebble:
                 g.scaleBy(x: size.width / 40, y: size.height / 30)
                 SlimeTraceMark.pebble(g)
             case .leaf:
                 g.scaleBy(x: size.width / 46, y: size.height / 30)
                 SlimeTraceMark.leaf(g, blade: leaf, vein: vein)
-            case .mud:
+            case .hole, .mud:
                 break
             }
         }
@@ -176,19 +182,6 @@ struct SlimeTraceMark: View {
     }
 
     private static func pt(_ x: Double, _ y: Double) -> CGPoint { CGPoint(x: x, y: y) }
-
-    private static func dot(_ x: Double, _ y: Double, _ r: Double) -> Path {
-        Path(ellipseIn: CGRect(x: x - r, y: y - r, width: r * 2, height: r * 2))
-    }
-
-    /// 洞（120×40）：一圈翻出來的土、中間暗下去，旁邊三顆土屑
-    private static func hole(_ g: GraphicsContext, rim: Color, crumb: Color) {
-        g.fill(Path(ellipseIn: CGRect(x: 10, y: 4, width: 100, height: 28)), with: .color(rim))
-        g.fill(Path(ellipseIn: CGRect(x: 24, y: 8, width: 72, height: 16)), with: .color(Color.black.opacity(0.38)))
-        g.fill(dot(12, 10, 5), with: .color(crumb))
-        g.fill(dot(106, 12, 4), with: .color(crumb))
-        g.fill(dot(96, 4, 3), with: .color(crumb))
-    }
 
     /// 石頭（40×30）：圓圓一顆，上面一道亮
     private static func pebble(_ g: GraphicsContext) {

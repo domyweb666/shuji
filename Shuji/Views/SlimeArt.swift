@@ -154,6 +154,7 @@ struct SlimeView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.slimeMood) private var mood
 
     /// 配件、草帽最多高出位子多少（寬的倍數）
     static let headroom: CGFloat = 0.24
@@ -203,7 +204,7 @@ struct SlimeView: View {
     var body: some View {
         TimelineView(.animation(minimumInterval: interval, paused: still)) { timeline in
             let pose = still ? SlimePose.rest : SlimePose.at(timeline.date, look: look, asleep: asleep)
-            SlimeFigure(look: look, width: width, asleep: asleep, blink: pose.blink, dark: scheme == .dark)
+            SlimeFigure(look: look, width: width, asleep: asleep, blink: pose.blink, dark: scheme == .dark, mood: mood)
                 .equatable()
                 .overlay { headFlower }
                 .rotationEffect(.degrees(pose.tilt), anchor: .bottom)
@@ -302,6 +303,7 @@ private struct SlimeFigure: View, Equatable {
     var asleep: Bool
     var blink: Bool
     var dark: Bool
+    var mood: SlimeMood?
 
     private var shape: SlimeShape { SlimeShape.of(look.kind) }
     private var height: CGFloat { width * CGFloat(shape.ratio) }
@@ -356,7 +358,7 @@ private struct SlimeFigure: View, Equatable {
             var g = ctx
             g.translateBy(x: pad, y: pad)
             g.scaleBy(x: width / 100, y: width / 100)
-            SlimeDraw.details(g, look: look, shape: shape, asleep: asleep, blink: blink)
+            SlimeDraw.details(g, look: look, shape: shape, asleep: asleep, blink: blink, mood: mood)
         }
         .padding(-pad)
         .allowsHitTesting(false)
@@ -441,7 +443,8 @@ private enum SlimeDraw {
         return CGPoint(x: 50 + (x - 50) * s, y: floor + (y - floor) * s)
     }
 
-    static func details(_ gc: GraphicsContext, look: SlimeLook, shape: SlimeShape, asleep: Bool, blink: Bool) {
+    static func details(_ gc: GraphicsContext, look: SlimeLook, shape: SlimeShape, asleep: Bool, blink: Bool,
+                        mood: SlimeMood?) {
         let h = shape.ratio * 100
         let turns: [Double] = [0.2, -0.3, 0.1, 0.4, -0.2, 0.5]
         for i in 0..<min(flowerCount(look), shape.flowers.count) {
@@ -450,7 +453,7 @@ private enum SlimeDraw {
             flower(gc, at: center, r: 6.4, turn: turns[i % turns.count])
         }
 
-        eyes(gc, look: look, shape: shape, asleep: asleep, blink: blink)
+        eyes(gc, look: look, shape: shape, asleep: asleep, blink: blink, mood: mood)
 
         var top = gc
         top.translateBy(x: shape.head.x * 100, y: shape.head.y * CGFloat(h) + 1.2)
@@ -476,8 +479,11 @@ private enum SlimeDraw {
     // MARK: 眼睛
 
     /// 大小照捏捏史萊姆：半寬 S×0.056、半高 S×0.080、線寬 S×0.034
-    private static func eyes(_ gc: GraphicsContext, look: SlimeLook, shape: SlimeShape, asleep: Bool, blink: Bool) {
-        let s = shape.radius * 100 * shape.eyeSize * 1.35
+    private static func eyes(_ gc: GraphicsContext, look: SlimeLook, shape: SlimeShape, asleep: Bool, blink: Bool,
+                             mood: SlimeMood?) {
+        // 越熟眼睛越大一點（捏捏史萊姆養成版的熟度外觀），滿了大 14%
+        let known: Double = min(1, max(0, look.ease))
+        let s = shape.radius * 100 * shape.eyeSize * 1.35 * (1 + 0.14 * known)
         let hw = s * 0.056
         let hh = s * 0.080
         let line = StrokeStyle(lineWidth: CGFloat(s * 0.034), lineCap: .round)
@@ -486,6 +492,11 @@ private enum SlimeDraw {
         for eye in shape.eyes {
             var g = gc
             g.translateBy(x: eye.x * 100, y: eye.y * CGFloat(shape.ratio * 100))
+            if let mood {
+                g.stroke(moodLine(mood, hw: hw, hh: hh, left: eye.x == shape.eyes.first?.x), with: .color(shape.ink),
+                         style: StrokeStyle(lineWidth: CGFloat(s * 0.034), lineCap: .round, lineJoin: .round))
+                continue
+            }
             if asleep || blink {
                 var lid = Path()
                 lid.move(to: pt(-hw * 1.35, -hh * 0.1))
@@ -503,7 +514,28 @@ private enum SlimeDraw {
             ball.fill(oval(0, 0, hw, hh), with: .color(shape.ink))
             let dot = hw * 0.34 * (drop > 0.01 ? 0.8 : 1)
             g.fill(oval(-hw * 0.32, -hh * 0.4 + drop * 0.75, dot, dot), with: .color(Color.white.opacity(0.92)))
+            // 熟到一半以後，右下多一顆小亮點
+            let second: Double = min(1, max(0, known * 2 - 1))
+            if second > 0.01 {
+                g.fill(oval(hw * 0.34, hh * 0.4, hw * 0.21, hw * 0.21), with: .color(Color.white.opacity(0.92 * second)))
+            }
         }
+    }
+
+    /// 瞇眼笑的彎、擠起來的 > <
+    private static func moodLine(_ mood: SlimeMood, hw: Double, hh: Double, left: Bool) -> Path {
+        var line = Path()
+        switch mood {
+        case .happy:
+            line.move(to: pt(-hw * 1.1, hh * 0.2))
+            line.addQuadCurve(to: pt(hw * 1.1, hh * 0.2), control: pt(0, -hh * 1.1))
+        case .squeeze:
+            let a: Double = left ? 1 : -1
+            line.move(to: pt(-a * hw * 0.9, -hh * 0.55))
+            line.addLine(to: pt(a * hw * 0.8, 0))
+            line.addLine(to: pt(-a * hw * 0.9, hh * 0.55))
+        }
+        return line
     }
 
     // MARK: 花和配件
@@ -728,17 +760,27 @@ struct SlimeSqueeze: ViewModifier {
     @State private var turn: Int = 0
     @State private var plays: Int = 0
     @State private var doing: SlimeMove? = nil
+    /// 剛放開：瞇眼笑
+    @State private var pleased: Bool = false
+    @State private var smileTask: Task<Void, Never>? = nil
     /// 按住之後手指拖了多遠；沒按住是 nil。放開、被打斷都會自己回到 nil
     @GestureState private var pinch: CGSize? = nil
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// 按住多久才算捏。比這個早滑走的是在捲頁面，比這個早放開的是點一下
     static let delay: Double = 0.15
+    /// 放開之後笑多久
+    private static let smileSeconds: Double = 0.9
 
     func body(content: Content) -> some View {
         let held: Bool = pinch != nil
         let shape: CGSize = squished
+        // 被捏著擠成 > <，放開笑一下
+        let face: SlimeMood? = held ? .squeeze : (pleased ? .happy : nil)
         let figure = acted(content)
+            .transformEnvironment(\.slimeMood) { mood in
+                if let face { mood = face }
+            }
             .scaleEffect(x: shape.width, y: shape.height, anchor: anchor)
             // 按住、放開那一下用彈的；拖的過程直接跟手指
             .animation(Feel.open, value: held)
@@ -756,7 +798,14 @@ struct SlimeSqueeze: ViewModifier {
             }
         }
         .onChange(of: held) { _, down in
-            if down { Haptic.squeeze() } else { release() }
+            if down {
+                Haptic.squeeze()
+                SoundPlayer.shared.squeeze()
+            } else {
+                SoundPlayer.shared.unsqueeze()
+                smile()
+                release()
+            }
         }
     }
 
@@ -767,6 +816,17 @@ struct SlimeSqueeze: ViewModifier {
             content.modifier(SlimeMoveFX(look: look, width: width, move: doing, play: plays))
         } else {
             content
+        }
+    }
+
+    /// 放開之後瞇眼笑一下
+    private func smile() {
+        smileTask?.cancel()
+        pleased = true
+        smileTask = Task { @MainActor in
+            try? await Task.sleep(for: .seconds(SlimeSqueeze.smileSeconds))
+            guard !Task.isCancelled else { return }
+            pleased = false
         }
     }
 
