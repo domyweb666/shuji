@@ -1,4 +1,4 @@
-# Handoff：習慣地瓜，史萊姆為主第二批（農場、點牠的卡、週報七顆地瓜、蛋）做完、雲端全綠，等多米說要不要出 TestFlight
+# Handoff：習慣地瓜，史萊姆為主第一、二批已出 TestFlight 1.0（22），等多米真機
 
 > 更新時間：2026-12-22。repo `E:\習慣地瓜\shuji`，現在分支 `work/slime-main-1222`（從 `work/slime-1221` 開），都沒併 main。
 > 上一份：`.vibe/handoff/archive/2026-12-22-before-batch3.md`。
@@ -19,6 +19,10 @@
 - 新檔 `Shuji/Views/TodayStage.swift`（今天頁下半）；`HoldButton.swift` 多了 `PotatoFood`、`FeedDish`；`SlimeArt.swift` 多了共用的 `SlimeSqueeze`；`SlimeRule.growthDots`。舊的藤、拔地瓜、竹籃檔都還在，只是今天頁不用。
 - 還沒出 TestFlight。下一個版號 22。
 
+## TestFlight 1.0（22）已上傳（2026-12-22）
+- 多米說「出 1.0（22）」。run 50952295038 成功，從 `work/slime-main-1222` 出，含史萊姆為主第一、二批與捏一捏、小花。沒併 main。下一個版號 23。
+- 等多米真機：按住餵的手感、點一下彈卡與按住捏一捏會不會互搶、小地瓜飛到嘴邊的落點、週報盤子夠不夠大、農場五段。
+
 ## 第二批做完了（2026-12-22）
 - 多米說「先做第二批」（第一批沒出 TestFlight）。規格 `docs/史萊姆為主-第二批規格.md`，雲端 run 50941820686 一次全綠，截圖看過（總表在 `.uiux/史萊姆為主-2026-12-22/第二批-*.jpg`，沒提交）。
 - 農場＝全部習慣：`FarmView` 五段（在養的、畢業的、以前養成的、收起來的、之後想養的），新檔 `FarmSections.swift`。`Route.basket` 也畫農場，紀錄頁右上角膠囊改「農場 N」。「以前養成的」是沒住進農場的舊地瓜（沒習慣編號、同一句的前幾次），沒有截圖拍到這段。
@@ -36,7 +40,7 @@
 - 深色模式沒亮的格子加了 0.45 透明度；記好後圓盤不下移，只變深。
 
 ## ⏭️ 下一步
-1. 問多米要不要從 `work/slime-main-1222` 出 TestFlight 1.0（22）（現在含第一、二批）：`gh workflow run testflight.yml --ref work/slime-main-1222`。出之前先問。
+1. 等多米真機回饋 1.0（22）：`gh workflow run testflight.yml --ref work/slime-main-1222`。出之前先問。
 2. 三頁重排（多米選了才做）。
 3. 第三批改字、第四批圖與清舊檔。
 
@@ -44,7 +48,6 @@
 - 三頁怎麼排：A 農場｜今天｜紀錄，設定收到右上角（我建議）、B 不動。
 - 名字：A 留「薯記」換圖示（我建議）、B 改名。
 - 16 張貼紙重生成史萊姆版要買 Higgsfield 點數（剩 1.02），或先用程式畫的頂著。
-- 第一批（今天頁換主角）要不要出 TestFlight 1.0（22）。
 - 舊題還在：1.0（19）到（21）真機回饋；數值題（週末不做的人一年畢業 0 隻）。
 
 ## 新方向的底線（寫程式時守住）
@@ -55,7 +58,7 @@
 ## 坑
 - 提交只 add 自己的檔，不用 `commit -a`；`.claude/` 不提交。`git stash` 有一份 12-13 的舊檔，不要動。
 - 這台沒有 Swift 編譯器，只能靠雲端編。非 main 分支 push 不會自動跑，要手動 `gh workflow run ios.yml --ref work/slime-1221`。
-- TestFlight 的版號是 workflow 的第幾次執行，下一次是 22。
+- TestFlight 的版號是 workflow 的第幾次執行，下一次是 23。
 - `gh run watch` 要加 `--interval 120`。build-and-test 顯示 cancelled 是沒排到 macOS 機器，`gh run rerun <id> --failed`。
 - 內建瀏覽器沒登入 claude.ai，看不到畫布；要自己檢查就開 `.uiux/史萊姆為主-2026-12-22/preview.html`。
 - GamRef 的 `plan_ui_kit` 與素材生成對薯記不合，只用做法文件與對照畫面。
