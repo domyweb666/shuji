@@ -1,5 +1,7 @@
 # Handoff：習慣地瓜，今天頁換成牠的家（窗台），從捏捏史萊姆搬來
 
+> 2026-12-22 晚：玩法研究 `docs/玩法研究-GamRef-2026-12-22.md` 推薦「彈出窗外」。網頁粗版在 `.uiux/彈出窗外-粗版-2026-12-22/`，線上 https://claude.ai/artifact/76iZs4Wbjy4sHM4UjKb31d 。等多米手機試玩，過了才寫進 app；手感數字在 index.html 最上面的 `K`，落腳處座標在 `VIEWS`。四問間隔 6 天改 4 天還沒點頭。都沒提交。
+
 > 更新時間：2026-12-22 下午。repo `E:\習慣地瓜\shuji`，現在分支 `work/slime-home-1222`（從 `work/slime-main-1222` 開），都沒併 main。
 > 上一份：`.vibe/handoff/archive/2026-12-22-before-home.md`。
 > 這一段最新，下面是舊的，兩邊不一樣以這段為準。
