@@ -1,4 +1,4 @@
-# Handoff：習慣地瓜，三頁重排與「節→顆」做完、雲端全綠，還沒出 TestFlight（1.0（22）在多米手上）
+# Handoff：習慣地瓜，TestFlight 1.0（23）已上傳（史萊姆為主第一、二批＋三頁重排＋節換顆），等多米真機
 
 > 更新時間：2026-12-22。repo `E:\習慣地瓜\shuji`，現在分支 `work/slime-main-1222`（從 `work/slime-1221` 開），都沒併 main。
 > 上一份：`.vibe/handoff/archive/2026-12-22-before-batch3.md`。
@@ -19,7 +19,10 @@
 - 新檔 `Shuji/Views/TodayStage.swift`（今天頁下半）；`HoldButton.swift` 多了 `PotatoFood`、`FeedDish`；`SlimeArt.swift` 多了共用的 `SlimeSqueeze`；`SlimeRule.growthDots`。舊的藤、拔地瓜、竹籃檔都還在，只是今天頁不用。
 - 還沒出 TestFlight。下一個版號 22。
 
-## 三頁重排與「節→顆」做完了（2026-12-22，在 1.0（22）之後，還沒出版）
+## TestFlight 1.0（23）已上傳（2026-12-22）
+- 多米說「出 1.0（23）」。run 50961867839 成功，從 `work/slime-main-1222` 出。沒併 main。下一個版號 24。
+
+## 三頁重排與「節→顆」做完了（2026-12-22，已在 1.0（23））
 - 多米說：「三頁改成農場｜今天｜紀錄，節換成顆」。雲端 run 50958599370 一次全綠，截圖看過（`.uiux/史萊姆為主-2026-12-22/三頁重排.jpg`、`節換成顆.jpg`，沒提交）。
 - 三頁：`FarmView(paged: true)`｜`TodayView`｜`FieldView`，今天還是第 1 頁。設定改成 `Route.settings`，齒輪 `SettingsGearButton` 在農場頁與紀錄頁右上角（今天頁右上是「跳過」，沒放）。紀錄頁的「農場 N」膠囊拿掉。家譜「去農場」改回第 0 頁。設定裡往下推的五處改 `route.append`。`store.page` 不存檔。
 - 節→顆：小工具、Siri（口令變「薯記餵一顆」，舊口令失效）、讀屏標籤「按住一秒半，餵一顆」、提示條、成就（第一顆、七顆…，分組「一顆一顆」）、Phrases、標題列「第 N 顆」。「回來的那一次才會開花。」用次。limrun 腳本跟著改了。
@@ -53,7 +56,7 @@
 
 ## ⏭️ 下一步
 1. 等多米真機回饋 1.0（22）：`gh workflow run testflight.yml --ref work/slime-main-1222`。出之前先問。
-2. 問多米要不要出 TestFlight 1.0（23）（含三頁重排與節→顆）。
+2. 第三批改字（藤、根、種、挖的句子；「從這一顆接上」五處；小工具與 Siri 的動詞）。
 3. 第三批改字、第四批圖與清舊檔。
 
 ## 🚧 等多米
@@ -69,7 +72,7 @@
 ## 坑
 - 提交只 add 自己的檔，不用 `commit -a`；`.claude/` 不提交。`git stash` 有一份 12-13 的舊檔，不要動。
 - 這台沒有 Swift 編譯器，只能靠雲端編。非 main 分支 push 不會自動跑，要手動 `gh workflow run ios.yml --ref work/slime-1221`。
-- TestFlight 的版號是 workflow 的第幾次執行，下一次是 23。
+- TestFlight 的版號是 workflow 的第幾次執行，下一次是 24。
 - `gh run watch` 要加 `--interval 120`。build-and-test 顯示 cancelled 是沒排到 macOS 機器，`gh run rerun <id> --failed`。
 - 內建瀏覽器沒登入 claude.ai，看不到畫布；要自己檢查就開 `.uiux/史萊姆為主-2026-12-22/preview.html`。
 - GamRef 的 `plan_ui_kit` 與素材生成對薯記不合，只用做法文件與對照畫面。
