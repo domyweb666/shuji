@@ -1,4 +1,4 @@
-# Handoff：習慣地瓜，史萊姆為主第一批（今天頁換主角）做完、雲端全綠，等多米說要不要出 TestFlight
+# Handoff：習慣地瓜，史萊姆為主第二批（農場、點牠的卡、週報七顆地瓜、蛋）做完、雲端全綠，等多米說要不要出 TestFlight
 
 > 更新時間：2026-12-22。repo `E:\習慣地瓜\shuji`，現在分支 `work/slime-main-1222`（從 `work/slime-1221` 開），都沒併 main。
 > 上一份：`.vibe/handoff/archive/2026-12-22-before-batch3.md`。
@@ -19,6 +19,16 @@
 - 新檔 `Shuji/Views/TodayStage.swift`（今天頁下半）；`HoldButton.swift` 多了 `PotatoFood`、`FeedDish`；`SlimeArt.swift` 多了共用的 `SlimeSqueeze`；`SlimeRule.growthDots`。舊的藤、拔地瓜、竹籃檔都還在，只是今天頁不用。
 - 還沒出 TestFlight。下一個版號 22。
 
+## 第二批做完了（2026-12-22）
+- 多米說「先做第二批」（第一批沒出 TestFlight）。規格 `docs/史萊姆為主-第二批規格.md`，雲端 run 50941820686 一次全綠，截圖看過（總表在 `.uiux/史萊姆為主-2026-12-22/第二批-*.jpg`，沒提交）。
+- 農場＝全部習慣：`FarmView` 五段（在養的、畢業的、以前養成的、收起來的、之後想養的），新檔 `FarmSections.swift`。`Route.basket` 也畫農場，紀錄頁右上角膠囊改「農場 N」。「以前養成的」是沒住進農場的舊地瓜（沒習慣編號、同一句的前幾次），沒有截圖拍到這段。
+- 點牠彈一張卡：新檔 `SlimeCard.swift`（`SlimeCardSheet`、`SlimeGrowth`）。「長大」右邊寫「吃了 N 顆」。`NurseryView` 與 `Route.nursery` 留著沒人進。
+- 週報：新檔 `WeekPotatoes.swift`（`WeekPotatoesView` 取代 `WeekVineView` 三處）。五種盤子：吃完剩皮、回來加小花、跳過蓋蓋子、沒餵整顆還在、還沒到淡盤。大數字「N 片」改「N 天」。
+- 新手引導：`TalkView` 的角色換成 `TalkEgg`（首次、重新規劃、加一個、排隊四處共用），蛋的顏色照答的字先派（`slimeKindPreview`）。字：「我是一顆蛋，還沒孵出來。」「做完第一次，餵我一顆地瓜，我就孵出來。」「開始養」「不養了」「養一個習慣」。`tools/limrun/test.mjs` 的字串跟著改了。
+- 三頁重排沒做，等多米選。
+- 看截圖覺得要注意的：週報的盤子只有 40 點，吃完剩的那片皮看起來有點像嘴巴；牠站在那句話下面，右邊空一大塊；引導最後一句斷行斷在「我就／孵出來」。
+- 沒改的舊字（留給改字批）：提示條「收進全部習慣了」、`PotatoSheet` 的「根 N 條」「種了」、週報那句的「漏」。
+
 ## 第一批留下、要多米定或真機看的
 - 停了很久那句「藤還在，根都還在。」畫面上已經沒藤，要新字。
 - 標題列還寫「第 47 節」，讀屏標籤「按住一秒半，記一節」也沒改（Limrun 腳本靠它找按鈕）。「節」這個字留到改字那批一起換。
@@ -26,8 +36,8 @@
 - 深色模式沒亮的格子加了 0.45 透明度；記好後圓盤不下移，只變深。
 
 ## ⏭️ 下一步
-1. 問多米要不要從 `work/slime-main-1222` 出 TestFlight 1.0（22）：`gh workflow run testflight.yml --ref work/slime-main-1222`。出之前先問。
-2. 第二批（重新規劃文件「分幾批做」）：農場收進竹籃的功能、週報的七顆地瓜、新手引導換成蛋、苗圃收成一張卡、三頁重排。三頁怎麼排多米還沒回，回了才動那一項，其他可以先寫規格。
+1. 問多米要不要從 `work/slime-main-1222` 出 TestFlight 1.0（22）（現在含第一、二批）：`gh workflow run testflight.yml --ref work/slime-main-1222`。出之前先問。
+2. 三頁重排（多米選了才做）。
 3. 第三批改字、第四批圖與清舊檔。
 
 ## 🚧 等多米
