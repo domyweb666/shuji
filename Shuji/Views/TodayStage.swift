@@ -732,7 +732,7 @@ struct TodayStage: View {
     private func tripLayer(_ p: SlimeProfile?, _ trip: Trip?, size: CGSize?, sky: CGFloat, width: CGFloat,
                            place: HomeWindow?, parked: Bool) -> some View {
         let packed: Keepsake? = store.state.packedToday(t)
-        let shelf: [Keepsake] = store.state.keepsakes(today: t).filter { $0 != packed }
+        let shelf: [Keepsake] = store.state.keepsakes(today: t)
         if let p, let far = trip?.view {
             above(sky + Sp.s2, own: Sz.touch) {
                 Button { openCard() } label: { AwaySign(place: far) }
@@ -741,7 +741,7 @@ struct TodayStage: View {
                     .accessibilityHint("點兩下看牠長到哪了")
             }
         }
-        if !shelf.isEmpty { KeepsakeShelf(items: shelf, sky: sky, width: width) }
+        if !shelf.isEmpty { KeepsakeShelf(items: shelf, packed: packed, sky: sky, width: width) }
         if let place, parked { balloonDoor(place) }
         if let p, let ride, let size, let place {
             SlimeRideView(ride: ride, look: p.look, size: size, place: place,

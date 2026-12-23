@@ -43,6 +43,8 @@ struct HomeThing: Identifiable, Equatable {
 /// 撿到的東西：擺在窗台兩邊，左一個右一個。站在牠前面，不擋手指
 struct KeepsakeShelf: View {
     var items: [Keepsake]
+    /// 今天放進便當的那樣：不畫，位子空著，別樣才不會跳來跳去
+    var packed: Keepsake? = nil
     /// 牠站的那條線離這一塊的頂多高
     var sky: CGFloat
     var width: CGFloat
@@ -59,13 +61,14 @@ struct KeepsakeShelf: View {
         ZStack {
             ForEach(Array(items.enumerated()), id: \.element) { i, item in
                 KeepsakeImage(item: item, side: KeepsakeShelf.side)
+                    .opacity(item == packed ? 0 : 1)
                     .position(x: x(i), y: sky + KeepsakeShelf.foot - KeepsakeShelf.side / 2)
             }
         }
         .brightness(scheme == .dark ? -0.18 : 0)
         .allowsHitTesting(false)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("窗台上有" + items.map(\.name).joined(separator: "、"))
+        .accessibilityLabel("窗台上有" + items.filter { $0 != packed }.map(\.name).joined(separator: "、"))
     }
 
     private func x(_ i: Int) -> CGFloat {

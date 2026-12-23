@@ -412,8 +412,10 @@ final class Store {
             state.trips[i].seen = min(state.trips[i].seen ?? 0, cards)
         }
         // 撤掉最後一個便當，牠就還沒到家：今天彈出去的那次不算
-        if state.isTraveling(h.id, today: today) {
-            state.outings.removeAll { $0.habit == h.id && $0.day == today }
+        // today 會讀 state，不能在改 state 的閉包裡叫（會閃退），先存起來
+        let now: DayKey = today
+        if state.isTraveling(h.id, today: now) {
+            state.outings.removeAll { $0.habit == h.id && $0.day == now }
         }
         save()
         return struck
