@@ -2,18 +2,19 @@
 
 > ## ⏭️ 2026-12-23 最新：「帶東西出門」畫面寫完，在 `work/trip-1223`（從 `work/buyout-1223` 開，都沒併 main）
 >
-> **整條都還沒編譯過，也還沒推。** 這台沒有 Swift 編譯器，只做了語法解析、Domy 代號檢查、一輪人工審查（抓到五個行為問題，都修了）。
+> **已推、已編過。** 第一輪 run 51237128537 編譯過、23 張新截圖看過，只有兩個測試失敗：出遠門時按復原會閃退（`Store.strike` 在改 state 的閉包裡讀 `today`），已修在 4094c2b。重跑 run 51247884251，結果看那裡。底層 buyout＋fling 的 run 51225679506 全綠。
 >
 > - 規格 `docs/史萊姆-帶東西出門-規格.md`，節奏試算 `node tools/slime/trip-sim.mjs`。
 > - 規則 `Shuji/Core/Trip.swift`、測試 `ShujiTests/TripTests.swift`。圖 `Shuji/Assets.xcassets/Trip/`。
 > - 畫面 `Shuji/Views/TripViews.swift`（窗台上的東西、牌子、氣球位置、坐氣球、選地方、挑便當、遠門明信片），接在 `TodayStage.swift` 的「出遠門」段、`HomeScene.swift`（窗外的東西與氣球）、`Postcards.swift`。
 > - 位置試排 `.uiux/帶東西出門-2026-12-23/畫面位置試排.jpg`（照程式的算式拼的，不是截圖）。
+> - 截圖總表在 `.uiux/帶東西出門-2026-12-23/截圖-*.jpg`（第一輪的；`Trip-Packed` 的葉子位子之後修了，沒提交）。
 > - 接著做：
->   1. 推 `work/trip-1223`（repo 是公開的，先問多米），`gh workflow run ios.yml --ref work/trip-1223`。它含 buyout 與 fling，那兩條也沒編過，紅的先看是哪條的檔。
->   2. 綠了看截圖：`Trip-*`、`Things-*`，還有舊的 `Fling-*`、`Postcards-All`、`Fun-*` 有沒有被弄壞。
+>   1. 看 run 51247884251。紅的就修再跑；綠了只要再看 `Trip-Packed`（貝殼放進便當後葉子要留在左邊）。
+>   2. 綠了用 SendMessage 回「Game ref 玩法與 MCP」（local_0328c633-238a-48ac-86ed-7556cd168964）「可以出」，附 run 與 commit。TestFlight 1.0（26）由它上傳，這邊不要按。
 >   3. 真機看：氣球點不點得到、坐氣球那段順不順、牠兩天不在家空不空（太空就把 `TripRule.lunches` 改 1）。
 > - 我自己定的小事：牠不在家時剛好學會動作，那張卡不出（卡上「牠會的」照樣有）；選了地方可以再點氣球改，或按「今天先不去」；便當沒挑完，自動問的卡先等。
-> - buyout 的雲端 run 51225679506（423b3d0）從 10:12 排到現在還沒輪到 Mac。出 TestFlight 前先問。
+> - 坑：`state.xxx.removeAll { … }` 的閉包裡不能讀 `today` 或 `state`，會閃退，先存成 let。
 
 > 2026-12-23 多米點頭改規則：四問間隔 6 天改 4 天（`Logic.swift` 的 `ReviewRule.gap`）、跳得快 77 天改 70 天。已推 `work/buyout-1223`（423b3d0），還沒編譯出結果。副作用：27% 的史萊姆沒到成體就畢業（週末不做的人 51%），成體 45 顆要不要往下調等多米決定。下面寫「四問間隔還沒點頭」的那句作廢。
 
