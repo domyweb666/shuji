@@ -91,7 +91,7 @@ struct AskSheet: View {
         case .review:
             WeekSheet()
         case .dig:
-            // 原本是往上拔（PullPotato，檔案留著沒人叫），2026-12-22 換成一顆按鈕。震動用拔出來那一下的
+            // 原本是往上拔（舊的 PullPotato，收尾時刪掉了），2026-12-22 換成一顆按鈕。震動用拔出來那一下的
             AskCard(slime: growing, title: "「\(floor)」養成了", yes: "牠長大了", no: "再養一陣子", onYes: {
                 Haptic.pull()
                 dismiss()

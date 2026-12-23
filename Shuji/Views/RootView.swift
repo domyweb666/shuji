@@ -188,7 +188,9 @@ struct RouteView: View {
         case .skipReasons: SkipReasonsView().navigationTitle("跳過的理由")
         case .ai: AIHubView()
         case .achievements: VeggieAchievementsView(book: store.achievements)
-        case .nursery: NurseryView()
+        // 苗圃那一頁（NurseryView）拿掉了（2026-12-23 收尾）：今天頁點牠是彈一張卡，沒有地方推 .nursery。
+        // Route.nursery 留著當保險，畫大家頁（在養的那一隻也在上面）
+        case .nursery: FarmView()
         case .slimeFamily: SlimeFamilyView()
         case .postcards: PostcardsView()
         case .homeView: HomeViewPicker()

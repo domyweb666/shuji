@@ -329,42 +329,6 @@ struct FlowLayout: Layout {
     }
 }
 
-/// 竹籃、挖出來那頁、付費頁的地瓜。跟土裡那顆同一個 B（橫躺彎身、細根），整顆沒剝開
-/// 位子是 寬 width、高 width × 0.9，地瓜照位子塞滿置中
-struct PotatoView: View {
-    var width: CGFloat = 44
-    @Environment(\.colorScheme) private var scheme
-
-    var body: some View {
-        let garden = Theme.garden(scheme)
-        PotatoArt(open: false, fill: garden.potatoSkin, rim: garden.potatoRoot,
-                  mud: garden.soilDeep, written: false, scale: nil)
-            .frame(width: width, height: width * 0.9)
-            .accessibilityHidden(true)
-    }
-}
-
-/// 竹籃裡地瓜的圓底小圖示
-struct PotatoBadge: View {
-    var body: some View {
-        PotatoView(width: Sp.s8)
-            .frame(width: Sz.touch, height: Sz.touch)
-            .background(Theme.soft, in: Circle())
-    }
-}
-
-/// 種到一半的：只有苗，還沒結地瓜
-struct SproutBadge: View {
-    var body: some View {
-        Image(systemName: "leaf")
-            .font(Ty.callout.font)
-            .foregroundStyle(Theme.leafDynamic)
-            .frame(width: Sz.touch, height: Sz.touch)
-            .background(Theme.surfaceMuted, in: Circle())
-            .accessibilityHidden(true)
-    }
-}
-
 /// 提示條（03 第 1 項改法 1）：寬 300、高 44 的紙色膠囊。
 /// 左邊圖示交代剛做了什麼，中間一句過去式，右邊最多一顆文字鈕（可點 44×44）。
 /// 擺在哪由 RootView 管（底邊離分頁膠囊 8）；停多久、讀屏念不念由 Store 管。

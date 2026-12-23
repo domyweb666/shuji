@@ -4,7 +4,7 @@ import SwiftUI
 // 週報：一排七滴果凍（介面重新規劃 2026-12-23，docs/介面重新規劃-規格.md 第三節 6）。
 // 原本是七個小盤子（2026-12-22），再之前是 WeekVineView 的那條藤；資料、那一句話、改法卡、預估都跟原本一樣，
 // 只換上面那排圖和底色（整頁牆色，卡是紙）。
-// 檔名與型別名（WeekPotatoes、WeekPlate…）先留著沒改。WeekVineView.swift 留著沒人叫，收尾一起清。
+// 檔名與型別名（WeekPotatoes、WeekPlate…）先留著沒改。舊的那條藤（WeekVineView.swift）收尾時刪掉了。
 
 /// 一整排果凍念給讀屏聽的那一句
 enum WeekPlates {

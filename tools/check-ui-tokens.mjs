@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 // 擋畫面程式裡寫死的色碼、字級、間距、圓角。只准用 Domy 代號（Theme、Sp、Ty、Sz、Rd、DomyTokens）。
 // 真的只用一次的數值，在那一行寫 `// domy-ignore: 原因`。
-// 插畫（VineView 的藤、PotatoView 的地瓜座標）不在檢查範圍。
+// 整檔都是插畫座標的檔可以列進 skipFiles（現在沒有）。
 //
 // 另外兩條，顏色代號分兩層（多米 iOS 開發準則 3-13；改善項目第 10 項改法 7）：
 // 1. Theme.swift 的插畫色（Garden）那一段不准引用介面的梅紫代號（accent、strong、soft、tint、bright、brand）。
 // 2. 介面元件檔不准用插畫色（Theme.garden(…)、garden.xxx、potatoRing、potatoSkip、baked…）。
-//    插畫檔列例外：VineView、WeekVineView、HoldButton、HoldFX、TodayView（土）整檔，
-//    FieldView 的 LeafMark（月格葉花圖）與 WeekShelf（週卡底的土）、Components 的 PotatoView。真的要用的那一行寫 `// domy-garden: 原因`。
+//    插畫檔列例外：HoldButton（成就貼紙那顆地瓜）、HoldFX、TodayView、FarmView 整檔。
+//    只有某個 struct 是插畫的，列進 gardenStructs（現在沒有）。真的要用的那一行寫 `// domy-garden: 原因`。
 // 用法：node tools/check-ui-tokens.mjs
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const targets = ['Shuji/Views', 'Shuji/Design', 'Shuji/AI/AIViews.swift', 'Shuji/AI/TalkView.swift', 'ShujiWidget/ShujiWidget.swift'];
-const skipFiles = new Set(['VineView.swift']);
+const skipFiles = new Set([]);
 
 const rules = [
   { name: '色碼', re: /0x[0-9A-Fa-f]{6}\b|#[0-9A-Fa-f]{6}\b/ },
@@ -30,9 +30,9 @@ const rules = [
 // 介面元件檔不准用的插畫色
 const gardenUse = /Theme\.(garden\(|gardenLight|gardenDark|potatoRing|potatoSkip|baked\w*)|\bgarden\.\w+/;
 // 插畫檔：整檔不管插畫色
-const gardenFiles = new Set(['VineView.swift', 'WeekVineView.swift', 'HoldButton.swift', 'HoldFX.swift', 'TodayView.swift', 'Tendril.swift', 'PullPotato.swift', 'FarmView.swift']);
-// 插畫元件：這幾個 struct 裡面不管插畫色（檔名 → struct 名）
-const gardenStructs = { 'FieldView.swift': ['LeafMark', 'WeekShelf'], 'Components.swift': ['PotatoView'] };
+const gardenFiles = new Set(['HoldButton.swift', 'HoldFX.swift', 'TodayView.swift', 'FarmView.swift']);
+// 插畫元件：這幾個 struct 裡面不管插畫色（檔名 → struct 名）。舊的地瓜、葉花、土都拿掉了，現在是空的
+const gardenStructs = {};
 
 /** 拿掉行尾註解（不管字串裡的 //，畫面程式的字串不會有色碼代號名） */
 const code = (line) => line.replace(/\/\/.*$/, '');
@@ -67,11 +67,8 @@ for (const file of targets.flatMap(files)) {
   }
 
   if (skipFiles.has(base)) continue;
-  let inPotato = false;
   lines.forEach((line, i) => {
-    if (/struct PotatoView\b/.test(line)) inPotato = true;
-    else if (inPotato && /^struct /.test(line)) inPotato = false;
-    if (inPotato || line.includes('domy-ignore') || line.trim().startsWith('//')) return;
+    if (line.includes('domy-ignore') || line.trim().startsWith('//')) return;
     for (const r of rules) {
       if (r.re.test(line)) report(file, i, r.name, line);
     }

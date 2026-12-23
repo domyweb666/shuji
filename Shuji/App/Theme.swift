@@ -140,9 +140,6 @@ enum Theme {
         let flowerCore: Color
         /// 跳過那天的空心圈（梅紫留給能按的東西，這裡用深土）
         let skipMark: Color
-
-        /// 舊名字＝花瓣。VineView、WeekVineView、FieldView 還在用，改完再拿掉
-        var flower: Color { flowerPetal }
     }
 
     static let gardenLight = Garden(
@@ -172,44 +169,12 @@ enum Theme {
     static let bakedFlesh = hex(0xF0A23A)
     static let bakedCore = hex(0xFFD27A)
     static let bakedLine = hex(0xC97A1E)
-    /// 剝開那塊上面寫的字（回來那天）
-    static let bakedInk = hex(0x5A2E0E)
 
-    /// 舊名字：跳過那天的地瓜。HoldButton 還在用，新程式用 garden(scheme).potatoSkip
-    static let potatoSkip = gardenLight.potatoSkip
-
-    /// 舊名字：細根、蒸氣，以前也當外圈（值沒變）。HoldButton、HoldFX 還在用；
+    /// 舊名字：細根、蒸氣，以前也當外圈（值沒變）。HoldButton.swift 的 PotatoFace（成就貼紙）還在用；
     /// 新程式外圈用 garden(scheme).ring，細根與蒸氣用 garden(scheme).potatoRoot
     static func potatoRing(_ scheme: ColorScheme) -> Color { garden(scheme).potatoRoot }
 
     static func garden(_ scheme: ColorScheme) -> Garden { scheme == .dark ? gardenDark : gardenLight }
-
-    /// 農場裡每隻史萊姆腳下那一小塊地（插畫，docs/史萊姆-農場-規格.md）。
-    /// 彩度都壓低：淺色比卡底（淡梅紫）深一階，深色比卡底亮一階，史萊姆站上去才分得出來
-    struct Farm {
-        /// 草原：運動
-        let meadow: Color
-        /// 森林：閱讀、學習、寫作
-        let forest: Color
-        /// 月之丘：睡眠、靜心
-        let moonHill: Color
-        /// 池塘：喝水那類
-        let pond: Color
-        /// 花園：其他
-        let garden: Color
-    }
-
-    static let farmLight = Farm(
-        meadow: hex(0x9DB58A), forest: hex(0x6F8F76), moonHill: hex(0x5B6388),
-        pond: hex(0x8FB2C4), garden: hex(0xD4A5B0)
-    )
-
-    static let farmDark = Farm(
-        meadow: hex(0x5F7A54), forest: hex(0x46654F), moonHill: hex(0x4A5280),
-        pond: hex(0x4F7488), garden: hex(0x8C5E6C)
-    )
-
-    static func farm(_ scheme: ColorScheme) -> Farm { scheme == .dark ? farmDark : farmLight }
 
     /// 今天頁的牆（HomeScene）：跟窗框圖同一面牆。夜晚壓得夠暗，白字才讀得清楚。
     /// 值跟上面的 wall 同一組；新程式用 Theme.wall，這個留給手上有 scheme 的插畫檔
@@ -217,20 +182,7 @@ enum Theme {
 
     // MARK: 插畫色（Garden）結束
 
-    /// 給地瓜小圖（深淺自動切換）
-    static let vineDynamic = Color(uiColor: UIColor { tc in
-        tc.userInterfaceStyle == .dark ? uiHex(0x5C7C33) : uiHex(0x6B8E3A)
-    })
-    static let leafDynamic = Color(uiColor: UIColor { tc in
-        tc.userInterfaceStyle == .dark ? uiHex(0x4A9339) : uiHex(0x4E9F3D)
-    })
-
     static func hex(_ v: UInt32) -> Color {
         Color(red: Double((v >> 16) & 0xFF) / 255, green: Double((v >> 8) & 0xFF) / 255, blue: Double(v & 0xFF) / 255)
-    }
-
-    static func uiHex(_ v: UInt32) -> UIColor {
-        UIColor(red: CGFloat((v >> 16) & 0xFF) / 255, green: CGFloat((v >> 8) & 0xFF) / 255,
-                blue: CGFloat(v & 0xFF) / 255, alpha: 1)
     }
 }

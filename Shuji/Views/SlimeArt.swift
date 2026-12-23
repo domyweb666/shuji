@@ -224,7 +224,7 @@ struct SlimeView: View {
         let spot = SlimeDraw.headFlower(look, shape: shape)
         let x = spot.x / 100 * width
         let y = spot.y / 100 * width
-        let opening: Animation = bloom ? Feel.open.delay(VineModel.bloomDelay) : Feel.change
+        let opening: Animation = bloom ? Feel.open.delay(FeelMath.bloomDelay) : Feel.change
         return SlimeFlowerMark()
             .frame(width: size, height: size)
             .scaleEffect(bloom ? 1 : 0.01)
@@ -906,106 +906,5 @@ struct SlimeLean: GeometryEffect {
     func effectValue(size: CGSize) -> ProjectionTransform {
         let floor: CGFloat = max(1, size.height * foot)
         return ProjectionTransform(CGAffineTransform(a: 1, b: 0, c: -shift / floor, d: 1, tx: shift, ty: 0))
-    }
-}
-
-// MARK: - 今天頁那一隻（舊：站在藤右邊的小隻。2026-12-22 今天頁改用 TodayStage，這個沒人叫了，先留著）
-
-/// 站在藤右邊的土面上。畫在藤的後面（長藤、開花那幾秒尾巴伸過來會蓋在牠前面，土也蓋住腳底），
-/// 能點的那一塊另外疊在前面，不然會被藤的點擊範圍吃掉。slime 是 nil 就什麼都沒有
-struct SlimeSpot: ViewModifier {
-    var slime: SlimeProfile?
-    var soilTop: CGFloat
-    /// 今天記好了：打盹
-    var done: Bool
-    /// 今天是回來的那一節：頭上一朵花
-    var back: Bool
-    var moving: Bool
-    var onOpen: () -> Void
-    @State private var pressed = false
-    @State private var squashed = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    /// 寬約 76；湯圓那種高的照高縮，才不會碰到上面那句
-    private static let width: CGFloat = 76 // domy-ignore: 插畫尺寸
-    private static let tallest: CGFloat = 66 // domy-ignore: 插畫尺寸
-    /// 腳底陷進土裡多少（土面的線上下起伏 2 點）
-    private static let foot: CGFloat = 6 // domy-ignore: 插畫位置
-
-    /// 看當天紀錄從沒有變成記好；換習慣的那一下不算
-    private struct Beat: Equatable {
-        var id: String?
-        var done: Bool
-    }
-
-    func body(content: Content) -> some View {
-        content
-            .background(alignment: .topTrailing) {
-                if let slime { figure(slime) }
-            }
-            .overlay(alignment: .topTrailing) {
-                if let slime { door(slime) }
-            }
-            .onChange(of: Beat(id: slime?.id, done: done)) { old, new in
-                guard new.id != nil, old.id == new.id, !old.done, new.done else { return }
-                bounce()
-            }
-    }
-
-    private func size(_ kind: SlimeKind) -> CGSize {
-        let w = SlimeView.fitted(kind, width: SlimeSpot.width, height: SlimeSpot.tallest)
-        return CGSize(width: w, height: SlimeView.height(kind, width: w))
-    }
-
-    private func top(_ kind: SlimeKind) -> CGFloat {
-        soilTop + SlimeSpot.foot - size(kind).height * CGFloat(SlimeShape.of(kind).bottom)
-    }
-
-    private func figure(_ p: SlimeProfile) -> some View {
-        let kind = p.look.kind
-        return SlimeView(look: p.look, width: size(kind).width, asleep: done, moving: moving, bloom: back)
-            .scaleEffect(x: squashed ? 1.1 : 1, y: squashed ? 0.8 : 1, anchor: .bottom)
-            .scaleEffect(pressed && !reduceMotion ? 0.94 : 1, anchor: .bottom)
-            .opacity(pressed && reduceMotion ? DomyTokens.Motion.pressedOpacity : 1)
-            .animation(Feel.press, value: pressed)
-            // 換習慣就是換一隻，不要從上一隻變過去
-            .id(p.id)
-            .padding(.trailing, Sz.screenMargin)
-            .offset(y: top(kind))
-            .accessibilityHidden(true)
-    }
-
-    private func door(_ p: SlimeProfile) -> some View {
-        let kind = p.look.kind
-        let s = size(kind)
-        return Button(action: onOpen) {
-            Color.clear
-                .frame(width: max(s.width, Sz.touch), height: max(s.height, Sz.touch))
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(SlimeTapStyle(pressed: $pressed))
-        .accessibilityLabel("\(SlimeView.label(p.look))，看苗圃")
-        .padding(.trailing, Sz.screenMargin)
-        .offset(y: top(kind))
-    }
-
-    /// 記好那一刻身體彈一下。不震、不出聲，地瓜那邊已經有了
-    private func bounce() {
-        guard !reduceMotion else { return }
-        withAnimation(Feel.press) { squashed = true }
-        Task { @MainActor in
-            try? await Task.sleep(for: .seconds(0.14))
-            withAnimation(Feel.open) { squashed = false }
-        }
-    }
-}
-
-/// 按鈕自己沒有樣子，只把「按著」交出去，讓後面那隻縮一下
-private struct SlimeTapStyle: ButtonStyle {
-    @Binding var pressed: Bool
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .onChange(of: configuration.isPressed) { _, down in pressed = down }
     }
 }

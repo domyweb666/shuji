@@ -317,7 +317,7 @@ struct SlimeHeirTags: View {
     }
 }
 
-/// 兩條進度：「長大」（做了幾天）、「變自動」。牠的卡和 NurseryView 共用。不寫分數和門檻
+/// 兩條進度：「長大」（做了幾天）、「變自動」。牠的卡用。不寫分數和門檻
 struct SlimeGrowth: View {
     var slime: SlimeProfile
 

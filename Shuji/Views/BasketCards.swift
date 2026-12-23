@@ -1,101 +1,7 @@
 import SwiftUI
 
-// 習慣卡片、之後想養的小籤、會換行的小籤排法（WrapChips）。
-// 2026-12-23 介面重新規劃：卡片上原本畫的地瓜、土、藤、葉都拿掉，換成果凍滴（HomeKit 的 JellyDrop）。
-// 大家頁（FarmSections.swift）現在只用這裡的小籤與 WrapChips；HabitCard 與三張卡片插畫只剩舊的 BasketView 在用。
-
-/// 卡片的幾個固定數字（泛型 struct 不能放 static 常數，所以另外放這裡）
-enum BasketCard {
-    /// 上面插畫那塊的高
-    static let artHeight: CGFloat = 104 // domy-ignore: 卡片插畫高，照畫布 Bas-B
-    /// 一張卡最矮多高，同一列兩張再拉成一樣高
-    static let minHeight: CGFloat = 176 // domy-ignore: 卡片最矮高度，插畫 104 加兩行字
-    /// 養成了那一滴果凍的寬
-    static let dropWidth: CGFloat = 64 // domy-ignore: 插畫尺寸
-    /// 還在養、先停下來那一滴的寬
-    static let smallDrop: CGFloat = 44 // domy-ignore: 插畫尺寸
-    /// 空的時候那一滴虛線果凍
-    static let outlineSize = CGSize(width: 48, height: 43) // domy-ignore: 插畫尺寸
-    /// 先停下來的、空的那張：虛線框
-    static let dash = StrokeStyle(lineWidth: 1.5, dash: [6, 4])
-}
-
-// MARK: - 卡片
-
-/// 一個習慣一張卡：上面一塊插畫，下面名字和一行狀態。dashed 是先停下來的（虛線框、沒有白底）
-struct HabitCard<Art: View>: View {
-    var name: String
-    var status: String
-    /// 還在養的那行用產品色加粗
-    var accent: Bool = false
-    var dashed: Bool = false
-    var action: () -> Void
-    @ViewBuilder var art: Art
-
-    private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: Rd.xl, style: .continuous) }
-
-    var body: some View {
-        Button(action: action) {
-            VStack(alignment: .leading, spacing: 0) {
-                art
-                    .frame(maxWidth: .infinity)
-                    .frame(height: BasketCard.artHeight)
-                    .clipped()
-                VStack(alignment: .leading, spacing: Sp.s1 / 2) {
-                    Text(name)
-                        .domyType(Ty.headline)
-                        .foregroundStyle(Theme.ink)
-                        .lineLimit(2)
-                        .multilineTextAlignment(.leading)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Text(status)
-                        .domyType(Ty.footnote)
-                        .fontWeight(accent ? .semibold : .regular)
-                        .foregroundStyle(accent ? Theme.strong : Theme.sub)
-                        .monospacedDigit()
-                        .multilineTextAlignment(.leading)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .padding(.horizontal, Sp.s4)
-                .padding(.top, Sp.s3)
-                .padding(.bottom, Sp.s4)
-            }
-            .frame(maxWidth: .infinity, minHeight: BasketCard.minHeight, maxHeight: .infinity, alignment: .topLeading)
-            .background(dashed ? Color.clear : Theme.paper)
-            .clipShape(shape)
-            .overlay {
-                if dashed { shape.strokeBorder(Theme.faint, style: BasketCard.dash) }
-            }
-            .contentShape(shape)
-        }
-        .buttonStyle(DomyPressStyle())
-        .accessibilityLabel("\(name)，\(status)")
-    }
-}
-
-/// 一個都還沒養成：一滴虛線的果凍加一句大約哪天養成。不能點
-struct EmptyPotatoCard: View {
-    var text: String
-
-    var body: some View {
-        let shape = RoundedRectangle(cornerRadius: Rd.xl, style: .continuous)
-        VStack(spacing: Sp.s3) {
-            JellyDropShape()
-                .stroke(Theme.faint, style: StrokeStyle(lineWidth: 2, dash: [5, 4]))
-                .frame(width: BasketCard.outlineSize.width, height: BasketCard.outlineSize.height)
-                .accessibilityHidden(true)
-            Text(text)
-                .domyType(Ty.subheadline)
-                .foregroundStyle(Theme.sub)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .padding(Sp.s4)
-        .frame(maxWidth: .infinity, minHeight: BasketCard.minHeight, maxHeight: .infinity)
-        .overlay(shape.strokeBorder(Theme.faint, style: BasketCard.dash))
-        .accessibilityElement(children: .combine)
-    }
-}
+// 之後想養的小籤、會換行的小籤排法（WrapChips）。大家頁（FarmSections.swift）在用。
+// 2026-12-23 介面重新規劃收尾：舊的「全部習慣」頁和它的習慣卡片、卡片插畫都拿掉了，檔名先沿用。
 
 // MARK: - 之後想養的：一排會換行的小籤
 
@@ -198,31 +104,5 @@ struct WrapChips: Layout {
             }
             y += r.height + spacing
         }
-    }
-}
-
-// MARK: - 卡片插畫（果凍滴）
-
-/// 養成了的：一滴實心的果凍。卡片不知道是哪一隻，用淡梅紫
-struct DugPotatoArt: View {
-    var body: some View {
-        JellyDrop(color: Theme.soft, size: BasketCard.dropWidth)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-    }
-}
-
-/// 還在養的：小一點的一滴
-struct GrowingPotatoArt: View {
-    var body: some View {
-        JellyDrop(color: Theme.soft, size: BasketCard.smallDrop)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-    }
-}
-
-/// 先停下來的：只有外圈的一滴
-struct ShelvedSproutArt: View {
-    var body: some View {
-        JellyDrop(color: Theme.faint, size: BasketCard.smallDrop, filled: false)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }

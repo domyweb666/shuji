@@ -40,7 +40,8 @@ extension View {
             .environment(\.domyOnPaper, true)
     }
 
-    /// 木櫃上的紙色東西底下那道硬邊（不暈開），看起來是立在木頭上的
+    /// 木櫃上的紙色東西底下那道硬邊（不暈開），看起來是立在木頭上的。
+    /// 只套在底板形狀上（`.background { 形狀.fill(…).woodEdge() }`）；套在整顆按鈕上，字也會被投一份變成重影
     func woodEdge(_ on: Bool = true) -> some View {
         shadow(color: Theme.shadow.opacity(on ? 0.3 : 0), radius: 0, x: 0, y: HomeSize.edge)
     }
@@ -67,8 +68,8 @@ struct PageTabs: View {
             }
         }
         .frame(height: PageTabs.height)
-        .background(Theme.paper, in: Capsule())
-        .domyShadow(DomyTokens.Elevation.level1)
+        // 影子只投在紙色底板上，字與選到的那塊不投影
+        .background { Capsule().fill(Theme.paper).domyShadow(DomyTokens.Elevation.level1) }
         // 膠囊字級封頂在 xLarge，大字的人長按看放大版
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
         .animation(Feel.change, value: selection)
@@ -197,12 +198,15 @@ struct HoldPill: View {
         }
         .padding(.horizontal, Sp.s4)
         .frame(width: HomeSize.holdWidth, height: Theme.mainButton)
-        .background(alignment: .leading) {
-            Theme.soft.frame(width: HomeSize.holdWidth * filled)
+        // 底板（紙色＋進度）自己裁成膠囊、自己投硬邊，字與果凍滴不投影（跟 PaperButton 同一種做法）
+        .background {
+            ZStack(alignment: .leading) {
+                Theme.paper
+                Theme.soft.frame(width: HomeSize.holdWidth * filled)
+            }
+            .clipShape(Capsule())
+            .woodEdge()
         }
-        .background(Theme.paper)
-        .clipShape(Capsule())
-        .woodEdge()
         // 寬高固定，字再大也只到這裡
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
     }
@@ -262,9 +266,9 @@ struct PaperButton: View {
                 .padding(.horizontal, large ? Sp.s6 : Sp.s4)
                 .frame(maxWidth: fullWidth ? .infinity : nil)
                 .frame(height: large ? Theme.mainButton : Sz.touch)
-                .background(Theme.paper, in: Capsule())
+                // 硬邊只投在底板上；套在整顆上面字也會被投一份，看起來像重影
+                .background { Capsule().fill(Theme.paper).woodEdge(large) }
                 .contentShape(Capsule())
-                .woodEdge(large)
         }
         .buttonStyle(DomyPressStyle())
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)

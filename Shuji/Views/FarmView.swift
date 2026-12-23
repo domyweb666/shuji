@@ -105,13 +105,20 @@ struct FarmView: View {
         let today: DayKey = store.today
         // 只有一隻就坐正中間；兩隻以上每格一樣寬，上下層才對得齊
         let alone: Bool = list.count == 1
-        let seat: CGFloat = FarmSize.seat(slot: FarmSize.raisingSlot, tallest: FarmSize.raisingTallest)
+        // 在養的不戴草帽，高出位子的只有頭上的配件（小芽、旗子、鉛筆，SlimeDraw.details 有地點那個特徵才畫）。
+        // 這幾隻都沒有就不留那一截，小標到牠頭頂才不會空一大塊（畫板 Everyone 那一段高 100）
+        let crowned: Bool = list.contains { item in
+            item.slime.look.traits.contains(where: { $0.gene == .place })
+        }
+        let seat: CGFloat = FarmSize.seat(slot: FarmSize.raisingSlot, tallest: FarmSize.raisingTallest,
+                                          crowned: crowned)
         return VStack(spacing: Sp.s3) {
             ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
                 Shelf(seat: seat) {
                     ForEach(row) { item in
                         // 今天做了就在打盹，跟今天頁一樣
-                        RaisingCell(item: item, asleep: store.state.didLog(item.id, on: today)) { open(item.id) }
+                        RaisingCell(item: item, asleep: store.state.didLog(item.id, on: today),
+                                    crowned: crowned) { open(item.id) }
                     }
                     if !alone {
                         ForEach(row.count..<FarmView.raisingPerShelf, id: \.self) { _ in FarmGap() }
@@ -240,9 +247,10 @@ private enum FarmSize {
     static let flowerRise: [CGFloat] = [2, -3, 1, -2, 3, -1, 2, -3, 0, 3, -2, 1] // domy-ignore: 插畫位置
     static let flowerTurn: [Double] = [0.2, -0.3, 0.5, 0.1, -0.4, 0.3, -0.1, 0.4, -0.5, 0.2, -0.2, 0.6] // domy-ignore: 插畫位置
 
-    /// 木板上面那一段多高：草帽、配件高出位子的那一截也算進去。同一層每格一樣高，腳才會在同一條線上
-    static func seat(slot: CGFloat, tallest: CGFloat) -> CGFloat {
-        slot * SlimeView.headroom + tallest
+    /// 木板上面那一段多高：草帽、配件高出位子的那一截也算進去。同一層每格一樣高，腳才會在同一條線上。
+    /// crowned: false 是這幾層沒有人頭上有東西（在養的都還沒到成體），不留那一截
+    static func seat(slot: CGFloat, tallest: CGFloat, crowned: Bool = true) -> CGFloat {
+        (crowned ? slot * SlimeView.headroom : 0) + tallest
     }
 }
 
@@ -297,6 +305,8 @@ private struct ShelfSeat<Words: View>: View {
     var slot: CGFloat
     var tallest: CGFloat
     var asleep: Bool
+    /// 頭上要不要留草帽、配件那一截；要跟這一層 Shelf 的 seat 用同一個值，木板才對得上
+    var crowned: Bool = true
     @ViewBuilder var words: Words
 
     var body: some View {
@@ -306,7 +316,7 @@ private struct ShelfSeat<Words: View>: View {
             SlimeView(look: look, width: width, asleep: asleep, moving: false)
                 .offset(y: FarmSize.sit)
                 .frame(maxWidth: .infinity)
-                .frame(height: FarmSize.seat(slot: slot, tallest: tallest), alignment: .bottom)
+                .frame(height: FarmSize.seat(slot: slot, tallest: tallest, crowned: crowned), alignment: .bottom)
             Color.clear
                 .frame(height: HomeSize.plank)
                 .accessibilityHidden(true)
@@ -325,6 +335,8 @@ private struct RaisingCell: View {
     var item: SlimeRaising
     /// 今天做了
     var asleep: Bool
+    /// 這幾層有沒有人頭上有配件（整段在養的用同一個值）
+    var crowned: Bool = true
     var onOpen: () -> Void
 
     private var status: String { "第 \(item.day) 天" }
@@ -342,7 +354,7 @@ private struct RaisingCell: View {
     var body: some View {
         Button(action: onOpen) {
             ShelfSeat(look: item.slime.look, slot: FarmSize.raisingSlot, tallest: FarmSize.raisingTallest,
-                      asleep: asleep) {
+                      asleep: asleep, crowned: crowned) {
                 Text(name)
                     .domyType(Ty.subheadline)
                     .fontWeight(.semibold)

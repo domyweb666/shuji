@@ -72,6 +72,8 @@ enum FeelMath {
 
     // MARK: 慢慢開的花
 
+    /// 記好之後幾秒花開始開（原本在舊的藤 VineModel 裡，等葉子長出來的時間；值沒變）
+    static let bloomDelay: Double = 0.8
     /// 花瓣幾秒開完
     static let bloomSeconds: Double = 0.8
 

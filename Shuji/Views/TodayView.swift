@@ -276,7 +276,7 @@ struct TodayView: View {
         SoundPlayer.shared.pop()
         if isReturn {
             // 花開始開的那一刻響一聲輕鈴；不再震，一個動作只震一回
-            DispatchQueue.main.asyncAfter(deadline: .now() + VineModel.bloomDelay) {
+            DispatchQueue.main.asyncAfter(deadline: .now() + FeelMath.bloomDelay) {
                 SoundPlayer.shared.ping()
             }
         }
@@ -291,7 +291,7 @@ struct TodayView: View {
     /// 記好之後等多久才問：果凍滴飛到牠嘴邊、牠彈一下閉眼（不到 0.8 秒），再讓人看一下
     private static let askDelay: TimeInterval = 1.6
     /// 回來那一節：等花慢慢開完再多看一下
-    private static let returnAskDelay: TimeInterval = VineModel.bloomDelay + FeelMath.bloomSeconds + 0.8
+    private static let returnAskDelay: TimeInterval = FeelMath.bloomDelay + FeelMath.bloomSeconds + 0.8
 
     private func goSentence(_ target: SettingsTarget?) {
         withAnimation(Feel.transition) { store.openSentence(target) }
@@ -596,20 +596,5 @@ struct HabitSwitcher: View {
     /// 灰色副字：免費滿了才有（字句照舊，只改排法；付費相關閘門 4 前不動）
     static func addSub(canAdd: Bool, full: Bool) -> String? {
         !canAdd && !full ? "完整版可以養到 \(Store.fullHabits) 個" : nil
-    }
-}
-
-/// 地瓜位子後面一塊鬆土（10 第 1 項 A 版）：約 300×170 的橢圓，邊緣 24 羽化回原土色。
-/// 2026-12-22 今天頁換成圓盤（FeedDish）之後沒人叫了，先留著
-struct LooseSoil: View {
-    var color: Color
-
-    var body: some View {
-        Ellipse()
-            .fill(EllipticalGradient(stops: [.init(color: color, location: 0.8),
-                                             .init(color: color.opacity(0), location: 1)]))
-            .frame(width: 324, height: 194) // domy-ignore: 插畫尺寸（300×170 再加一圈羽化）
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
     }
 }
