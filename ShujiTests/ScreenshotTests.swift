@@ -293,7 +293,7 @@ final class ScreenshotTests: XCTestCase {
     func testSettingsGeneral() throws {
         let s = try makeStore(ShotData.state(second: true))
         // 設定頁自己不畫大標了，少捲一段
-        try shoot("Settings-General", store: s, prepare: { root in self.scrollPage(in: root, to: 240) }) { ShotSettings() }
+        try shoot("Settings-General", store: s, prepare: { root in self.scrollPage(in: root, to: 292) }) { ShotSettings() }
     }
 
     /// 設定頁捲到最下面：更新提示的測試區三顆鈕（開發版和 TestFlight 才有）
@@ -672,7 +672,7 @@ final class ScreenshotTests: XCTestCase {
     func testFlingOut() throws {
         for dark in [false, true] {
             let s: Store = try funFedToday(before: 12)
-            s.sendOut(ShotData.writeID, to: HomeSpot.of(HomeView.of(s.today))[1])
+            s.sendOut(ShotData.writeID, to: HomeSpot.of(s.homeView)[1])
             try shoot(dark ? "Fling-Out-Dark" : "Fling-Out", store: s, dark: dark) { RootView() }
         }
     }
@@ -681,12 +681,9 @@ final class ScreenshotTests: XCTestCase {
     func testFlingSpots() throws {
         let s: Store = try funFedToday(before: 12)
         let look: SlimeLook = try XCTUnwrap(s.state.slimeProfile(ShotData.writeID, today: s.today)).look
-        let monday = DayKey(year: 2026, month: 12, day: 21)
-        for i in 0..<10 {
-            let day: DayKey = monday.adding(i * 7)
-            let view: HomeView = HomeView.of(day)
+        for view in HomeView.allCases {
             try shoot("Spots-\(view.rawValue)", store: s, settle: 0.4) {
-                HomeScene(day: day, sky: 392, width: 402, moving: false, open: true,
+                HomeScene(view: view, sky: 392, width: 402, moving: false, open: true,
                           guests: HomeSpot.of(view).map { HomeGuest(look: look, spot: $0) })
             }
         }
@@ -730,6 +727,56 @@ final class ScreenshotTests: XCTestCase {
         let s: Store = try postcardStore(page: 0)
         s.route = [.postcards]
         try shoot("Postcards-All", store: s) { RootView() }
+    }
+
+    // MARK: 完整版（2026-12-23）
+
+    /// 付費頁，伺服器還沒接上的樣子：只列 5 隻和窗外風景。價格要看模擬器連不連得到 App Store
+    func testPaywall() throws {
+        for dark in [false, true] {
+            let s = try makeStore(ShotData.state())
+            try shoot(dark ? "Paywall-Dark" : "Paywall", store: s, dark: dark) {
+                RootView().sheet(isPresented: .constant(true)) { PaywallSheet().environment(s) }
+            }
+        }
+    }
+
+    /// 付費頁，伺服器接上之後：多 AI 規劃和季稽核兩列
+    func testPaywallAI() throws {
+        #if DEBUG
+        let ai = AIClient.shared
+        let oldBase: String = ai.baseURLOverride
+        let oldToken: String = ai.devTokenSetting
+        ai.baseURLOverride = "https://10.255.255.1"
+        ai.devTokenSetting = "screenshot"
+        defer {
+            ai.baseURLOverride = oldBase
+            ai.devTokenSetting = oldToken
+        }
+        XCTAssertTrue(ai.serverReady)
+        for dark in [false, true] {
+            let s = try makeStore(ShotData.state())
+            try shoot(dark ? "Paywall-AI-Dark" : "Paywall-AI", store: s, dark: dark) {
+                RootView().sheet(isPresented: .constant(true)) { PaywallSheet().environment(s) }
+            }
+        }
+        #else
+        throw XCTSkip("Paywall-AI 要 Debug 建置（用測試區的伺服器網址）")
+        #endif
+    }
+
+    /// 挑風景：沒買（每週自動換打勾、右邊寫完整版）、買了而且挑了海邊（深色）
+    func testHomeViews() throws {
+        let free = try makeStore(ShotData.state())
+        try shoot("Home-Views", store: free) { ShotHomeViews() }
+        #if DEBUG
+        let old: Bool = Purchases.shared.debugFull
+        Purchases.shared.debugFull = true
+        defer { Purchases.shared.debugFull = old }
+        let full = try makeStore(ShotData.state())
+        full.state.settings.homeView = HomeView.haibian.rawValue
+        try shoot("Home-Views-Full-Dark", store: full, dark: true) { ShotHomeViews() }
+        #endif
     }
 
     // MARK: 工具
@@ -889,6 +936,16 @@ private struct ShotSettings: View {
     var body: some View {
         NavigationStack {
             RouteView(route: .settings)
+                .navigationBarTitleDisplayMode(.inline)
+        }
+    }
+}
+
+/// 設定 → 窗外風景
+private struct ShotHomeViews: View {
+    var body: some View {
+        NavigationStack {
+            RouteView(route: .homeView)
                 .navigationBarTitleDisplayMode(.inline)
         }
     }

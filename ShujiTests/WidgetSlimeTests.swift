@@ -72,6 +72,22 @@ final class WidgetSlimeTests: XCTestCase {
         XCTAssertEqual(back.slimeKind, "diedou")
     }
 
+    /// 小工具免費：沒買、舊快照（沒有 full）跟買了的顯示一樣的東西
+    func testWidgetIsFree() throws {
+        let s = makeStore()
+        s.plant(floor: "讀一頁書", trigger: "上床前")
+        let bought: WidgetSnapshot = WidgetSnapshot.make(state: s.state, today: s.today, full: true)
+        for full in [false, nil] as [Bool?] {
+            var snap: WidgetSnapshot = bought
+            snap.full = full
+            let back: WidgetSnapshot = try JSONDecoder().decode(WidgetSnapshot.self, from: JSONEncoder().encode(snap))
+            XCTAssertEqual(back.full, full)
+            XCTAssertEqual(back.display(today: s.today), bought.display(today: s.today))
+            XCTAssertEqual(back.slimeKind, bought.slimeKind)
+            XCTAssertEqual(back.trigger, "上床前")
+        }
+    }
+
     // MARK: 字
 
     func testWidgetLinesByStatus() throws {

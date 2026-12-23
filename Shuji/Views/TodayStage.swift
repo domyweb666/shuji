@@ -140,7 +140,7 @@ struct TodayStage: View {
             let away: HomeSpot? = self.away
             let indoors: Bool = flight == nil && away == nil
             ZStack(alignment: .top) {
-                HomeScene(day: t, sky: sky, width: width, moving: watched && !showCard && !naming, open: opened,
+                HomeScene(view: store.homeView, sky: sky, width: width, moving: watched && !showCard && !naming, open: opened,
                           guests: guests(slime, away), bellHit: bellHit)
                 if let slime, let size, let trace {
                     groundTrace(trace, look: slime.look, size: size, sky: sky, width: width)
@@ -593,7 +593,7 @@ struct TodayStage: View {
         guard aim.armed, ready, let place else { return false }
         let home = Double(size.width * SlimeView.bodyScale(p.look.stage) / place.picture.width)
         guard let path = FlingPath(aim, from: footLine(sky, place), home: home,
-                                   spots: HomeSpot.of(HomeView.of(t)), bell: place.bellSpot) else { return false }
+                                   spots: HomeSpot.of(store.homeView), bell: place.bellSpot) else { return false }
         pull = nil
         if !reduceMotion {
             busy = true
@@ -637,7 +637,7 @@ struct TodayStage: View {
 
     /// 讀屏的「讓牠出去玩」：挑一個還沒去過的，不用瞄
     private func sendQuietly(_ p: SlimeProfile) {
-        let spots: [HomeSpot] = HomeSpot.of(HomeView.of(t))
+        let spots: [HomeSpot] = HomeSpot.of(store.homeView)
         let gone: Set<String> = Set(store.state.outings.map(\.spot))
         guard let spot = spots.first(where: { !gone.contains($0.id) }) ?? spots.randomElement() else { return }
         store.sendOut(p.id, to: spot)

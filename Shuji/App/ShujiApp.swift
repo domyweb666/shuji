@@ -4,7 +4,7 @@ import SwiftUI
 struct ShujiApp: App {
     @State private var store: Store = {
         let s = Store.makeLive()
-        // 買了或退款：小工具馬上換畫面
+        // 買了或退款：小工具的快照跟著重寫
         Purchases.shared.onChange = { full in
             WidgetBridge.write(state: s.state, today: s.today, full: full)
         }
@@ -31,6 +31,8 @@ struct ShujiApp: App {
                 store.refreshToday()
                 store.settleReminder()
                 CheckNotification.reschedule(state: store.state, today: store.today)
+                // 完整版：回到前景再問一次 Apple（別台買的、退款）
+                Task { await Purchases.shared.refresh() }
                 // 支援對話：問一次有沒有新回覆，設定頁那一列才會亮
                 Task {
                     await SupportChatSetup.refreshUnread()

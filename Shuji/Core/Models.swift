@@ -493,6 +493,8 @@ struct Settings: Codable, Equatable {
     var skipReasons: [String] = Settings.defaultSkipReasons
     /// 史萊姆的畫面開關（2026-12-21）。關掉只是不畫，資料照樣維護
     var slimeOn: Bool = true
+    /// 自己挑的窗外風景（HomeView.rawValue）。nil 是每週自動換；只有完整版會套用，退款也留著
+    var homeView: String? = nil
 
     static let defaultSkipReasons = ["旅行", "生病", "太累", "太忙"]
     static let maxSkipReasons = 8
@@ -510,7 +512,7 @@ struct Settings: Codable, Equatable {
 
     init() {}
 
-    enum CodingKeys: String, CodingKey { case sound, reviewDay, leave, check, checkHour, checkMinute, weekCard, skipReasons, slimeOn }
+    enum CodingKeys: String, CodingKey { case sound, reviewDay, leave, check, checkHour, checkMinute, weekCard, skipReasons, slimeOn, homeView }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -525,6 +527,8 @@ struct Settings: Codable, Equatable {
         skipReasons = reasons.map { Settings.cleanSkipReasons($0) } ?? Settings.defaultSkipReasons
         let slime: Bool? = try? c.decodeIfPresent(Bool.self, forKey: .slimeOn)
         slimeOn = slime ?? true
+        // 舊存檔、舊備份沒有這欄
+        homeView = try? c.decodeIfPresent(String.self, forKey: .homeView)
     }
 }
 

@@ -47,6 +47,18 @@ enum HomeView: String, CaseIterable {
         let n: Int = allCases.count
         return allCases[((week % n) + n) % n]
     }
+
+    /// 自己挑的那扇。只有完整版算數；沒挑、認不得的都是 nil
+    static func picked(_ raw: String?, full: Bool) -> HomeView? {
+        guard full, let raw else { return nil }
+        return HomeView(rawValue: raw)
+    }
+
+    /// 今天畫哪一扇，只從這裡決定：牠今天已經出門了就照牠在的那扇（換風景明天生效）→ 自己挑的 → 每週輪的
+    static func shown(_ day: DayKey, picked raw: String?, full: Bool, out: HomeSpot?) -> HomeView {
+        if let out { return out.view }
+        return picked(raw, full: full) ?? of(day)
+    }
 }
 
 /// 在窗外玩的那一隻
@@ -120,7 +132,8 @@ struct HomeWindow: Equatable {
 }
 
 struct HomeScene: View {
-    var day: DayKey
+    /// 窗外是哪一扇（Store.homeView）
+    var view: HomeView
     /// 牠站的那條線（窗台面）離這一塊的頂多高
     var sky: CGFloat
     var width: CGFloat
@@ -191,7 +204,7 @@ struct HomeScene: View {
         let hole: CGRect = place.hole
         let picture: CGRect = place.picture
         return ZStack(alignment: .topLeading) {
-            Image("View-" + HomeView.of(day).rawValue)
+            Image("View-" + view.rawValue)
                 .resizable()
                 .frame(width: picture.width, height: picture.height)
             ForEach(guests) { guest in

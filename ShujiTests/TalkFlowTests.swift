@@ -208,7 +208,7 @@ final class TalkFlowTests: XCTestCase {
         XCTAssertEqual(AIClient.failureMessage(for: URLError(.networkConnectionLost)), AIClient.offlineMessage)
         XCTAssertEqual(AIClient.failureMessage(for: URLError(.badServerResponse)), AIClient.fallbackMessage)
         XCTAssertEqual(AIClient.failureMessage(for: CocoaError(.fileNoSuchFile)), AIClient.fallbackMessage)
-        XCTAssertEqual(AIClient.failureMessage(for: AIClient.Failure(message: "點數用完了")), "點數用完了")
+        XCTAssertEqual(AIClient.failureMessage(for: AIClient.Failure(message: "次數用完了")), "次數用完了")
         XCTAssertNotEqual(AIClient.offlineMessage, AIClient.fallbackMessage)
         XCTAssertFalse(AIClient.rescanMessage.contains("設定"), "對答裡到不了設定，不叫人去設定")
     }

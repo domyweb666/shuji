@@ -225,6 +225,7 @@ struct RouteView: View {
         case .nursery: NurseryView()
         case .slimeFamily: SlimeFamilyView()
         case .postcards: PostcardsView()
+        case .homeView: HomeViewPicker()
         case .farm: FarmView()
         case .settings: SettingsView().navigationTitle("設定")
         case .support:

@@ -12,7 +12,6 @@ struct AIHubView: View {
     @State private var draft = ""
     @State private var connecting = false
     @State private var problem: String? = nil
-    @State private var shopping = false
     @State private var opened = false
     /// 連線中的那一次，按「取消」就停掉
     @State private var job: Task<Void, Never>? = nil
@@ -40,16 +39,9 @@ struct AIHubView: View {
             } else {
                 connectSection
             }
-            if ai.serverReady {
-                DomySection(footer: ai.bridge == nil ? "連電腦的 Claude 就不用點數。" : "連著電腦時不用點數。") {
-                    RowButton(text: "AI 點數", value: Credits.shared.balanceText) { shopping = true }
-                }
-            }
         }
         .navigationTitle("AI")
         .fullScreenCover(isPresented: $scanning) { scanner }
-        .sheet(isPresented: $shopping) { CreditsSheet() }
-        .task { await Credits.shared.refresh() }
         .onAppear {
             guard scanFirst, !opened else { return }
             opened = true

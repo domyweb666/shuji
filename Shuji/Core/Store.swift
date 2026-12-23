@@ -34,6 +34,8 @@ enum Route: Hashable {
     case postcards
     /// 畢業的史萊姆住的農場（2026-12-22）
     case farm
+    /// 窗外風景：自己挑一扇（2026-12-23）
+    case homeView
     /// 設定（2026-12-22 三頁重排：設定不再是一頁，從農場、紀錄右上角的齒輪推進來）
     case settings
 }
@@ -264,7 +266,7 @@ final class Store {
     /// 「加一個習慣」那頁開著：種下去時現在這個不收掉，放進 others 一起養。不存檔
     var addingHabit = false
 
-    /// 同時最多養幾個：免費 2 個，完整版 5 個（docs/規劃-點數收費-多習慣-AI對手與犒賞-2026-11-26.md）
+    /// 同時最多養幾個：免費 2 個，完整版 5 個（docs/完整版買斷-規格.md）
     static let freeHabits = 2
     static let fullHabits = 5
     var maxHabits: Int { Purchases.shared.isFull ? Store.fullHabits : Store.freeHabits }
@@ -664,6 +666,17 @@ final class Store {
 
     /// 帶回來的明信片正開著：自動問的卡先等它收掉。不存檔
     var postcardOpen: Bool = false
+
+    /// 今天頁窗外畫哪一扇（HomeView.shown）
+    var homeView: HomeView {
+        let out: HomeSpot? = state.habit.flatMap { state.outSpot($0.id, today: today) }
+        return HomeView.shown(today, picked: state.settings.homeView, full: Purchases.shared.isFull, out: out)
+    }
+
+    /// 現在有效的那一扇：沒挑、沒買、退款都是 nil（每週自動換）
+    var pickedHomeView: HomeView? {
+        HomeView.picked(state.settings.homeView, full: Purchases.shared.isFull)
+    }
 
     /// 牠出門了，落在哪裡。今天已經出去過、還沒餵都不算
     func sendOut(_ habitID: String, to spot: HomeSpot) {

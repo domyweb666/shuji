@@ -1,0 +1,153 @@
+import SwiftUI
+
+// 完整版的付費頁（docs/完整版買斷-規格.md「付費頁」）。不放史萊姆，也不放地瓜。
+
+/// 付費頁上的承諾句。多米逐字確認過才送審，要改先改規格
+enum FullPromise {
+    static let once = "一次買斷，不訂閱。"
+    static let free = "餵牠、農場、週報、小工具一直免費。"
+    static let habits = "同時養到 5 隻（免費 2 隻）。"
+    static let view = "窗外的風景自己挑，不挑就每週一自動換。"
+    static let plan = "AI 幫你規劃新習慣，每個月有次數上限。"
+    static let audit = "季稽核：一季一次，看要維持、加量、換情境或退場。"
+
+    struct Line: Identifiable, Equatable {
+        var icon: String
+        var text: String
+        var id: String { text }
+    }
+
+    /// 買了多什麼。planning：伺服器接上了；auditing：AI 有任何一條路可走。用不到的不列
+    static func lines(planning: Bool, auditing: Bool) -> [Line] {
+        var out: [Line] = [
+            Line(icon: "square.grid.2x2", text: FullPromise.habits),
+            Line(icon: "photo", text: FullPromise.view),
+        ]
+        if planning { out.append(Line(icon: "text.bubble", text: FullPromise.plan)) }
+        if auditing { out.append(Line(icon: "leaf", text: FullPromise.audit)) }
+        return out
+    }
+}
+
+struct PaywallSheet: View {
+    private let purchases = Purchases.shared
+    private let ai = AIClient.shared
+    @Environment(\.dismiss) private var dismiss
+
+    private var lines: [FullPromise.Line] {
+        FullPromise.lines(planning: ai.serverReady, auditing: ai.isAvailable)
+    }
+
+    var body: some View {
+        SheetFrame(full: true, close: true) {
+            SheetTitle("薯記完整版")
+            Text(FullPromise.once)
+                .domyType(Ty.subheadline)
+                .foregroundStyle(Theme.fg2)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity)
+            Card {
+                ForEach(lines) { line in
+                    if line != lines.first { RowSep() }
+                    row(line)
+                }
+            }
+            Foot(FullPromise.free)
+        }
+        // 內容捲動，購買和恢復固定在底部
+        .safeAreaInset(edge: .bottom, spacing: 0) { bottom }
+        .onAppear { purchases.notice = nil }
+        .task { await purchases.loadProduct() }
+        .onChange(of: purchases.isFull) { _, full in
+            if full { Haptic.bloom() }
+        }
+    }
+
+    private func row(_ line: FullPromise.Line) -> some View {
+        HStack(spacing: Sp.s3) {
+            Image(systemName: line.icon)
+                .font(Ty.callout.font)
+                .foregroundStyle(Theme.strong)
+                .frame(width: Sp.s8, height: Sp.s8)
+                .background(Theme.soft, in: Circle())
+                .accessibilityHidden(true)
+            Text(line.text)
+                .domyType(Ty.body)
+                .foregroundStyle(Theme.fg)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, Sp.s4)
+        .padding(.vertical, Sp.s3)
+        .accessibilityElement(children: .combine)
+    }
+
+    // MARK: 底部
+
+    private var bottom: some View {
+        VStack(spacing: Sp.s3) {
+            message
+            if purchases.isFull {
+                DomyButton("好") { dismiss() }
+            } else {
+                VStack(spacing: Sp.s2) {
+                    DomyButton(buyTitle, disabled: waiting) { tapBuy() }
+                    DomyButton("恢復購買", variant: .quiet, size: .compact, disabled: purchases.busy) {
+                        Task { await purchases.restore() }
+                    }
+                }
+            }
+        }
+        .padding(.horizontal, Sz.screenMargin)
+        .padding(.vertical, Sp.s3)
+        .frame(maxWidth: Theme.contentMaxWidth)
+        .frame(maxWidth: .infinity)
+        .background(Theme.sheetBackground)
+    }
+
+    /// 出了問題用提醒框，其他是灰字
+    @ViewBuilder
+    private var message: some View {
+        if let notice = purchases.notice {
+            switch notice {
+            case .info(let text): DomyInfoStrip(text: text)
+            case .problem(let text): WarnBox { Text(text) }
+            }
+        } else if purchases.isFull {
+            DomyInfoStrip(text: "已經是完整版了。")
+        } else if purchases.priceMissing {
+            WarnBox { Text("現在連不到 App Store，還讀不到價格。") }
+        }
+    }
+
+    private var waiting: Bool {
+        purchases.busy || (purchases.product == nil && !purchases.priceMissing)
+    }
+
+    private var buyTitle: String {
+        if purchases.busy { return "處理中⋯" }
+        if let p = purchases.product { return "購買 \(p.displayPrice)" }
+        return purchases.priceMissing ? "點一下重試" : "讀取價格⋯"
+    }
+
+    /// 價格還沒讀到就再讀一次，不跳付款
+    private func tapBuy() {
+        Task {
+            if purchases.product == nil {
+                await purchases.loadProduct()
+            } else {
+                await purchases.buy()
+            }
+        }
+    }
+}
+
+/// AI 說要完整版才能用時，失敗那句下面這一顆
+struct FullVersionButton: View {
+    @State private var showing = false
+
+    var body: some View {
+        DomyButton("看完整版", variant: .secondary) { showing = true }
+            .sheet(isPresented: $showing) { PaywallSheet() }
+    }
+}

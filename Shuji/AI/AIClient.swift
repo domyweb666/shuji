@@ -23,8 +23,8 @@ final class AIClient {
     struct Failure: Error {
         var message: String
         var rateLimited = false
-        /// 伺服器說點數不夠（402 no_credits）：畫面要給「買點數」
-        var noCredits = false
+        /// 伺服器說要完整版才能用（402 needs_full）：畫面要給「看完整版」
+        var needsFull = false
     }
 
     // 錯誤分三句（第 6 項改法 7）：沒網路、AI 想不出來、這不是薯記的網址
@@ -33,6 +33,7 @@ final class AIClient {
     static let unreachableMessage = "連不到電腦。看看電腦那頭有沒有開、是不是同一個 Wi-Fi、iPhone 設定裡薯記的「區域網路」有沒有打開。"
     /// 電腦重開過：畫面旁邊直接給「重新掃描」，不叫人去設定（1-15）
     static let rescanMessage = "電腦重開過，密碼換了。"
+    static let needsFullMessage = "這個要完整版才能用。"
     static let notBridgeMessage = "這不是薯記的 QR code。"
     static let notBridgeLinkMessage = "這不是薯記的網址。"
 
@@ -72,7 +73,7 @@ final class AIClient {
         return URL(string: s)
     }
 
-    /// 薯記的伺服器能不能用（點數、AI 都要）
+    /// 薯記的伺服器能不能用
     var serverReady: Bool {
         guard baseURL != nil else { return false }
         return DCAppAttestService.shared.isSupported || devToken != nil
@@ -189,19 +190,30 @@ final class AIClient {
     // MARK: 呼叫任務
 
     func run<I: Encodable, O: Decodable>(_ task: AITask, input: I, habitId: String? = nil, as type: O.Type) async throws -> Outcome<O> {
-        let ts = Int(Date().timeIntervalSince1970)
-        // 電腦那條不扣點，不送帳號
+        // 電腦那條不算次數，不送帳號，也不送購買紀錄
         if let link = bridge {
-            let body = try JSONEncoder().encode(AIEnvelope(ts: ts, habit_id: habitId, account: nil, input: input))
+            let ts = Int(Date().timeIntervalSince1970)
+            let body = try JSONEncoder().encode(AIEnvelope(ts: ts, habit_id: habitId, account: nil, full_jws: nil, input: input))
             return try await runOnComputer(link, task, body: body, as: O.self)
         }
-        let body = try JSONEncoder().encode(AIEnvelope(ts: ts, habit_id: habitId, account: CreditAccount.id, input: input))
+        // 剛打開 app 還沒問完 Apple 的話等一下，買過的人才不會被當成免費
+        await Purchases.shared.ready()
+        try Task.checkCancellation()
+        let ts = Int(Date().timeIntervalSince1970)
+        let envelope = AIEnvelope(ts: ts, habit_id: habitId, account: CreditAccount.id,
+                                  full_jws: Purchases.shared.jws, input: input)
+        let body = try JSONEncoder().encode(envelope)
         let (data, status) = try await serverPost("v1/task/\(task.rawValue)", body: body)
-        Credits.shared.update((try? JSONDecoder().decode(CreditsProbe.self, from: data))?.credits)
         if status == 200 { return try decode(data, as: O.self) }
-        let err = try? JSONDecoder().decode(ErrorBody.self, from: data)
-        throw Failure(message: err?.message ?? Self.fallbackMessage, rateLimited: status == 429,
-                      noCredits: status == 402 || err?.error == "no_credits")
+        throw Self.serverFailure(data, status: status)
+    }
+
+    /// 伺服器說不行：照它的字，它沒寫就用自己的
+    static func serverFailure(_ data: Data, status: Int) -> Failure {
+        let err: ErrorBody? = try? JSONDecoder().decode(ErrorBody.self, from: data)
+        let needsFull: Bool = status == 402 || err?.error == "needs_full"
+        let spare: String = needsFull ? needsFullMessage : fallbackMessage
+        return Failure(message: err?.message ?? spare, rateLimited: status == 429, needsFull: needsFull)
     }
 
     /// 簽好 App Attest 送去伺服器，回內容和狀態碼。網路斷掉重試一次；裝置沒註冊（伺服器資料被清掉）就重新註冊一次
@@ -327,16 +339,14 @@ final class AIClient {
 
 
 // 泛型函式裡不能宣告巢狀型別，放在檔案層級
-private struct AIEnvelope<X: Encodable>: Encodable {
+struct AIEnvelope<X: Encodable>: Encodable {
     var ts: Int
     var habit_id: String?
-    /// 匿名帳號，伺服器照這個扣點。nil 就不送（電腦那條）
+    /// 匿名帳號，伺服器照這個記免費的次數。nil 就不送（電腦那條）
     var account: String?
+    /// 完整版那筆交易的 jwsRepresentation。沒買、走電腦是 nil，整個鍵不送
+    var full_jws: String?
     var input: X
-}
-
-private struct CreditsProbe: Decodable {
-    var credits: Int?
 }
 
 private struct AIProbe: Decodable {
