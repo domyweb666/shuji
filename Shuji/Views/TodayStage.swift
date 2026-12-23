@@ -53,6 +53,12 @@ struct TodayStage: View {
     @State private var flightTask: Task<Void, Never>? = nil
     @State private var bellHit: Date? = nil
     @State private var postcard: Postcard? = nil
+    /// 出遠門：氣球選了去哪、選地方那張開著沒、牠要上氣球（還在飛過去）、正坐著氣球離開、遠門寄回來的明信片
+    @State private var destination: HomeView? = nil
+    @State private var choosing: Bool = false
+    @State private var boarding: Bool = false
+    @State private var ride: SlimeRide? = nil
+    @State private var farCard: FarCard? = nil
 
     /// 史萊姆最寬多少（照畫布）；土面以上最少、最多留多高。畫面矮的時候先縮牠
     private static let slimeWidth: CGFloat = 240 // domy-ignore: 插畫尺寸
@@ -113,6 +119,34 @@ struct TodayStage: View {
         return store.state.outSpot(slime.id, today: t)
     }
 
+    /// 牠在出遠門的那一趟。還在飛、還在坐上氣球的時候先不算
+    private var trip: Trip? {
+        guard flight == nil, ride == nil, let slime, let trip = store.state.currentTrip(today: t),
+              trip.habit == slime.id else { return nil }
+        return trip
+    }
+
+    /// 今天的便當還沒挑（從小工具餵的，打開也會補問）
+    private var picking: Bool {
+        guard let slime else { return false }
+        return store.state.lunchWaiting(slime.id, today: t)
+    }
+
+    /// 窗外還沒撿的。牠飛過去的路上，要撿的那樣先留著，落地才不見
+    private var things: [HomeThing] {
+        var before: AppState = store.state
+        if flight != nil, let id = slime?.id {
+            before.outings.removeAll { $0.habit == id && $0.day == t }
+        }
+        return HomeThing.left(store.homeView, in: before)
+    }
+
+    /// 氣球選好去哪了
+    private var going: HomeView? {
+        guard let destination, store.tripPlaces.contains(destination) else { return nil }
+        return destination
+    }
+
     /// 可以拉彈弓：餵過、演完了、今天還沒出去
     private var ready: Bool {
         guard let slime, !staging, !chewing, !naming, learned == nil, preview != .learned else { return false }
@@ -120,7 +154,7 @@ struct TodayStage: View {
     }
 
     /// 窗戶要不要打開
-    private var wantsOpen: Bool { ready || flight != nil || away != nil }
+    private var wantsOpen: Bool { ready || flight != nil || ride != nil || away != nil }
 
     var body: some View {
         let below: CGFloat = self.below
@@ -138,10 +172,13 @@ struct TodayStage: View {
             let place: HomeWindow? = HomeWindow.of(sky: sky, width: width, open: opened)
             let size: CGSize? = slime.map { slimeSize($0.look, sky: sky, width: width, room: room, crown: over, place: place) }
             let away: HomeSpot? = self.away
-            let indoors: Bool = flight == nil && away == nil
+            let trip: Trip? = self.trip
+            let indoors: Bool = flight == nil && ride == nil && away == nil && trip == nil
+            let parked: Bool = ride == nil && (boarding || !store.tripPlaces.isEmpty)
             ZStack(alignment: .top) {
                 HomeScene(view: store.homeView, sky: sky, width: width, moving: watched && !showCard && !naming, open: opened,
-                          guests: guests(slime, away), bellHit: bellHit)
+                          guests: guests(slime, away), bellHit: bellHit,
+                          things: things, balloon: parked)
                 if let slime, let size, let trace {
                     groundTrace(trace, look: slime.look, size: size, sky: sky, width: width)
                         .transition(.opacity)
@@ -152,6 +189,7 @@ struct TodayStage: View {
                 if let slime, let away, let place {
                     awayDoor(slime, away, place: place)
                 }
+                tripLayer(slime, trip, size: size, sky: sky, width: width, place: place, parked: parked)
                 if let slime, let size, let trace {
                     bodyTrace(trace, look: slime.look, size: size, sky: sky, width: width)
                         .transition(.opacity)
@@ -160,7 +198,8 @@ struct TodayStage: View {
                     .padding(.top, sky + TodayStage.strip + Sp.s5)
                 if let slime, let size {
                     morsel(from: CGPoint(x: width / 2, y: sky + TodayStage.dishTop + FeedDish.size / 2),
-                           to: mouth(slime.look, size: size, sky: sky, width: width))
+                           to: trip == nil ? mouth(slime.look, size: size, sky: sky, width: width)
+                               : CGPoint(x: width / 2, y: sky - Sp.s3))
                     let top: CGFloat = headTop(slime.look, size: size, sky: sky, crown: over)
                     if let trace {
                         above(top - Sp.s3, own: SlimeTraceLine.height) { SlimeTraceLine(trace: trace) }
@@ -202,7 +241,18 @@ struct TodayStage: View {
         // 出門帶回來的明信片：打開今天頁就給看
         .task(id: PostcardMoment(habit: slime?.id, day: t, watched: watched)) { await showPostcard() }
         .sheet(item: $postcard, onDismiss: { postcardClosed() }) { card in
-            PostcardSheet(card: card, onKeep: { postcard = nil })
+            PostcardSheet(card: card, gift: Keepsake.at(card.spot.id), onKeep: { postcard = nil })
+        }
+        .modifier(TripSheets(farCard: $farCard, choosing: $choosing, chosen: going,
+                             onPick: { choose($0) }, onClosed: { postcardClosed() },
+                             onChosen: { busy = picking }))
+        // 便當還沒挑：自動問的卡先等
+        .onChange(of: picking, initial: true) { _, waiting in
+            if waiting {
+                busy = true
+            } else if !staging, flight == nil, ride == nil {
+                busy = false
+            }
         }
         // 復原今天那一顆：卡、泡泡都收掉
         .onChange(of: doneToday) { _, done in
@@ -356,14 +406,16 @@ struct TodayStage: View {
 
     /// 現在要不要出泡泡、寫哪一句：今天餵了、後面那幾樣都演完了才出。蛋、畢業的那隻沒有
     private func shownLine(_ p: SlimeProfile) -> String? {
-        guard doneToday, !staging, !chewing, !naming, preview != .learned else { return nil }
+        guard trip == nil, doneToday, !staging, !chewing, !naming, preview != .learned else { return nil }
         guard p.look.stage != .egg, p.look.stage != .graduate else { return nil }
         return store.state.slimeLine(p.id, today: t)
     }
 
     /// 昨天又去了同一個地方：還沒餵之前先講這一句
     private func homeLine(_ p: SlimeProfile) -> String? {
-        guard preview == nil, log == nil, !onLetGo, p.look.stage != .graduate else { return nil }
+        guard preview == nil, trip == nil, log == nil, !onLetGo, p.look.stage != .graduate else { return nil }
+        if store.state.rodeHome(p.id, today: t) { return "氣球剛好順路。" }
+        if store.state.balloonCame(today: t, outside: store.homeView) { return "氣球來了。" }
         return store.state.homecomingLine(p.id, today: t)
     }
 
@@ -375,7 +427,7 @@ struct TodayStage: View {
 
     /// 你不在的時候留下什麼：今天還沒動過（沒餵、沒跳過、不在放手）才有。截圖可以指定哪一種
     private func shownTrace(_ p: SlimeProfile) -> SlimeTrace? {
-        guard log == nil, !onLetGo, p.look.stage != .egg, p.look.stage != .graduate else { return nil }
+        guard trip == nil, log == nil, !onLetGo, p.look.stage != .egg, p.look.stage != .graduate else { return nil }
         if case .trace(let fixed)? = preview { return fixed }
         return store.state.slimeTrace(p.id, today: t)
     }
@@ -529,12 +581,19 @@ struct TodayStage: View {
 
     private var caption: String {
         if onLetGo { return "放手中" }
-        guard let log else { return "按住餵牠" }
+        guard let log else { return trip == nil ? "按住餵牠" : "按住，做個便當" }
         if log.t == .leave {
             let reason: String = log.reason ?? ""
             return reason.isEmpty ? "跳過" : "跳過・\(reason)"
         }
         if let away { return "今天在\(away.name)" }
+        if let trip {
+            if trip.start == t { return "牠出發了" }
+            return picking ? "挑一樣放進去" : "便當寄出去了"
+        }
+        if ready, opened, let going { return "按住牠往下拉，去\(FarStories.title(going))" }
+        // 第一次看到氣球，教一下它可以點
+        if ready, opened, store.state.trips.isEmpty, !store.tripPlaces.isEmpty { return "點氣球，選個地方" }
         // 頭三次教一下，之後就不講了
         if ready, opened, store.state.outings.count < 3 { return "按住牠往下拉，放手" }
         return "明天見"
@@ -595,15 +654,18 @@ struct TodayStage: View {
         guard let path = FlingPath(aim, from: footLine(sky, place), home: home,
                                    spots: HomeSpot.of(store.homeView), bell: place.bellSpot) else { return false }
         pull = nil
+        let far: HomeView? = going
         if !reduceMotion {
             busy = true
+            boarding = far != nil
             flight = SlimeFlight(path: path, start: Date())
         }
-        store.sendOut(p.id, to: path.spot)
+        depart(p.id, spot: path.spot, far: far)
         Haptic.fling(aim.force)
         SoundPlayer.shared.boing()
         guard !reduceMotion else {
             busy = false
+            if store.screenReaderOn() { announce(p, path.spot, far: far) }
             return true
         }
         flightTask?.cancel()
@@ -626,11 +688,18 @@ struct TodayStage: View {
                     SoundPlayer.shared.plop()
                 }
             }
+            if far != nil {
+                // 不管掉在哪，氣球都會過來接
+                boarding = false
+                ride = SlimeRide(spot: path.spot, start: Date())
+                flight = nil
+                try? await Task.sleep(for: .seconds(SlimeRide.seconds))
+                guard !Task.isCancelled else { return }
+                ride = nil
+            }
             flight = nil
             busy = false
-            if store.screenReaderOn() {
-                UIAccessibility.post(notification: .announcement, argument: "\(p.name)今天在\(path.spot.name)")
-            }
+            if store.screenReaderOn() { announce(p, path.spot, far: far) }
         }
         return true
     }
@@ -640,8 +709,93 @@ struct TodayStage: View {
         let spots: [HomeSpot] = HomeSpot.of(store.homeView)
         let gone: Set<String> = Set(store.state.outings.map(\.spot))
         guard let spot = spots.first(where: { !gone.contains($0.id) }) ?? spots.randomElement() else { return }
-        store.sendOut(p.id, to: spot)
-        UIAccessibility.post(notification: .announcement, argument: "\(p.name)今天在\(spot.name)")
+        let far: HomeView? = going
+        depart(p.id, spot: spot, far: far)
+        announce(p, spot, far: far)
+    }
+
+    /// 選了氣球就是出遠門，沒選就是去窗外
+    private func depart(_ id: String, spot: HomeSpot, far: HomeView?) {
+        if let far { store.startTrip(id, to: far) } else { store.sendOut(id, to: spot) }
+        destination = nil
+    }
+
+    private func announce(_ p: SlimeProfile, _ spot: HomeSpot, far: HomeView?) {
+        let text: String = far.map { "\(p.name)坐上氣球，去\(FarStories.title($0))了" } ?? "\(p.name)今天在\(spot.name)"
+        UIAccessibility.post(notification: .announcement, argument: text)
+    }
+
+    // MARK: 出遠門
+
+    /// 窗台上撿到的東西、出門時的牌子、挑便當那一排、點氣球的地方、坐氣球飛走
+    @ViewBuilder
+    private func tripLayer(_ p: SlimeProfile?, _ trip: Trip?, size: CGSize?, sky: CGFloat, width: CGFloat,
+                           place: HomeWindow?, parked: Bool) -> some View {
+        let packed: Keepsake? = store.state.packedToday(t)
+        let shelf: [Keepsake] = store.state.keepsakes(today: t).filter { $0 != packed }
+        if let p, let far = trip?.view {
+            above(sky + Sp.s2, own: Sz.touch) {
+                Button { openCard() } label: { AwaySign(place: far) }
+                    .buttonStyle(DomyPressStyle())
+                    .accessibilityLabel("\(p.name)在\(FarStories.title(far))")
+                    .accessibilityHint("點兩下看牠長到哪了")
+            }
+        }
+        if !shelf.isEmpty { KeepsakeShelf(items: shelf, sky: sky, width: width) }
+        if let place, parked { balloonDoor(place) }
+        if let p, let ride, let size, let place {
+            SlimeRideView(ride: ride, look: p.look, size: size, place: place,
+                          from: place.balloon(store.homeView, open: true))
+        }
+        if let p, trip != nil, picking, !staging, !chewing {
+            above(sky - Sz.touch, own: LunchPicker.height) {
+                LunchPicker(items: store.state.lunchChoices(today: t)) { pack($0, p.id) }
+            }
+            .transition(.scale(scale: 0.9, anchor: .bottom).combined(with: .opacity))
+        }
+    }
+
+    /// 餵過了才能點；還沒餵只給讀屏念，不擋手指
+    @ViewBuilder
+    private func balloonDoor(_ place: HomeWindow) -> some View {
+        let at: CGRect = place.balloon(store.homeView, open: opened)
+        if ready && opened {
+            Button {
+                busy = true
+                choosing = true
+            } label: {
+                Color.clear
+                    .frame(width: max(Sz.touch, at.width), height: max(Sz.touch, at.height))
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("熱氣球")
+            .accessibilityHint("點兩下選牠要去哪")
+            .position(x: at.midX, y: at.midY)
+        } else {
+            Color.clear
+                .frame(width: at.width, height: at.height)
+                .accessibilityElement()
+                .accessibilityLabel("窗外停著一顆熱氣球")
+                .position(x: at.midX, y: at.midY)
+                .allowsHitTesting(false)
+        }
+    }
+
+    private func choose(_ place: HomeView?) {
+        Haptic.select()
+        destination = place
+        choosing = false
+    }
+
+    private func pack(_ item: Keepsake?, _ id: String) {
+        Haptic.select()
+        SoundPlayer.shared.plop()
+        withAnimation(Feel.transition) { store.packLunch(id, item) }
+        store.readyToAsk()
+        if store.screenReaderOn() {
+            UIAccessibility.post(notification: .announcement, argument: "便當寄出去了")
+        }
     }
 
     private struct PostcardMoment: Equatable {
@@ -652,11 +806,19 @@ struct TodayStage: View {
 
     /// 打開今天頁、停一下再給。上面有別的東西（新功能頁、餵到一半）就留到下次
     private func showPostcard() async {
-        guard watched, postcard == nil, let id = slime?.id, store.state.newPostcard(id, today: t) != nil else { return }
+        guard watched, postcard == nil, farCard == nil, let id = slime?.id,
+              store.state.newFarCard(id, today: t) != nil || store.state.newPostcard(id, today: t) != nil else { return }
         try? await Task.sleep(for: .seconds(0.5))
-        guard !Task.isCancelled, watched, !feeding, !staging, !showCard, !naming,
-              UpdateNoticeSetup.notice.whatsNew == nil,
-              let card = store.state.newPostcard(id, today: t) else { return }
+        guard !Task.isCancelled, watched, !feeding, !staging, !showCard, !naming, !choosing,
+              UpdateNoticeSetup.notice.whatsNew == nil else { return }
+        // 遠門寄回來的先給；窗外那張留到下次打開
+        if let far = store.state.newFarCard(id, today: t) {
+            store.postcardOpen = true
+            farCard = far
+            store.markFarCardSeen(far)
+            return
+        }
+        guard let card = store.state.newPostcard(id, today: t) else { return }
         store.postcardOpen = true
         postcard = card
         store.markPostcardSeen(id)
@@ -685,15 +847,17 @@ struct TodayStage: View {
     /// 減少動態時不飛不彈，地瓜直接不見、牠直接閉眼。震動和聲音在 onRecord 裡，這裡不多加
     private func feed() {
         let before = doneToday
+        // 牠不在家：這顆是便當，不問名字也不出學會的卡
+        let out: Bool = trip != nil
         onRecord()
         guard !before, doneToday, let fed: SlimeProfile = slime else { return }
         feedTask?.cancel()
         showTask?.cancel()
         // 這一顆之後要接什麼：第一顆孵出來問名字、剛好學會動作出卡
-        let ask: Bool = store.state.slimeShouldAskName(fed.id, today: t)
-        let move: SlimeMove? = SlimeRule.learned(at: fed.nodes)
+        let ask: Bool = !out && store.state.slimeShouldAskName(fed.id, today: t)
+        let move: SlimeMove? = out ? nil : SlimeRule.learned(at: fed.nodes)
         staging = true
-        busy = ask || move != nil
+        busy = ask || move != nil || picking
         guard !reduceMotion else {
             afterMeal(ask: ask, move: move)
             return
@@ -779,7 +943,7 @@ struct TodayStage: View {
     /// 都演完了：泡泡可以出來，外面自動問的卡也可以問了
     private func finish() {
         withAnimation(Feel.open) { staging = false }
-        busy = false
+        busy = picking
     }
 
     /// 演到一半被打斷（換習慣）：全部放回原樣
@@ -798,7 +962,31 @@ struct TodayStage: View {
         flightTask?.cancel()
         flightTask = nil
         flight = nil
+        boarding = false
+        ride = nil
+        destination = nil
         pull = nil
-        busy = false
+        busy = picking
+    }
+}
+
+/// 出遠門的兩張表單。另外包一層，TodayStage.body 才不會太長編不動
+private struct TripSheets: ViewModifier {
+    @Binding var farCard: FarCard?
+    @Binding var choosing: Bool
+    var chosen: HomeView?
+    var onPick: (HomeView?) -> Void
+    var onClosed: () -> Void
+    var onChosen: () -> Void
+    @Environment(Store.self) private var store
+
+    func body(content: Content) -> some View {
+        content
+            .sheet(item: $farCard, onDismiss: { onClosed() }) { card in
+                FarCardSheet(card: card, gift: store.state.giftWith(card, today: store.today), onKeep: { farCard = nil })
+            }
+            .sheet(isPresented: $choosing, onDismiss: { onChosen() }) {
+                BalloonSheet(places: store.tripPlaces, chosen: chosen, onPick: onPick)
+            }
     }
 }

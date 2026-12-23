@@ -406,6 +406,14 @@ final class Store {
         state.trips.removeAll { $0.habit == h.id && $0.start == day }
         for i in state.trips.indices where state.trips[i].habit == h.id {
             state.trips[i].packs.removeAll { $0.day == day }
+            // 收回的那張看過了的話，補上來的那張還是要跳
+            let start: DayKey = state.trips[i].start
+            let cards: Int = state.farCards(today: today).filter { $0.habit == h.id && $0.start == start }.count
+            state.trips[i].seen = min(state.trips[i].seen ?? 0, cards)
+        }
+        // 撤掉最後一個便當，牠就還沒到家：今天彈出去的那次不算
+        if state.isTraveling(h.id, today: today) {
+            state.outings.removeAll { $0.habit == h.id && $0.day == today }
         }
         save()
         return struck

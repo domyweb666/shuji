@@ -1,5 +1,32 @@
 # Handoff：習慣地瓜，今天頁換成牠的家（窗台），從捏捏史萊姆搬來
 
+> ## ⏭️ 2026-12-23 最新：「帶東西出門」畫面寫完，在 `work/trip-1223`（從 `work/buyout-1223` 開，都沒併 main）
+>
+> **整條都還沒編譯過，也還沒推。** 這台沒有 Swift 編譯器，只做了語法解析、Domy 代號檢查、一輪人工審查（抓到五個行為問題，都修了）。
+>
+> - 規格 `docs/史萊姆-帶東西出門-規格.md`，節奏試算 `node tools/slime/trip-sim.mjs`。
+> - 規則 `Shuji/Core/Trip.swift`、測試 `ShujiTests/TripTests.swift`。圖 `Shuji/Assets.xcassets/Trip/`。
+> - 畫面 `Shuji/Views/TripViews.swift`（窗台上的東西、牌子、氣球位置、坐氣球、選地方、挑便當、遠門明信片），接在 `TodayStage.swift` 的「出遠門」段、`HomeScene.swift`（窗外的東西與氣球）、`Postcards.swift`。
+> - 位置試排 `.uiux/帶東西出門-2026-12-23/畫面位置試排.jpg`（照程式的算式拼的，不是截圖）。
+> - 接著做：
+>   1. 推 `work/trip-1223`（repo 是公開的，先問多米），`gh workflow run ios.yml --ref work/trip-1223`。它含 buyout 與 fling，那兩條也沒編過，紅的先看是哪條的檔。
+>   2. 綠了看截圖：`Trip-*`、`Things-*`，還有舊的 `Fling-*`、`Postcards-All`、`Fun-*` 有沒有被弄壞。
+>   3. 真機看：氣球點不點得到、坐氣球那段順不順、牠兩天不在家空不空（太空就把 `TripRule.lunches` 改 1）。
+> - 我自己定的小事：牠不在家時剛好學會動作，那張卡不出（卡上「牠會的」照樣有）；選了地方可以再點氣球改，或按「今天先不去」；便當沒挑完，自動問的卡先等。
+> - buyout 的雲端 run 51225679506（423b3d0）從 10:12 排到現在還沒輪到 Mac。出 TestFlight 前先問。
+
+> 2026-12-23 多米點頭改規則：四問間隔 6 天改 4 天（`Logic.swift` 的 `ReviewRule.gap`）、跳得快 77 天改 70 天。已推 `work/buyout-1223`（423b3d0），還沒編譯出結果。副作用：27% 的史萊姆沒到成體就畢業（週末不做的人 51%），成體 45 顆要不要往下調等多米決定。下面寫「四問間隔還沒點頭」的那句作廢。
+
+> 2026-12-23 收費改成單一買斷（多米選的），在 `work/buyout-1223`（從 `work/fling-1223` 開，含彈出窗外）。沒併 main、沒出 TestFlight、伺服器沒部署。
+>
+> - 規格：`docs/完整版買斷-規格.md`。NT$290 一次買斷，拿掉點數，不訂閱。免費 2 隻、送 2 次 AI 規劃、小工具免費；完整版 5 隻、自己挑窗外風景、季稽核。
+> - 程式：付費頁 `Shuji/Views/PaywallSheet.swift`（承諾句在 `FullPromise`）、挑風景 `HomeViewPicker.swift`、`Shuji/AI/Purchases.swift`、伺服器次數 `server/src/limits.ts`、驗交易 `server/src/storekit.ts`。伺服器測試 145 個全過。
+> - 雲端看 run 51225679506（423b3d0，含另一個對話的四問改 4 天；前兩輪沒排到 Mac 就取消了），結果還沒看。截圖要看：`Paywall`、`Paywall-AI`、`Home-Views` 三組和 `Settings-General`。
+> - 彈出窗外原本編不過（兩個檔都叫 Fling.swift），畫面那個改名 `FlingView.swift`。
+> - 等多米：付費頁六句承諾逐字確認；App Store Connect 建 `org.domyweb.shuji.full` 定 NT$290；AI 同意頁那句「只記這台裝置今天用了幾次」跟新做法不合，部署前要改（`AIViews.swift` 的 `AIConsentPage`）；窗景跟捏捏史萊姆要不要這樣分開賣。
+> - 上架前查：伺服器 `allowSandbox` 預設收沙盒交易，TestFlight 的假購買也算完整版。
+> - 還沒做：農場裡畢業後那行小字，等 `work/farm-1223` 定了再加。
+
 > 2026-12-23：多米玩過網頁粗版說「爽，寫進 app」。「彈出窗外」寫進 app，在 `work/fling-1223`（從 `work/slime-home-1222` 開），沒併 main、沒出 TestFlight（下一版 26，出版先問）。
 >
 > - 規則與算式：`Shuji/Core/Fling.swift`（拉力、整段飛行、出門紀錄 `Outing`、明信片）、`Shuji/Core/HomeSpots.swift`（十扇窗五十個落腳處與句子，**編號進存檔，不准改不准刪**）。

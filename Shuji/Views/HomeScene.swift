@@ -144,7 +144,11 @@ struct HomeScene: View {
     var guests: [HomeGuest] = []
     /// 飛的時候撞到風鈴是哪一刻
     var bellHit: Date? = nil
+    /// 窗外還沒撿的東西、氣球停著沒（TripViews.swift）
+    var things: [HomeThing] = []
+    var balloon: Bool = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorScheme) private var scheme
 
     /// 窗台後緣在站的線上面多少、窗台多厚（後緣到前緣底）。前緣底正好接櫃面
     static let sillRise: CGFloat = 16 // domy-ignore: 插畫位置
@@ -207,6 +211,12 @@ struct HomeScene: View {
             Image("View-" + view.rawValue)
                 .resizable()
                 .frame(width: picture.width, height: picture.height)
+            ForEach(things) { thing in
+                let side: CGFloat = HomeThing.size * picture.width
+                KeepsakeImage(item: thing.item, side: side)
+                    .brightness(dim)
+                    .position(x: CGFloat(thing.spot.x) * picture.width, y: CGFloat(thing.spot.y) * picture.height - side / 2)
+            }
             ForEach(guests) { guest in
                 HomeGuestView(guest: guest, picture: picture.size, moving: moving)
                     .transition(.identity)
@@ -215,6 +225,9 @@ struct HomeScene: View {
         .frame(width: picture.width, height: picture.height, alignment: .topLeading)
         .offset(x: picture.minX - hole.minX, y: picture.minY - hole.minY)
         .frame(width: hole.width, height: hole.height, alignment: .topLeading)
+        .overlay(alignment: .topLeading) {
+            if balloon { parked(place.balloon(view, open: open), hole: hole) }
+        }
         .clipped()
         .overlay(alignment: .topTrailing) {
             // 窗夠高才掛風鈴，不然會打到牠
@@ -223,6 +236,22 @@ struct HomeScene: View {
         .frame(width: place.frame.width, height: place.frame.height)
         .overlay {
             Image("Home-Frame").resizable(capInsets: caps, resizingMode: .stretch)
+        }
+    }
+
+    /// 晚上窗外的東西暗一點
+    private var dim: Double { scheme == .dark ? -0.18 : 0 }
+
+    /// 停在窗外的氣球，慢慢浮
+    private func parked(_ at: CGRect, hole: CGRect) -> some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 20, paused: !moving || reduceMotion)) { timeline in
+            let t: Double = timeline.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 3600)
+            let bob: CGFloat = !moving || reduceMotion ? 0 : CGFloat(3 * sin(t * 2 * Double.pi / 5))
+            Image("Trip-balloon")
+                .resizable()
+                .frame(width: at.width, height: at.height)
+                .brightness(dim)
+                .offset(x: at.minX - hole.minX, y: at.minY - hole.minY + bob)
         }
     }
 

@@ -179,10 +179,12 @@ extension AppState {
     /// 寄出去的便當是哪幾天：出發之後餵過的，補記的不算。
     /// 滿兩個就停；隔了太久才餵的那一次也停（那次之後就回家）
     private func lunchDays(_ trip: Trip, today: DayKey) -> (days: [DayKey], done: Bool) {
-        let fed: [DayKey] = Set(records.filter {
-            $0.habit == trip.habit && $0.isActive && $0.kind == .done && $0.source != .backfill
-                && $0.day > trip.start && $0.day <= today
-        }.map(\.day)).sorted()
+        var days = Set<DayKey>()
+        for r in records where r.habit == trip.habit && r.isActive {
+            guard r.kind == .done, r.source != .backfill, r.day > trip.start, r.day <= today else { continue }
+            days.insert(r.day)
+        }
+        let fed: [DayKey] = days.sorted()
         var out: [DayKey] = []
         var last: DayKey = trip.start
         for d in fed {
@@ -254,11 +256,29 @@ extension AppState {
     }
 
     /// 氣球來了的話可以去哪；空的就是氣球沒來。outside 是這週窗外那一扇，已經在眼前的不列
-    func tripPlaces(today: DayKey, outside: HomeView) -> [HomeView] {
+    func tripPlaces(today: DayKey, outside: HomeView?) -> [HomeView] {
         guard currentTrip(today: today) == nil, keepsakes(today: today).count >= TripRule.least else { return [] }
         let home: DayKey? = trips.compactMap { tripHome($0, today: today) }.max()
         if let home, DayKey.days(from: home, to: today) < TripRule.rest { return [] }
         return TripRule.places.filter { $0 != outside && !untold($0, today: today).isEmpty }
+    }
+
+    /// 氣球是今天才來的：昨天還沒有。「氣球來了。」只在這一天說
+    func balloonCame(today: DayKey, outside: HomeView?) -> Bool {
+        !tripPlaces(today: today, outside: outside).isEmpty && tripPlaces(today: today.adding(-1), outside: nil).isEmpty
+    }
+
+    /// 停了太久、牠自己搭氣球回來的那天
+    func rodeHome(_ habitID: String, today: DayKey) -> Bool {
+        guard let trip = trips.last(where: { $0.habit == habitID }), tripHome(trip, today: today) == today else { return false }
+        let days: [DayKey] = lunchDays(trip, today: today).days
+        guard let last = days.last else { return false }
+        return DayKey.days(from: days.dropLast().last ?? trip.start, to: last) > TripRule.tooLong
+    }
+
+    /// 今天放進便當的那樣，窗台上先不擺
+    func packedToday(_ today: DayKey) -> Keepsake? {
+        currentTrip(today: today)?.packs.first { $0.day == today }?.item
     }
 
     /// 今天餵過了、便當還沒決定放什麼

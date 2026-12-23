@@ -78,6 +78,8 @@ struct RootView: View {
     /// 停在今天頁、沒推進第二層才問。這次打開問過了就排下次（Store.takeAsk）。
     /// 「新功能」頁開著就不問：一次只跳一個，這張留到下次打開
     private func presentAsk() {
+        // 便當還沒挑：挑好了 TodayStage 會再叫一次
+        if let id = store.state.habit?.id, store.state.lunchWaiting(id, today: store.today) { return }
         guard ask == nil, !store.postcardOpen, store.page == 1, store.route.isEmpty, UpdateNoticeSetup.notice.whatsNew == nil else { return }
         ask = store.takeAsk()
     }

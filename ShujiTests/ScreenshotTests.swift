@@ -729,6 +729,116 @@ final class ScreenshotTests: XCTestCase {
         try shoot("Postcards-All", store: s) { RootView() }
     }
 
+    // MARK: 帶東西出門（2026-12-23）
+
+    /// 手上有貝殼和大葉子；away 是幾天前出發的（nil 還沒去）
+    private func tripStore(fedToday: Bool, away: Int? = nil, packs: [Lunch] = []) throws -> Store {
+        let s: Store = try fedToday ? funFedToday(before: 12) : funStore(fed: 12, name: nil)
+        s.state.outings = [Outing(habit: ShotData.writeID, day: s.today.adding(-11), spot: "haibian.shell", seen: true),
+                           Outing(habit: ShotData.writeID, day: s.today.adding(-9), spot: "daotian.palm", seen: true)]
+        if let away {
+            s.state.trips = [Trip(habit: ShotData.writeID, start: s.today.adding(-away),
+                                  place: HomeView.jingyu.rawValue, packs: packs)]
+        }
+        return s
+    }
+
+    /// 還沒餵：氣球停在窗外左上，窗台兩邊各一樣東西
+    func testTripBalloon() throws {
+        for dark in [false, true] {
+            let s = try tripStore(fedToday: false)
+            XCTAssertFalse(s.tripPlaces.isEmpty)
+            try shoot(dark ? "Trip-Balloon-Dark" : "Trip-Balloon", store: s, dark: dark) { RootView() }
+        }
+    }
+
+    /// 餵過了：窗戶打開，氣球可以點
+    func testTripReady() throws {
+        try shoot("Trip-Ready", store: tripStore(fedToday: true)) { RootView() }
+    }
+
+    func testTripChoose() throws {
+        let s = try tripStore(fedToday: true)
+        try shoot("Trip-Choose", store: s, settle: 3) {
+            RootView().sheet(isPresented: .constant(true)) {
+                BalloonSheet(places: s.tripPlaces, chosen: .jingyu, onPick: { _ in }).environment(s)
+            }
+        }
+    }
+
+    /// 坐上氣球：靠過來、跳進去、飛走，各停一格
+    func testTripRide() throws {
+        let s = try tripStore(fedToday: true)
+        let look: SlimeLook = try XCTUnwrap(s.state.slimeProfile(ShotData.writeID, today: s.today)).look
+        let place: HomeWindow = try XCTUnwrap(HomeWindow.of(sky: 392, width: 402, open: true))
+        let spot: HomeSpot = try XCTUnwrap(HomeSpot.of(.baobing).last)
+        let size = CGSize(width: 180, height: SlimeView.height(look.kind, width: 180))
+        for (i, t) in [0.3, 0.8, 1.7].enumerated() {
+            try shoot("Trip-Ride-\(i + 1)", store: s, settle: 0.4) {
+                ZStack(alignment: .top) {
+                    HomeScene(view: .baobing, sky: 392, width: 402, moving: false, open: true)
+                    SlimeRideView(ride: SlimeRide(spot: spot, start: Date()), look: look, size: size, place: place,
+                                  from: place.balloon(.baobing, open: true), frozen: t)
+                }
+                .frame(width: 402)
+            }
+        }
+    }
+
+    /// 牠不在家、今天還沒做：墊布上立牌子
+    func testTripAway() throws {
+        try shoot("Trip-Away", store: tripStore(fedToday: false, away: 1)) { RootView() }
+    }
+
+    /// 餵完挑便當；挑好之後貝殼不在窗台上
+    func testTripLunch() throws {
+        for dark in [false, true] {
+            let s = try tripStore(fedToday: true, away: 1)
+            XCTAssertTrue(s.state.lunchWaiting(ShotData.writeID, today: s.today))
+            try shoot(dark ? "Trip-Lunch-Dark" : "Trip-Lunch", store: s, dark: dark) { RootView() }
+        }
+        let s = try tripStore(fedToday: true, away: 1)
+        s.packLunch(ShotData.writeID, .shell)
+        try shoot("Trip-Packed", store: s) { RootView() }
+    }
+
+    /// 遠門的明信片自己出來：第一張；到家那張多一隻海星
+    func testTripFarCards() throws {
+        let one = try tripStore(fedToday: false, away: 2, packs: [Lunch(day: ShotData.today.adding(-1), item: .shell)])
+        try shoot("Trip-Card", store: one, settle: 2.5) { RootView() }
+        XCTAssertNil(one.state.newFarCard(ShotData.writeID, today: one.today), "看過就記起來")
+        let home = try tripStore(fedToday: false, away: 3, packs: [Lunch(day: ShotData.today.adding(-2), item: .shell),
+                                                                 Lunch(day: ShotData.today.adding(-1), item: .leaf)])
+        XCTAssertFalse(home.state.isTraveling(ShotData.writeID, today: home.today))
+        try shoot("Trip-Card-Home", store: home, settle: 2.5) { RootView() }
+    }
+
+    /// 明信片頁最上面兩塊遠門；窗台擺滿十樣
+    func testTripCollection() throws {
+        let s = try tripStore(fedToday: false, away: 3, packs: [Lunch(day: ShotData.today.adding(-2), item: .shell),
+                                                              Lunch(day: ShotData.today.adding(-1), item: .leaf)])
+        s.route = [.postcards]
+        try shoot("Trip-Postcards", store: s) { RootView() }
+        try shoot("Trip-Shelf", store: s, settle: 0.4) {
+            ZStack(alignment: .top) {
+                HomeScene(view: .baobing, sky: 392, width: 402, moving: false)
+                KeepsakeShelf(items: Keepsake.allCases, sky: 392, width: 402)
+            }
+            .frame(width: 402)
+        }
+    }
+
+    /// 八扇有東西的窗
+    func testTripThings() throws {
+        let s = try funStore(fed: 12, name: nil)
+        for view in HomeView.allCases where !HomeThing.left(view, in: s.state).isEmpty {
+            try shoot("Things-\(view.rawValue)", store: s, settle: 0.4) {
+                HomeScene(view: view, sky: 392, width: 402, moving: false, open: true,
+                          things: HomeThing.left(view, in: s.state), balloon: true)
+            }
+        }
+    }
+
     // MARK: 完整版（2026-12-23）
 
     /// 付費頁，伺服器還沒接上的樣子：只列 5 隻和窗外風景。價格要看模擬器連不連得到 App Store

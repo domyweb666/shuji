@@ -63,6 +63,22 @@ final class TripTests: XCTestCase {
         XCTAssertEqual(s.tripPlaces(today: D, outside: .jingyu), [.shancheng])
     }
 
+    func testBalloonIsAnnouncedOnce() {
+        let s = ready()
+        XCTAssertFalse(s.balloonCame(today: D.adding(-2), outside: .haibian))
+        XCTAssertTrue(s.balloonCame(today: D.adding(-1), outside: .haibian), "第二樣東西到家那天")
+        XCTAssertFalse(s.balloonCame(today: D, outside: .haibian))
+    }
+
+    func testPackedThingLeavesTheSillForOneDay() {
+        var s = ready()
+        go(&s)
+        feed(&s, D.adding(1))
+        s.trips[0].packs = [Lunch(day: D.adding(1), item: .shell)]
+        XCTAssertEqual(s.packedToday(D.adding(1)), .shell)
+        XCTAssertNil(s.packedToday(D.adding(2)))
+    }
+
     // MARK: 一趟
 
     func testWholeTrip() {
@@ -88,6 +104,7 @@ final class TripTests: XCTestCase {
         XCTAssertTrue(s.isTraveling(id, today: two))
 
         XCTAssertFalse(s.isTraveling(id, today: home))
+        XCTAssertFalse(s.rodeHome(id, today: home), "照常回家不說順路")
         XCTAssertEqual(s.keepsakes(today: home), [.shell, .leaf, .star])
         let last = s.newFarCard(id, today: home)
         XCTAssertNil(last?.item, "沒挑就是只放地瓜")
@@ -131,6 +148,8 @@ final class TripTests: XCTestCase {
         feed(&s, back)
         XCTAssertFalse(s.isTraveling(id, today: back.adding(1)))
         XCTAssertTrue(s.keepsakes(today: back.adding(1)).contains(.star), "東西照樣帶回來")
+        XCTAssertTrue(s.rodeHome(id, today: back.adding(1)))
+        XCTAssertFalse(s.rodeHome(id, today: back.adding(2)), "只在到家那天說")
     }
 
     func testBackfillIsNotALunch() {
@@ -183,6 +202,20 @@ final class TripTests: XCTestCase {
         XCTAssertEqual(store.state.trips[0].packs, [])
         store.restore(records, far: far)
         XCTAssertEqual(store.state.trips[0].packs, [Lunch(day: store.today, item: .shell)])
+    }
+
+    /// 撤掉一個看過明信片的便當：補上來的那張還要跳
+    func testRemovingASeenLunchLetsTheNextCardShow() {
+        let zone = TimeZone(identifier: "Asia/Taipei")!
+        let now = Stamp.date("2026-11-26T04:00:00Z")!
+        let store = Store(now: { now }, timeZone: { zone }, fileURL: nil, backupDir: nil)
+        store.state = ready()
+        store.state.ensureSlimes()
+        go(&store.state, on: store.today.adding(-2))
+        store.state.trips[0].seen = 1
+        store.logToday()
+        store.undoToday()
+        XCTAssertEqual(store.state.trips[0].seen, 0)
     }
 
     func testStartNeedsFeedingAndUndoCancelsIt() {
