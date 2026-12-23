@@ -1,7 +1,7 @@
 import SwiftUI
 
 // Domy Design System 的 SwiftUI 版元件（照 domy-design/src/components 的規格）。
-// 套件目前只有 Swift 代號、沒有 Swift 元件，所以先在薯記本地組；之後第二款原生 App 也要用，再搬進套件。
+// 套件目前只有 Swift 代號、沒有 Swift 元件，所以先在習慣史萊姆本地組；之後第二款原生 App 也要用，再搬進套件。
 
 // MARK: 字級、陰影、按下效果
 

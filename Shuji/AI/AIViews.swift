@@ -104,7 +104,7 @@ final class AICall<O: Decodable> {
     }
 }
 
-// MARK: 第一次送去薯記的伺服器之前：說清楚資料去哪。送到自己的電腦不問（QC-0011）
+// MARK: 第一次送去習慣史萊姆的伺服器之前：說清楚資料去哪。送到自己的電腦不問（QC-0011）
 
 /// 同意頁的內容。在當時那張卡（或那一頁）裡換上來，不另外疊一張卡（第 3 項改法 4）
 struct AIConsentPage: View {
@@ -115,7 +115,7 @@ struct AIConsentPage: View {
         VStack(alignment: .leading, spacing: Sp.s4) {
             SheetTitle("先說清楚資料去哪")
             Card {
-                RowLabel(text: "送到薯記的伺服器，再交給 Anthropic 的 Claude", mini: "伺服器不存你寫的字，只記你用了幾次 AI。買過完整版的話，也會用購買紀錄確認")
+                RowLabel(text: "送到習慣史萊姆的伺服器，再交給 Anthropic 的 Claude", mini: "伺服器不存你寫的字，只記你用了幾次 AI。買過完整版的話，也會用購買紀錄確認")
                 RowSep()
                 RowLabel(text: "只送這一次需要的內容", mini: "例如你的習慣和剛寫的那幾句，不送整份紀錄")
                 RowSep()

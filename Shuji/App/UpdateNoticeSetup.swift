@@ -1,8 +1,8 @@
 import SwiftUI
 import VeggieKit
 
-/// 薯記接上更新提示（Shuji/UpdateNotice/）的地方：Bundle ID、存檔 key、薯記的顏色和字型、設定頁那一列和測試區。
-/// 更新提示那一包不碰薯記的型別，薯記的值都從這裡傳進去。新功能的內容在 App/WhatsNew.swift
+/// 習慣史萊姆接上更新提示（Shuji/UpdateNotice/）的地方：Bundle ID、存檔 key、習慣史萊姆的顏色和字型、設定頁那一列和測試區。
+/// 更新提示那一包不碰習慣史萊姆的型別，習慣史萊姆的值都從這裡傳進去。新功能的內容在 App/WhatsNew.swift
 @MainActor
 enum UpdateNoticeSetup {
     static let notice = UpdateNotice(

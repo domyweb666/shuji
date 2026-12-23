@@ -436,7 +436,7 @@ struct ExportSheet: View {
             SheetTitle("匯出備份")
             SheetNote("存成一個檔案，放到 iCloud 雲碟、傳給自己都可以。要還原時用「從備份還原」選這個檔，或把內容貼進去。")
             if let fileURL {
-                ShareLink(item: fileURL, preview: SharePreview("薯記備份", image: Image(systemName: "leaf"))) {
+                ShareLink(item: fileURL, preview: SharePreview("習慣史萊姆備份", image: Image(systemName: "leaf"))) {
                     Text("分享備份檔")
                         .domyType(Ty.headline)
                         .foregroundStyle(Theme.onAccent)
@@ -457,7 +457,7 @@ struct ExportSheet: View {
 
     private func prepare() {
         json = store.exportJSON()
-        let name = "薯記備份-\(store.today.string).json"
+        let name = "習慣史萊姆備份-\(store.today.string).json"
         let url = FileManager.default.temporaryDirectory.appendingPathComponent(name)
         if let data = json.data(using: .utf8), (try? data.write(to: url, options: .atomic)) != nil {
             fileURL = url

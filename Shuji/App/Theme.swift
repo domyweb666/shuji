@@ -38,7 +38,7 @@ enum Feel {
 }
 
 enum Theme {
-    /// 薯記的產品色：梅紫
+    /// 習慣史萊姆的產品色：梅紫
     static let brand = DomyTheme.plum
 
     static let canvas = brand.canvas

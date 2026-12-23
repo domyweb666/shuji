@@ -3,11 +3,11 @@ import UIKit
 import Observation
 import VeggieKit
 
-// 蔬菜家族共用的成就系統（2026-12-10 先放在薯記裡，規格見 docs/成就系統-共用規格.md）。
-// 這個檔只放資料：成就、進度、成就本（解鎖記錄、新拿到的、提示排隊），不碰薯記自己的型別和代號，
+// 蔬菜家族共用的成就系統（2026-12-10 先放在習慣史萊姆裡，規格見 docs/成就系統-共用規格.md）。
+// 這個檔只放資料：成就、進度、成就本（解鎖記錄、新拿到的、提示排隊），不碰習慣史萊姆自己的型別和代號，
 // 整檔搬進 VeggieKit 不用改內容（搬的時候把型別、init、方法加上 public）。
 // 畫面（貼紙、成就頁、詳情、拿到那一條）2026-12-13 改成照豆鍵的貼紙樣子，各 app 自己畫：
-// 薯記的在同資料夾的 Achievement*.swift 與 StickerArt.swift。
+// 習慣史萊姆的在同資料夾的 Achievement*.swift 與 StickerArt.swift。
 //
 // 各 app 只要做兩件事：
 // 1. 列出自己的成就（VeggieAchievement 陣列）

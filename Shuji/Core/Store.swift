@@ -160,12 +160,12 @@ final class Store {
         FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first
     }
 
-    /// 寫一份備份檔：薯記備份-<tag>-<日期>.json。回傳寫到哪，失敗回 nil。
+    /// 寫一份備份檔：習慣史萊姆備份-<tag>-<日期>.json。回傳寫到哪，失敗回 nil。
     @discardableResult
     func writeBackup(tag: String) -> URL? {
         guard let dir = backupDir, let data = try? JSONEncoder().encode(state) else { return nil }
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        let url = dir.appendingPathComponent("薯記備份-\(tag)-\(today.string).json")
+        let url = dir.appendingPathComponent("習慣史萊姆備份-\(tag)-\(today.string).json")
         guard (try? data.write(to: url, options: .atomic)) != nil else { return nil }
         return url
     }
@@ -474,10 +474,10 @@ final class Store {
             picked = open.first?.id ?? current
         }
         guard let id = picked, let h = state.growing.first(where: { $0.id == id }) else {
-            return "還沒開始養。先打開薯記養一個。"
+            return "還沒開始養。先打開習慣史萊姆養一個。"
         }
         let v = state.viewing(id)
-        if v.justDug != nil { return "牠剛畢業了。先打開薯記養下一個。" }
+        if v.justDug != nil { return "牠剛畢業了。先打開習慣史萊姆養下一個。" }
         if v.letgo != nil { return "放手測試中，照常做就好，不用記。" }
         if let log = v.log(on: t) {
             return log.t == .leave ? "今天跳過了。" : "今天已經餵過了。"

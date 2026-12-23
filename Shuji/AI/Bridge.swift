@@ -50,12 +50,12 @@ struct BridgeLink: Codable, Equatable {
 }
 
 /// 字要送去哪裡。送到自己的電腦不問：掃了那台電腦的 QR code 就是要用它（QC-0011，多米定）。
-/// 送到薯記的伺服器要先問，換了伺服器再問一次
+/// 送到習慣史萊姆的伺服器要先問，換了伺服器再問一次
 enum AIDestination: Equatable {
     case computer(name: String)
     case server(host: String)
 
-    /// 電腦優先，沒有才用薯記的伺服器
+    /// 電腦優先，沒有才用習慣史萊姆的伺服器
     static func pick(bridge: BridgeLink?, server: URL?) -> AIDestination? {
         if let bridge { return .computer(name: bridge.name) }
         if let server { return .server(host: server.host ?? server.absoluteString) }

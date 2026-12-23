@@ -40,7 +40,7 @@ struct PaywallSheet: View {
 
     var body: some View {
         SheetFrame(full: true, close: true) {
-            SheetTitle("薯記完整版")
+            SheetTitle("習慣史萊姆完整版")
             Text(FullPromise.once)
                 .domyType(Ty.subheadline)
                 .foregroundStyle(Theme.fg2)

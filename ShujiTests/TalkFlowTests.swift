@@ -217,7 +217,7 @@ final class TalkFlowTests: XCTestCase {
         for (scanned, want) in [(true, AIClient.notBridgeMessage), (false, AIClient.notBridgeLinkMessage)] {
             do {
                 _ = try await AIClient.shared.connect("https://example.com", scanned: scanned)
-                XCTFail("不是薯記的網址不能連")
+                XCTFail("不是習慣史萊姆的網址不能連")
             } catch let f as AIClient.Failure {
                 XCTAssertEqual(f.message, want)
             } catch {

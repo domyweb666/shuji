@@ -418,7 +418,7 @@ enum Copy {
             + GlanceCopy.ID.allCases.map { ($0.rawValue, GlanceCopy.table[$0] ?? "") }
     }
 
-    /// 07 用字規則的禁用詞（分析頁書 3-7＋薯記機制表 2-5）
+    /// 07 用字規則的禁用詞（分析頁書 3-7＋習慣史萊姆機制表 2-5）
     static let forbidden: [String] = [
         "只", "才", "僅", "竟然", "！", "!", "⚠", "💪", "🔥",
         "應該", "必須", "記得", "別再", "加油",

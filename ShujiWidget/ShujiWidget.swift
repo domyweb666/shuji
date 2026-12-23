@@ -85,7 +85,7 @@ struct ShujiWidgetView: View {
     var body: some View {
         switch family {
         case .accessoryInline:
-            Text("薯記 · " + statusText)
+            Text(statusText)
         case .accessoryRectangular:
             VStack(alignment: .leading, spacing: DomyTokens.Space.s1 / 2) {
                 if let s = snap, status != .empty {
@@ -182,7 +182,7 @@ struct ShujiWidgetView: View {
                         .lineLimit(family == .systemSmall ? 4 : 3)
                         .minimumScaleFactor(0.8)
                 } else {
-                    Text("打開薯記，養一個習慣。")
+                    Text("打開習慣史萊姆，養一個習慣。")
                         .font(Ty.subheadline.font)
                         .foregroundStyle(DomyTokens.Neutral.textPrimary)
                 }
@@ -211,7 +211,7 @@ struct ShujiWidget: Widget {
                     DomyTokens.Neutral.surface
                 }
         }
-        .configurationDisplayName("薯記")
+        .configurationDisplayName("習慣史萊姆")
         .description("我的習慣，和今天餵了沒。餵一顆還是要進 app 按住。")
         .supportedFamilies([.systemSmall, .systemMedium, .accessoryRectangular, .accessoryInline])
     }

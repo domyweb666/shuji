@@ -2,7 +2,7 @@
   "name": "shuji-limrun-walkthrough",
   "private": true,
   "type": "module",
-  "description": "在 Limrun 雲端 iPhone 模擬器走一遍薯記 iOS 版的主流程並截圖",
+  "description": "在 Limrun 雲端 iPhone 模擬器走一遍習慣史萊姆 iOS 版的主流程並截圖",
   "scripts": {
     "test": "node test.mjs"
   },

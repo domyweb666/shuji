@@ -5,7 +5,7 @@ import SwiftUI
 //
 // 搬到別款 app：
 // 1. 整個 UpdateNotice/ 複製過去，只放主 app 的 target（不要放進小工具、鍵盤這類擴充）。
-// 2. 照薯記的 App/UpdateNoticeSetup.swift 寫一份接線（設定、顏色字型、設定頁那一列、測試區），照 App/WhatsNew.swift 寫一份新功能內容。
+// 2. 照習慣史萊姆的 App/UpdateNoticeSetup.swift 寫一份接線（設定、顏色字型、設定頁那一列、測試區），照 App/WhatsNew.swift 寫一份新功能內容。
 // 3. 根畫面掛 .modifier(UpdateNoticeHost(...))；打開 app 時先叫 opened(...)，再叫 await checkOnLaunch()。
 //    跑測試、假資料模式不要叫這兩個。
 
@@ -16,7 +16,7 @@ struct UpdateNoticeConfig {
     let country: String
     /// App Store 上的數字 ID：只有「模擬有新版本」用，真的查到時用 Apple 回的。還沒上架就給空字串，測試鈕改開 App Store 首頁
     let storeID: String
-    /// app 顯示名，例如 薯記
+    /// app 顯示名，例如 習慣史萊姆
     let appName: String
     /// 執行中這一版的 CFBundleShortVersionString；讀不到時是空字串，什麼都不會跳
     let version: String
@@ -68,7 +68,7 @@ struct UpdateNoticeStyle {
     let bodyFont: Font
     /// 右上 ✕
     let iconFont: Font
-    /// 提示卡從哪一邊出來：畫面下半是主要操作的 app（薯記的地瓜要按住）放上面，其他放下面
+    /// 提示卡從哪一邊出來：畫面下半是主要操作的 app（習慣史萊姆的地瓜要按住）放上面，其他放下面
     let edge: VerticalEdge
     /// 提示卡離那一邊（安全區）多遠：讓開 app 自己浮在那裡的按鈕、頁點
     let edgeGap: CGFloat

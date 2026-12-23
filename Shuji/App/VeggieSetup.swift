@@ -5,7 +5,7 @@ import VeggieKit
 
 extension VeggieConfig {
     static let shuji = VeggieConfig(
-        name: "薯記",
+        name: "習慣史萊姆",
         slug: "shuji",
         tagline: "把一個習慣接到每天的固定瞬間",
         // 填了 Apple ID 才有評分、分享

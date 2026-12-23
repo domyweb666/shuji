@@ -5,7 +5,7 @@ import Observation
 
 /// AI 用戶端。兩條路，電腦優先：
 /// - 電腦的 Claude：連了 server/bridge 就走這條，不做 App Attest（Bridge.swift）。
-/// - 薯記的中繼伺服器：金鑰不在 app 裡，app 只跟自己的伺服器說話，伺服器才去叫 Claude。
+/// - 習慣史萊姆的中繼伺服器：金鑰不在 app 裡，app 只跟自己的伺服器說話，伺服器才去叫 Claude。
 /// - 這台裝置第一次用時跟伺服器做一次 App Attest 註冊；之後每個請求都帶 assertion，簽的是整個 body。
 /// - 模擬器沒有 App Attest：Debug 建置可以在設定頁測試區貼開發用通行碼。
 /// - 任何失敗都回一句給人看的話，畫面接著回到手動流程。手動流程永遠可用。
@@ -27,15 +27,15 @@ final class AIClient {
         var needsFull = false
     }
 
-    // 錯誤分三句（第 6 項改法 7）：沒網路、AI 想不出來、這不是薯記的網址
+    // 錯誤分三句（第 6 項改法 7）：沒網路、AI 想不出來、這不是習慣史萊姆的網址
     static let fallbackMessage = "現在想不出來，你先自己填，等一下再試。"
     static let offlineMessage = "現在沒網路，你先自己填，等一下再試。"
-    static let unreachableMessage = "連不到電腦。看看電腦那頭有沒有開、是不是同一個 Wi-Fi、iPhone 設定裡薯記的「區域網路」有沒有打開。"
+    static let unreachableMessage = "連不到電腦。看看電腦那頭有沒有開、是不是同一個 Wi-Fi、iPhone 設定裡習慣史萊姆的「區域網路」有沒有打開。"
     /// 電腦重開過：畫面旁邊直接給「重新掃描」，不叫人去設定（1-15）
     static let rescanMessage = "電腦重開過，密碼換了。"
     static let needsFullMessage = "這個要完整版才能用。"
-    static let notBridgeMessage = "這不是薯記的 QR code。"
-    static let notBridgeLinkMessage = "這不是薯記的網址。"
+    static let notBridgeMessage = "這不是習慣史萊姆的 QR code。"
+    static let notBridgeLinkMessage = "這不是習慣史萊姆的網址。"
 
     /// 手機自己沒網路的那幾種
     private static let offlineCodes: [URLError.Code] = [
@@ -73,7 +73,7 @@ final class AIClient {
         return URL(string: s)
     }
 
-    /// 薯記的伺服器能不能用
+    /// 習慣史萊姆的伺服器能不能用
     var serverReady: Bool {
         guard baseURL != nil else { return false }
         return DCAppAttestService.shared.isSupported || devToken != nil

@@ -53,7 +53,7 @@ enum CheckNotification {
         for p in plan(state: state, today: t, now: now) {
             let comps = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: p.date)
             let content = UNMutableNotificationContent()
-            content.title = "薯記"
+            content.title = "習慣史萊姆"
             content.body = p.body
             content.sound = .default
             let trigger = UNCalendarNotificationTrigger(dateMatching: comps, repeats: false)

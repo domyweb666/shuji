@@ -456,7 +456,7 @@ final class StoreTests: XCTestCase {
         let s = makeStore(backupDir: dir)
         s.state = AppState.demo(today: T)
         s.dig()
-        let url = dir.appendingPathComponent("薯記備份-畢業-2026-11-07.json")
+        let url = dir.appendingPathComponent("習慣史萊姆備份-畢業-2026-11-07.json")
         XCTAssertTrue(FileManager.default.fileExists(atPath: url.path))
         let saved = try JSONDecoder().decode(AppState.self, from: Data(contentsOf: url))
         XCTAssertEqual(saved.logs.count, 38, "備份是挖之前的狀態")
@@ -630,7 +630,7 @@ final class StoreTests: XCTestCase {
 
     func testShortcutReplies() {
         let s = makeStore()
-        XCTAssertEqual(s.shortcutLog(), "還沒開始養。先打開薯記養一個。")
+        XCTAssertEqual(s.shortcutLog(), "還沒開始養。先打開習慣史萊姆養一個。")
         s.plant(floor: "打開檔案寫一句", trigger: "起床喝完第一杯水")
         XCTAssertEqual(s.shortcutLog(), "餵好了。打開檔案寫一句，第 1 顆。")
         XCTAssertEqual(s.state.log(on: T)?.t, .done)
