@@ -41,16 +41,42 @@ enum Theme {
     /// 習慣史萊姆的產品色：梅紫
     static let brand = DomyTheme.plum
 
-    static let canvas = brand.canvas
-    static let surface = DomyTokens.Neutral.surface
-    static let surfaceMuted = DomyTokens.Neutral.surfaceMuted
-    static let separator = DomyTokens.Neutral.separator
-    static let fieldBorder = DomyTokens.Neutral.fieldBorder
-    static let fg = DomyTokens.Neutral.textPrimary
-    static let fg2 = DomyTokens.Neutral.textSecondary
-    static let fg3 = DomyTokens.Neutral.textTertiary
-    static let disabled = DomyTokens.Neutral.textDisabled
-    static let danger = DomyTokens.Neutral.destructive
+    // MARK: 牠的家（介面重新規劃 2026-12-23，docs/介面重新規劃-規格.md 第二節）
+    // 整個 app 只有三種材質：牆、木頭（Home-Front／Home-Sill 圖）、紙。對比用程式算過，寫在每個色後面。
+
+    /// 牆：每一頁的底。值跟 homeWall(_:) 同一組，跟窗框圖是同一面牆
+    static let wall = Color(domyLight: 0xF2E7DC, domyDark: 0x3B394A)
+    /// 紙：卡片、膠囊、木櫃上的按鈕。比牆亮一階（淺 1.17:1、深 1.19:1）
+    static let paper = Color(domyLight: 0xFFFAF3, domyDark: 0x474455)
+    /// 線：卡內分隔線、分段控制的底。淺深都比牆暗
+    static let line = Color(domyLight: 0xE6D8C6, domyDark: 0x2C2A37)
+    /// 凹：紙上的次要按鈕底、進度條底、鎖住的東西。放在牆上幾乎看不出來（1.04:1），牆上的次要底用紙
+    static let sunk = Color(domyLight: 0xEFE3D3, domyDark: 0x32303E)
+    /// 主字：淺色對牆 12.94、對紙 15.17；深色對牆 9.77、對紙 8.21
+    static let ink = Color(domyLight: 0x2A211C, domyDark: 0xF6EEE4)
+    /// 次字：淺色對牆 5.41、對紙 6.35、對凹 5.21；深色對牆 6.98、對紙 5.86
+    static let sub = Color(domyLight: 0x6A5A4E, domyDark: 0xD6CABE)
+    /// 更淡的字：淺色對紙 4.73，對牆只有 4.03（牆上只給圖示、箭頭用，字用 sub）；深色對牆 5.53、對紙 4.64
+    static let faint = Color(domyLight: 0x7D6E61, domyDark: 0xC0B4A8)
+    /// 木櫃上的字與圖示（淺深同色）：對 Home-Front 白天 5.4 以上、夜晚 9.0 以上
+    static let cream = hex(0xFFF3E2)
+
+    /// 主要按鈕、長按鈕、木櫃上的膠囊的高（規格第二節；套件的 Sz.button 是 52）
+    static let mainButton: CGFloat = 60 // domy-ignore: 套件沒有這個代號
+
+    // 舊代號全部指到牠的家那一組：用舊代號的畫面不用改就會跟著換
+    static let canvas = wall
+    static let surface = paper
+    static let surfaceMuted = sunk
+    static let separator = line
+    static let fieldBorder = line
+    static let fg = ink
+    static let fg2 = sub
+    static let fg3 = faint
+    /// 停用的字與圖示：淺色對紙 3.67、對牆 3.13；深色對紙 3.35、對牆 3.99（只過 3:1，要人讀的字用 sub）
+    static let disabled = Color(domyLight: 0x8F8073, domyDark: 0x9D97AC)
+    /// 危險字：套件的紅在牆上只有 4.39、深色紙上 3.38，各調一階。淺色對牆 4.71、對紙 5.52；深色對牆 5.61、對紙 4.72
+    static let danger = Color(domyLight: 0xBC342A, domyDark: 0xFF9D93)
     static let dangerSoft = DomyTokens.Neutral.destructiveSoft
     static let shadow = DomyTokens.Neutral.shadow
 
@@ -71,12 +97,12 @@ enum Theme {
 
     // MARK: 彈出卡與輸入框（Domy 1.1.0 沒有這幾個代號，先放這裡）
 
-    /// 彈出卡的卡底：淺色畫布 #F5F5F7、深色 #1C1C1E（深色跟後面的黑畫布分得出來）
-    static let sheetBackground = Color(domyLight: 0xF5F5F7, domyDark: 0x1C1C1E)
-    /// 彈出卡裡的格子（白卡、理由格）：淺色白、深色 #2C2C2E（比卡底再亮一階）
-    static let sheetInner = Color(domyLight: 0xFFFFFF, domyDark: 0x2C2C2E)
-    /// 輸入框的邊：淺 #8E8E93（對白 3.26:1）、深 #8D8D93（對 #1C1C1E 5.16:1）
-    static let inputBorder = Color(domyLight: 0x8E8E93, domyDark: 0x8D8D93)
+    /// 彈出卡的卡底：牆（2026-12-23 起跟頁底同一面牆）
+    static let sheetBackground = wall
+    /// 彈出卡裡的格子（卡、理由格）：紙
+    static let sheetInner = paper
+    /// 輸入框的邊：淺 #8F8073（對紙 3.67、對牆 3.13）、深 #A39DB2（對紙 3.60、對牆 4.29）
+    static let inputBorder = Color(domyLight: 0x8F8073, domyDark: 0xA39DB2)
 
     // MARK: 插畫色（Garden）開始
     // tools/check-ui-tokens.mjs 檢查：從這行到「插畫色（Garden）結束」不准引用介面的梅紫代號
@@ -185,7 +211,8 @@ enum Theme {
 
     static func farm(_ scheme: ColorScheme) -> Farm { scheme == .dark ? farmDark : farmLight }
 
-    /// 今天頁的牆（HomeScene）：跟窗框圖同一面牆。夜晚壓得夠暗，白字才讀得清楚
+    /// 今天頁的牆（HomeScene）：跟窗框圖同一面牆。夜晚壓得夠暗，白字才讀得清楚。
+    /// 值跟上面的 wall 同一組；新程式用 Theme.wall，這個留給手上有 scheme 的插畫檔
     static func homeWall(_ scheme: ColorScheme) -> Color { scheme == .dark ? hex(0x3B394A) : hex(0xF2E7DC) }
 
     // MARK: 插畫色（Garden）結束

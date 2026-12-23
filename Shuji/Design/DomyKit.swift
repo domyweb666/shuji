@@ -15,7 +15,7 @@ extension View {
         shadow(color: Theme.shadow.opacity(e.opacity), radius: e.radius, x: 0, y: e.y)
     }
 
-    /// 輸入框外觀：標籤放框外，框是白底細邊；正在打字變產品色，出錯變紅
+    /// 輸入框外觀：標籤放框外，框是紙底細邊；正在打字變產品色，出錯變紅
     func domyField(focused: Bool = false, error: Bool = false) -> some View {
         let shape = RoundedRectangle(cornerRadius: Rd.md, style: .continuous)
         let border = error ? Theme.danger : (focused ? Theme.accent : Theme.inputBorder)
@@ -44,7 +44,7 @@ struct DomyPressStyle: ButtonStyle {
     }
 }
 
-/// 列按下去整列變淡灰
+/// 列按下去整列變凹色（列都在紙卡上）
 struct DomyRowPressStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
@@ -57,9 +57,12 @@ struct DomyRowPressStyle: ButtonStyle {
 
 /// 一個畫面最多一顆 primary。危險操作用 destructive，不用產品色。
 /// 停用時請換字（例：「四題都點一下才能記」），不要只靠顏色變淡。
+/// 大小：large 高 60（一頁的主要動作，規格第二節）、regular 高 52、compact 高 36（可點 44）。
+/// 次要鈕與停用鈕的底：放在牆上是紙、放在紙卡上是凹（看 domyOnPaper）。
+/// 木櫃上不要用 primary（梅紫壓在木頭上看不清楚），用 HomeKit 的 PaperButton。
 struct DomyButton: View {
     enum Variant { case primary, secondary, plain, quiet, destructive }
-    enum Size { case regular, compact }
+    enum Size { case large, regular, compact }
 
     var title: String
     var variant: Variant
@@ -67,13 +70,14 @@ struct DomyButton: View {
     var fullWidth: Bool
     var disabled: Bool
     var action: () -> Void
+    @Environment(\.domyOnPaper) private var onPaper
 
     init(_ title: String, variant: Variant = .primary, size: Size = .regular,
          fullWidth: Bool? = nil, disabled: Bool = false, action: @escaping () -> Void) {
         self.title = title
         self.variant = variant
         self.size = size
-        self.fullWidth = fullWidth ?? (size == .regular && variant != .plain && variant != .quiet)
+        self.fullWidth = fullWidth ?? (size != .compact && variant != .plain && variant != .quiet)
         self.disabled = disabled
         self.action = action
     }
@@ -81,11 +85,13 @@ struct DomyButton: View {
     private var isText: Bool { variant == .plain || variant == .quiet }
 
     private var colors: (bg: Color, fg: Color) {
-        // 停用的字用 fg2（對停用底 4.79:1／5.43:1），停用鈕上寫的是要人照做的話，要讀得清楚
-        if disabled { return (isText ? .clear : Theme.surfaceMuted, Theme.fg2) }
+        // 牆上的次要底用紙，紙卡上的用凹
+        let quietFill: Color = onPaper ? Theme.sunk : Theme.paper
+        // 停用的字用 fg2（對紙 6.35／5.86、對凹 5.21／8.02），停用鈕上寫的是要人照做的話，要讀得清楚
+        if disabled { return (isText ? .clear : quietFill, Theme.fg2) }
         switch variant {
         case .primary: return (Theme.accent, Theme.onAccent)
-        case .secondary: return (Theme.surfaceMuted, Theme.fg)
+        case .secondary: return (quietFill, Theme.fg)
         case .plain: return (.clear, Theme.strong)
         case .quiet: return (.clear, Theme.fg2)
         case .destructive: return (Theme.dangerSoft, Theme.danger)
@@ -102,7 +108,7 @@ struct DomyButton: View {
     @ViewBuilder
     private var label: some View {
         let c = colors
-        let height = size == .compact ? Sz.buttonCompact : Sz.button
+        let height: CGFloat = size == .compact ? Sz.buttonCompact : (size == .large ? Theme.mainButton : Sz.button)
         if isText {
             // 文字按鈕可以換行（長句提示），可點範圍至少 44
             Text(title)
@@ -129,14 +135,14 @@ struct DomyButton: View {
     }
 }
 
-/// 頂列圓鈕：白圓 44×44、圖示 17pt、可點 44。全 app 只有這一種。
+/// 頂列圓鈕：紙色圓 44×44、圖示 17pt、可點 44。全 app 只有這一種。
 /// 上一步一律 `RoundIconButton("chevron.left", label: "上一步")`；關掉用 "xmark"。
-/// 在彈出卡裡白圓換成卡內格子色（深色 #2C2C2E），不然深色時圓會跟卡底同色。
+/// 放在紙卡上時圓換成凹色，不然會跟卡底同色。
 struct RoundIconButton: View {
     var systemName: String
     var label: String
     var action: () -> Void
-    @Environment(\.domyInSheet) private var inSheet
+    @Environment(\.domyOnPaper) private var onPaper
 
     init(_ systemName: String, label: String, action: @escaping () -> Void) {
         self.systemName = systemName
@@ -151,7 +157,7 @@ struct RoundIconButton: View {
                 .foregroundStyle(systemName == "xmark" ? Theme.fg2 : Theme.fg)
                 .dynamicTypeSize(...DynamicTypeSize.xxLarge)
                 .frame(width: Sz.iconButton, height: Sz.iconButton)
-                .background(inSheet ? Theme.sheetInner : Theme.surface, in: Circle())
+                .background(onPaper ? Theme.sunk : Theme.paper, in: Circle())
                 .contentShape(Circle())
         }
         .buttonStyle(DomyPressStyle())
@@ -167,10 +173,24 @@ private struct DomyInSheetKey: EnvironmentKey {
 }
 
 extension EnvironmentValues {
-    /// 是不是在彈出卡裡（SheetFrame、.fullSheet() 會設成 true）。卡裡的白卡、格子、圓鈕改用 Theme.sheetInner
+    /// 是不是在彈出卡裡（SheetFrame、.fullSheet() 會設成 true）。
+    /// 2026-12-23 起卡底跟頁底同一面牆、卡內格子跟卡片同一種紙，顏色不用再看這個；留著給版面判斷用
     var domyInSheet: Bool {
         get { self[DomyInSheetKey.self] }
         set { self[DomyInSheetKey.self] = newValue }
+    }
+}
+
+private struct DomyOnPaperKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    /// 是不是放在紙上（Card、.paperCard() 會設成 true；整張彈出卡是紙底的自己設）。
+    /// 次要按鈕、籤、圓鈕的底：牆上用紙 Theme.paper，紙上用凹 Theme.sunk
+    var domyOnPaper: Bool {
+        get { self[DomyOnPaperKey.self] }
+        set { self[DomyOnPaperKey.self] = newValue }
     }
 }
 
@@ -179,14 +199,14 @@ private struct DomyBottomInsetKey: EnvironmentKey {
 }
 
 extension EnvironmentValues {
-    /// 捲動內容底部要留多少（有懸浮分頁列的頁面由 RootView 設成 Theme.tabBarClearance）
+    /// 捲動內容底部要留多少（三個分頁頁由 RootView 設成 PageTabs.clearance 加手勢條那一段）
     var domyBottomInset: CGFloat {
         get { self[DomyBottomInsetKey.self] }
         set { self[DomyBottomInsetKey.self] = newValue }
     }
 }
 
-/// 畫面外框：畫布色、左右 20 邊距、大標題、區塊之間 24
+/// 畫面外框：牆色頁底、左右 20 邊距、大標題（頂端離安全區 40）、區塊之間 24
 struct DomyScreen<Trailing: View, Content: View>: View {
     var title: String?
     var sub: String?
@@ -218,7 +238,7 @@ struct DomyScreen<Trailing: View, Content: View>: View {
             .frame(maxWidth: .infinity)
         }
         .scrollDismissesKeyboard(.interactively)
-        .background(Theme.canvas)
+        .wallPage()
     }
 }
 
@@ -270,7 +290,7 @@ extension DomyHeader where Trailing == EmptyView {
 
 // MARK: 分組
 
-/// 分組：標題＋一張白卡＋卡下的說明。相關的列放進同一個 Section，不要每列各包一張卡。
+/// 分組：標題＋一張紙卡＋卡下的說明。相關的列放進同一個 Section，不要每列各包一張卡。
 struct DomySection<Content: View>: View {
     var title: String? = nil
     var footer: String? = nil
@@ -356,28 +376,32 @@ struct DomyStat: Identifiable {
     var id: String { label }
 }
 
-/// 2 欄統計數字，Tint 淡底。數字用 Title 1，單位縮一級
+/// 統計數字，一張紙卡（卡內距 16）。預設一列 2 格；紀錄頁、畢業頁的三個數字給 columns: 3。
+/// 數字用 Title 1，單位縮一級
 struct DomyStatGrid: View {
     var items: [DomyStat]
+    /// 一列幾格
+    var columns: Int = 2
+
+    private var perRow: Int { max(1, columns) }
 
     private var rows: [[DomyStat]] {
-        stride(from: 0, to: items.count, by: 2).map { Array(items[$0..<min($0 + 2, items.count)]) }
+        stride(from: 0, to: items.count, by: perRow).map { Array(items[$0..<min($0 + perRow, items.count)]) }
     }
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: Rd.xl, style: .continuous)
         VStack(alignment: .leading, spacing: Sp.s4) {
             ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
-                HStack(alignment: .top, spacing: Sp.s2) {
+                HStack(alignment: .top, spacing: Sp.s3) {
                     ForEach(row) { cell($0) }
-                    if row.count == 1 { Color.clear.frame(maxWidth: .infinity, maxHeight: 0) } // domy-ignore: 單數格補空位
+                    ForEach(row.count..<perRow, id: \.self) { _ in Color.clear.frame(maxWidth: .infinity, maxHeight: 0) } // domy-ignore: 最後一列沒滿的補空位
                 }
             }
         }
-        .padding(Sp.s5)
+        .padding(Sp.s4)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Theme.tint, in: shape)
-        .overlay(shape.strokeBorder(Theme.soft, lineWidth: Sz.hairline))
+        .background(Theme.paper, in: shape)
     }
 
     private func cell(_ it: DomyStat) -> some View {
@@ -400,6 +424,7 @@ struct DomyStatGrid: View {
 /// 一行就講完的摘要
 struct DomyInfoStrip: View {
     var text: String
+    @Environment(\.domyOnPaper) private var onPaper
 
     var body: some View {
         Text(text)
@@ -408,7 +433,7 @@ struct DomyInfoStrip: View {
             .multilineTextAlignment(.center)
             .padding(.vertical, Sp.s2)
             .padding(.horizontal, Sp.s4)
-            .background(Theme.surfaceMuted, in: RoundedRectangle(cornerRadius: Rd.md, style: .continuous))
+            .background(onPaper ? Theme.sunk : Theme.paper, in: RoundedRectangle(cornerRadius: Rd.md, style: .continuous))
             .frame(maxWidth: .infinity)
     }
 }
@@ -449,7 +474,8 @@ struct DomyEmptyState: View {
 
 // MARK: 分頁列
 
-/// 懸浮膠囊分頁列。選中的那格：淡產品色底＋深產品色字＋實心圖示
+/// 懸浮膠囊分頁列。選中的那格：淡產品色底＋深產品色字＋實心圖示。
+/// 2026-12-23 起沒有畫面在用：三個分頁改用 HomeKit 的 PageTabs（紙色膠囊、只有字）
 struct DomyTabBar: View {
     struct Item {
         let title: String
@@ -504,6 +530,7 @@ struct ScalePicker: View {
     var title: String
     @Binding var selection: Int
     var range: ClosedRange<Int> = 1...7
+    @Environment(\.domyOnPaper) private var onPaper
 
     var body: some View {
         HStack(spacing: Sp.s1) {
@@ -519,7 +546,7 @@ struct ScalePicker: View {
                         .foregroundStyle(on ? Theme.onAccent : Theme.fg)
                         .frame(maxWidth: .infinity)
                         .frame(height: Sz.buttonCompact)
-                        .background(on ? Theme.accent : Theme.surfaceMuted, in: Capsule())
+                        .background(on ? Theme.accent : (onPaper ? Theme.sunk : Theme.paper), in: Capsule())
                         .frame(minHeight: Sz.touch)
                         .contentShape(Rectangle())
                 }

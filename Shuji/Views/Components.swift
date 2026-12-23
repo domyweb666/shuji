@@ -2,17 +2,19 @@ import SwiftUI
 
 // 習慣史萊姆自己的小零件，全部用 Domy 代號組（Theme、Sp、Ty、Sz、Rd）。
 
-/// 白卡：圓角 20，列之間用 RowSep 分開。放在彈出卡裡時改用卡內格子色（深色 #2C2C2E）
+/// 紙卡：紙色底、圓角 20，裡面放一列一列的東西（列自己有左右 16 的內距），列之間用 RowSep 分開。
+/// 頁面上、彈出卡裡都是同一種紙。裡面不是列、要整塊留 16 內距的，用 CardBody 或 HomeKit 的 .paperCard()
 struct Card<Content: View>: View {
     @ViewBuilder var content: Content
-    @Environment(\.domyInSheet) private var inSheet
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: Rd.xl, style: .continuous)
         VStack(spacing: 0) { content }
             .frame(maxWidth: .infinity)
-            .background(inSheet ? Theme.sheetInner : Theme.surface, in: shape)
+            .background(Theme.paper, in: shape)
             .clipShape(shape)
+            // 卡裡的次要按鈕、籤、圓鈕改用凹色，才不會跟紙同色
+            .environment(\.domyOnPaper, true)
     }
 }
 
@@ -29,11 +31,11 @@ struct CardBody<Content: View>: View {
     }
 }
 
-/// 列與列之間 1pt 分隔線，左右各縮 16
+/// 列與列之間 1pt 分隔線（線色 Theme.line），左右各縮 16
 struct RowSep: View {
     var body: some View {
         Rectangle()
-            .fill(Theme.separator)
+            .fill(Theme.line)
             .frame(height: Sz.hairline)
             .padding(.horizontal, Sp.s4)
     }
@@ -73,7 +75,7 @@ struct RowLabel: View {
     }
 }
 
-/// 可以點的列。tone 決定字色：一般、產品色動作、危險
+/// 紙卡裡可以點的列：列高至少 52、右邊箭頭、按下去變凹色。tone 決定字色：一般、產品色動作、危險
 struct RowButton: View {
     enum Tone { case normal, action, danger }
 
@@ -85,7 +87,7 @@ struct RowButton: View {
     var action: () -> Void
 
     private var color: Color {
-        // 停用的字用 fg2，讀得清楚（disabled 灰對白只有 3.26:1）
+        // 停用的字用 fg2，讀得清楚（disabled 對紙只有 3.67:1）
         if disabled { return Theme.fg2 }
         switch tone {
         case .normal: return Theme.fg
@@ -110,7 +112,7 @@ struct RowButton: View {
                         .monospacedDigit()
                 }
                 if chevron {
-                    // fg3 只留給列尾箭頭這種裝飾
+                    // fg3（faint）在紙上當箭頭；牆上的字不要用它（對牆 4.03:1）
                     Image(systemName: "chevron.right")
                         .font(Ty.footnote.font.weight(.semibold))
                         .foregroundStyle(Theme.fg3)
@@ -140,7 +142,7 @@ struct SectionTitle: View {
     }
 }
 
-/// 卡片下面的灰色說明
+/// 卡片下面的說明（次字）
 struct Foot: View {
     var text: String
     init(_ text: String) { self.text = text }
@@ -170,7 +172,7 @@ struct Chip: View {
     }
 }
 
-/// 卡片裡的小灰標題（例：「開關」「你說這是為了」）
+/// 卡片裡的小標題，次字（例：「開關」「你說這是為了」）
 struct Eyebrow: View {
     var text: String
     init(_ text: String) { self.text = text }
@@ -224,7 +226,7 @@ struct WarnBox<Content: View>: View {
     }
 }
 
-/// 開關句卡片：如果〔開關〕，我就〔最小一步〕。整個 app 的主角，用產品色淡底
+/// 開關句卡片：如果〔開關〕，我就〔最小一步〕。紙卡（2026-12-23 起不用梅紫淡底，梅紫只留給按鈕與選到的那一項）
 struct SwitchCard: View {
     var trigger: String
     var floor: String
@@ -240,21 +242,21 @@ struct SwitchCard: View {
                 .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(Sp.s5)
-        .background(Theme.tint, in: shape)
-        .overlay(shape.strokeBorder(Theme.soft, lineWidth: Sz.hairline))
+        .padding(Sp.s4)
+        .background(Theme.paper, in: shape)
         .opacity(dim ? DomyTokens.Motion.pressedOpacity : 1)
         .accessibilityElement(children: .combine)
     }
 }
 
-/// 一排可換行的小籤。accent：產品色（AI 候選、排隊中），否則中性灰
+/// 一排可換行的小籤。accent：產品色（AI 候選、排隊中），否則中性（牆上是紙、紙卡上是凹）
 /// 籤看起來 34 高，可點補到 44；左右隔 8，上下兩列的籤看起來隔 12
 struct ChipFlow: View {
     var items: [String]
     var accent: Bool = false
     var selected: String? = nil
     var pick: (String) -> Void
+    @Environment(\.domyOnPaper) private var onPaper
 
     /// 每列可點範圍 44、籤 34，上下各多 5；列距再給 2，兩列的籤看起來就隔 12
     static let rowSpacing = Sp.s3 - (Sz.touch - Sz.pickerHeight)
@@ -270,7 +272,7 @@ struct ChipFlow: View {
                         .foregroundStyle(on ? Theme.onAccent : (accent ? Theme.strong : Theme.fg))
                         .padding(.horizontal, Sp.s3)
                         .frame(minHeight: Sz.pickerHeight)
-                        .background(on ? Theme.accent : (accent ? Theme.soft : Theme.surfaceMuted), in: Capsule())
+                        .background(on ? Theme.accent : (accent ? Theme.soft : (onPaper ? Theme.sunk : Theme.paper)), in: Capsule())
                         .frame(minHeight: Sz.touch)
                         .contentShape(Rectangle())
                 }
@@ -363,9 +365,9 @@ struct SproutBadge: View {
     }
 }
 
-/// 提示條（03 第 1 項改法 1）：跟懸浮分頁列一樣寬、高 44 的白膠囊。
+/// 提示條（03 第 1 項改法 1）：寬 300、高 44 的紙色膠囊。
 /// 左邊圖示交代剛做了什麼，中間一句過去式，右邊最多一顆文字鈕（可點 44×44）。
-/// 擺在哪由 RootView 管（底邊離分頁列 8）；停多久、讀屏念不念由 Store 管。
+/// 擺在哪由 RootView 管（底邊離分頁膠囊 8）；停多久、讀屏念不念由 Store 管。
 struct ToastView: View {
     var text: String
     var icon: String? = nil
@@ -405,7 +407,7 @@ struct ToastView: View {
         .padding(.trailing, action == nil ? Sp.s4 : Sp.s1)
         .frame(width: Sz.tabBarWidth)
         .frame(minHeight: Sz.touch)
-        .background(Theme.surface, in: Capsule())
+        .background(Theme.paper, in: Capsule())
         .domyShadow(DomyTokens.Elevation.level2)
         // 沒有按鈕的不擋手指（底下可能是地瓜）
         .allowsHitTesting(action != nil)
@@ -421,6 +423,7 @@ struct ToastView: View {
 struct DayCountPicker: View {
     @Binding var selection: Int?
     var unsure: String
+    @Environment(\.domyOnPaper) private var onPaper
 
     /// 每顆可點 44、圓鈕 36，上下各多 4；列距再給 4，兩列的圓鈕看起來就隔 12
     static let rowSpacing = Sp.s3 - (Sz.touch - Sz.buttonCompact)
@@ -448,7 +451,7 @@ struct DayCountPicker: View {
                 .foregroundStyle(on ? Theme.onAccent : Theme.fg)
                 .padding(.horizontal, Sp.s3)
                 .frame(minWidth: Sz.touch, minHeight: Sz.buttonCompact)
-                .background(on ? Theme.accent : Theme.surfaceMuted, in: Capsule())
+                .background(on ? Theme.accent : (onPaper ? Theme.sunk : Theme.paper), in: Capsule())
                 .frame(minHeight: Sz.touch)
                 .contentShape(Capsule())
         }

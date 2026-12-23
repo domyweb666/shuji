@@ -2,25 +2,26 @@ import SwiftUI
 import UIKit
 import VeggieKit
 
-/// 三頁：農場｜今天｜紀錄（2026-12-22 重排，設定收到農場、紀錄右上角的齒輪），左右滑換頁，下面沒有分頁列（多米 2026-12-13：「不用下面選單了，改用左右滑」）。
-/// 最下面只留三個小點告訴你在第幾頁。
+/// 三頁：大家｜今天｜紀錄（2026-12-22 重排，設定收到大家、紀錄右上角的齒輪），左右滑換頁（多米 2026-12-13：「不用下面選單了，改用左右滑」）。
+/// 最下面是一顆紙色膠囊寫「大家／今天／紀錄」，可以點（2026-12-23 介面重新規劃，原本是三個不能點的小點）。三頁的底都是牆色。
 /// 從沒種過（第一次用）才是整頁的首次設定；收起最後一個之後三頁照舊在，今天頁換成空狀態（03 第 1 項）。
 struct RootView: View {
     @Environment(Store.self) private var store
     @State private var bottomSafe: CGFloat = 0
     /// 畫面上停在哪一頁，跟 store.page 互相同步
     @State private var shown: Int? = 1
+    /// 點膠囊跳頁的目的地。跳到隔一頁時會捲過中間那頁，到站之前不把途中的頁寫回 store.page
+    @State private var heading: Int? = nil
     /// 自動跳出來的那一張
     @State private var ask: AutoAsk? = nil
     @Environment(\.scenePhase) private var scenePhase
-    @Environment(\.colorScheme) private var scheme
     private static let minute = Timer.publish(every: 60, on: .main, in: .common).autoconnect()
 
-    /// 三頁的名字（小點的讀屏用）
-    private static let pageNames: [String] = ["農場", "今天", "紀錄"]
+    /// 三頁的名字（分頁膠囊上的字）
+    private static let pageNames: [String] = ["大家", "今天", "紀錄"]
 
-    /// 頁點在不在：第一次用（首次設定）和推進第二層時不在
-    private var dotsShown: Bool { !store.state.isFirstRun && store.route.isEmpty }
+    /// 分頁膠囊在不在：第一次用（首次設定）和推進第二層時不在
+    private var tabsShown: Bool { !store.state.isFirstRun && store.route.isEmpty }
 
     var body: some View {
         @Bindable var store = store
@@ -38,8 +39,8 @@ struct RootView: View {
                 ToastView(text: text, icon: store.toastIcon, action: store.toastAction,
                           perform: { store.tapToastAction() }, close: { store.dismissToast() })
                     .id(store.toastSerial)
-                    // 疊在頁點上面
-                    .padding(.bottom, dotsShown ? PageDots.clearance : Sp.s8)
+                    // 疊在分頁膠囊上面，隔 8
+                    .padding(.bottom, tabsShown ? PageTabs.toastClearance : Sp.s8)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
@@ -90,16 +91,9 @@ struct RootView: View {
         UIAccessibility.post(notification: .announcement, argument: text)
     }
 
-    /// 停在今天頁而且牠的家在畫面上：狀態列那一條跟牆同色。條件跟 TodayView.body 走到 content 的一樣
-    private var onWall: Bool {
-        shown == 1 && !store.state.isFirstRun && store.state.justDug == nil && store.state.habit != nil && !store.showLetGoEnd
-    }
-
-    private var topColor: Color { onWall ? Theme.homeWall(scheme) : Theme.canvas }
-
     private func tabs(page: Binding<Int>) -> some View {
         ZStack(alignment: .top) {
-            Theme.canvas.ignoresSafeArea()
+            Theme.wall.ignoresSafeArea()
             if store.state.isFirstRun {
                 OnboardingView()
                     .transition(.opacity)
@@ -108,9 +102,8 @@ struct RootView: View {
             }
         }
         .overlay(alignment: .top) {
-            // 捲上去的字不要疊在時間上
-            topColor.frame(height: 0).background(topColor.ignoresSafeArea(edges: .top)) // domy-ignore: 只借安全區那一條，自己不佔高
-                .animation(Feel.change, value: onWall)
+            // 捲上去的字不要疊在時間上：狀態列那一條三頁都是牆色
+            Theme.wall.frame(height: 0).background(Theme.wall.ignoresSafeArea(edges: .top)) // domy-ignore: 只借安全區那一條，自己不佔高
         }
         .background {
             // 不算鍵盤，只要手勢條那一段
@@ -120,9 +113,10 @@ struct RootView: View {
             .ignoresSafeArea(.keyboard)
         }
         .overlay(alignment: .bottom) {
-            if dotsShown {
-                PageDots(count: RootView.pageNames.count, names: RootView.pageNames, selection: page)
-                    .padding(.bottom, bottomSafe > 0 ? 0 : Sp.s2)
+            if tabsShown {
+                // 底邊離安全區 8
+                PageTabs(names: RootView.pageNames, selection: page)
+                    .padding(.bottom, Sp.s2)
                     .ignoresSafeArea(.keyboard)
             }
         }
@@ -145,18 +139,29 @@ struct RootView: View {
         .defaultScrollAnchor(.center)
         .onAppear { shown = page.wrappedValue }
         .onChange(of: shown) { _, v in
-            if let v, v != page.wrappedValue {
-                page.wrappedValue = v
-                Haptic.select()
-            }
+            guard let v, v != page.wrappedValue else { return }
+            // 點膠囊跳到隔一頁：途中經過的那頁不算數
+            if let goal = heading, v != goal { return }
+            page.wrappedValue = v
+            Haptic.select()
         }
         .onChange(of: page.wrappedValue) { _, v in
-            if shown != v { withAnimation(Feel.transition) { shown = v } }
+            guard shown != v else { return }
+            heading = v
+            withAnimation(Feel.transition) { shown = v }
+        }
+        .task(id: heading) {
+            // 捲到站就放手；這段時間手指又滑到別頁的話，照畫面上那頁為準
+            guard heading != nil else { return }
+            try? await Task.sleep(for: .seconds(0.6))
+            guard !Task.isCancelled else { return }
+            heading = nil
+            if let now = shown, now != page.wrappedValue { page.wrappedValue = now }
         }
         .scrollIndicators(.hidden)
-        // 底下只讓出頁點那一條
-        .environment(\.domyBottomInset, PageDots.height + Sp.s2 + bottomSafe)
-        // 內容鋪到螢幕最底，土不會在手勢條上面斷掉
+        // 底下讓出分頁膠囊那一條
+        .environment(\.domyBottomInset, PageTabs.clearance + bottomSafe)
+        // 內容鋪到螢幕最底，木櫃不會在手勢條上面斷掉
         .ignoresSafeArea(.container, edges: .bottom)
     }
 
@@ -168,47 +173,6 @@ struct RootView: View {
     }
 }
 
-/// 最下面三個小點：在第幾頁。讀屏是一個可以上下滑調整的元件
-struct PageDots: View {
-    var count: Int
-    var names: [String]
-    @Binding var selection: Int
-
-    /// 小點那一條的高度（含上下留白）
-    static let height: CGFloat = Sz.touch
-    /// 提示條要墊多高才不蓋到小點
-    static var clearance: CGFloat { height + Sp.s2 }
-    private static let dot: CGFloat = 7 // domy-ignore: 頁點大小
-
-    var body: some View {
-        HStack(spacing: Sp.s2) {
-            ForEach(0..<count, id: \.self) { i in
-                Circle()
-                    .fill(i == selection ? Theme.fg : Theme.fg.opacity(0.28))
-                    .frame(width: PageDots.dot, height: PageDots.dot)
-                    .scaleEffect(i == selection ? 1.15 : 1)
-            }
-        }
-        .padding(.horizontal, Sp.s3)
-        .padding(.vertical, Sp.s2)
-        .background(.ultraThinMaterial, in: Capsule())
-        .frame(height: PageDots.height)
-        // 只是告訴你在哪一頁，手指照樣滑得到底下的土
-        .allowsHitTesting(false)
-        .animation(Feel.change, value: selection)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("頁面")
-        .accessibilityValue(names.indices.contains(selection) ? "\(names[selection])，第 \(selection + 1) 頁，共 \(count) 頁" : "")
-        .accessibilityAdjustableAction { dir in
-            switch dir {
-            case .increment: selection = min(count - 1, selection + 1)
-            case .decrement: selection = max(0, selection - 1)
-            @unknown default: break
-            }
-        }
-    }
-}
-
 /// 推進去的第二層各畫哪一頁
 struct RouteView: View {
     var route: Route
@@ -217,8 +181,8 @@ struct RouteView: View {
     var body: some View {
         switch route {
         case .sentence: SentenceView()
-        // 原本的「全部習慣」收進農場了（2026-12-22 第二批）。Route.basket 留著，畫的是同一頁。
-        // 農場現在是第 0 頁，沒有地方再推 .basket／.farm 了，這兩個留著當保險
+        // 原本的「全部習慣」收進大家頁了（2026-12-22 第二批）。Route.basket 留著，畫的是同一頁。
+        // 大家現在是第 0 頁，沒有地方再推 .basket／.farm 了，這兩個留著當保險
         case .basket: FarmView()
         case .family: VeggieFamilyView(config: .shuji)
         case .skipReasons: SkipReasonsView().navigationTitle("跳過的理由")
@@ -231,7 +195,7 @@ struct RouteView: View {
         case .farm: FarmView()
         case .settings: SettingsView().navigationTitle("設定")
         case .support:
-            // 走 route 推進來，頁點才會藏起來（對話頁最下面是輸入列）；這款 app 沒有浮動分頁列，onChatVisible 不用接
+            // 走 route 推進來，分頁膠囊才會藏起來（對話頁最下面是輸入列），onChatVisible 不用接
             if let chat = SupportChatSetup.config {
                 SupportChatListView(config: chat, style: SupportChatSetup.style)
             }
