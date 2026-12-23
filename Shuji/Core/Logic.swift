@@ -3,6 +3,13 @@ import Foundation
 // 原型 index.html「計算」區的對應，改成從 v2 的紀錄讀。全部是純函式，today 由外面傳進來，方便測試。
 // 「漏掉」「回來」「連漏」的定義照 .analytics/05-指標字典.md 的共用定義（C1 到 C11）。
 
+/// 開始四問的間隔
+enum ReviewRule {
+    /// 上次四問離回顧日滿幾天，這週才再問。回顧日過了三天內都能答，最晚答的那次離下個回顧日剛好 4 天，
+    /// 所以不能比 4 大；大了，回顧日固定不做的人會變成兩週問一次，永遠畢不了業（docs/史萊姆-數值模擬.md）
+    static let gap = 4
+}
+
 extension AppState {
     // MARK: 目前這個習慣的紀錄（讀出來的，不存）
 
@@ -187,7 +194,7 @@ extension AppState {
     func needReview(today t: DayKey) -> Bool {
         guard habit != nil, t.weekday == settings.reviewDay else { return false }
         guard let last = weekly.last else { return true }
-        return DayKey.days(from: last.date, to: t) >= 6
+        return DayKey.days(from: last.date, to: t) >= ReviewRule.gap
     }
 
     /// 這週的回顧日：今天，或今天之前最近的那一個
@@ -202,13 +209,13 @@ extension AppState {
         let r = lastReviewDay(today: t)
         guard DayKey.days(from: r, to: t) <= 3 else { return false }
         guard let last = weekly.last else { return true }
-        return DayKey.days(from: last.date, to: r) >= 6
+        return DayKey.days(from: last.date, to: r) >= ReviewRule.gap
     }
 
-    /// 這個回顧週做過開始四問了嗎（跟 reviewPending 同一個判斷：最後一次離回顧日不到 6 天）
+    /// 這個回顧週做過開始四問了嗎（跟 reviewPending 同一個判斷：最後一次離回顧日不到 ReviewRule.gap 天）
     func reviewedThisWeek(today t: DayKey) -> Bool {
         guard let last = weekly.last else { return false }
-        return DayKey.days(from: last.date, to: lastReviewDay(today: t)) < 6
+        return DayKey.days(from: last.date, to: lastReviewDay(today: t)) < ReviewRule.gap
     }
 
     // MARK: 長好了嗎
