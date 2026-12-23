@@ -78,14 +78,14 @@ final class WeekReviewTests: XCTestCase {
         XCTAssertEqual(input(s, today: T).days_planted, 3)
     }
 
-    /// 一排七個盤子念成一句（WeekPotatoes.swift）：只念天數，不念星期幾
+    /// 一排七滴果凍念成一句（WeekPotatoes.swift）：只念天數，不念星期幾
     func testPlatesSpoken() {
         let leaves = weekendGap().ledger(today: T.adding(1)).weekLeaves(end: T)
         XCTAssertEqual(leaves.map(\.kind), [.back, .done, .done, .done, .done, .missed, .missed])
-        XCTAssertEqual(WeekPlates.spoken(leaves), "這週餵了 5 天，其中 1 天是回來的，沒餵 2 天。")
+        XCTAssertEqual(WeekPlates.spoken(leaves), "這週做了 5 天，其中 1 天是回來的，沒做 2 天。")
         let skipped: [WeekLeaf] = [WeekLeaf(day: T.adding(-2), kind: .done), WeekLeaf(day: T.adding(-1), kind: .skip),
                                    WeekLeaf(day: T, kind: .none)]
-        XCTAssertEqual(WeekPlates.spoken(skipped), "這週餵了 1 天，跳過 1 天。")
+        XCTAssertEqual(WeekPlates.spoken(skipped), "這週做了 1 天，跳過 1 天。")
         let blank: [WeekLeaf] = [WeekLeaf(day: T, kind: .none)]
         XCTAssertEqual(WeekPlates.spoken(blank), "這週還沒有紀錄。")
     }
@@ -224,7 +224,7 @@ final class WeekReviewTests: XCTestCase {
         XCTAssertEqual(weeks.map(\.end), [T, T.adding(-7), T.adding(-14)], "最新的在最左；同一週只一張；別的習慣、還沒到的不算")
         XCTAssertEqual(weeks.map(\.number), [7, 6, 5])
         XCTAssertEqual(weeks[0].done, 5)
-        XCTAssertEqual(weeks[0].spoken, "第 7 週，餵了 5 天")
+        XCTAssertEqual(weeks[0].spoken, "第 7 週，做了 5 天")
         XCTAssertEqual(weeks[0].leaves, s.ledger(today: T).weekLeaves(end: T), "卡上的藤跟週報同一份")
     }
 

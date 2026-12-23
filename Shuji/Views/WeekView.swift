@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// 週回顧：開始四問 → 週報（WeekPotatoesView，一排七個盤子），同一張整頁的卡，中途不換高度。
-/// 時間到了打開 app 自動跳出來（AutoAsk）。看過的週報在田・分析最上面一列找得回來（只能看）。
+/// 週回顧：開始四問 → 週報（WeekPotatoesView，一排七滴果凍），同一張整頁的卡，中途不換高度。
+/// 時間到了打開 app 自動跳出來（AutoAsk）。看過的週報在紀錄・分析那一頁找得回來（只能看）。
 struct WeekSheet: View {
     @Environment(Store.self) private var store
     @Environment(\.dismiss) private var dismiss
@@ -91,7 +91,7 @@ struct AskSheet: View {
         case .review:
             WeekSheet()
         case .dig:
-            // 原本是往上拔地瓜（PullPotato，檔案留著沒人叫），2026-12-22 換成一顆按鈕。震動用拔出來那一下的
+            // 原本是往上拔（PullPotato，檔案留著沒人叫），2026-12-22 換成一顆按鈕。震動用拔出來那一下的
             AskCard(slime: growing, title: "「\(floor)」養成了", yes: "牠長大了", no: "再養一陣子", onYes: {
                 Haptic.pull()
                 dismiss()
@@ -112,7 +112,8 @@ struct AskSheet: View {
                 dismiss()
             }, onNo: { dismiss() })
         case .remindOff:
-            AskCard(potato: true, title: "你已經不需要我提醒了", yes: "好", no: "繼續提醒", onYes: {
+            // 這句是牠說的：卡上畫現在養的那一隻（原本畫地瓜）
+            AskCard(slime: growing, title: "你已經不需要我提醒了", yes: "好", no: "繼續提醒", onYes: {
                 store.stopReminder()
                 dismiss()
             }, onNo: { dismiss() })
@@ -131,14 +132,14 @@ struct AskSheet: View {
 
     private var floor: String { store.state.habit?.floor ?? "" }
 
-    /// 現在養的那一隻的樣子，畫在「養成了」那張卡上；對不到就不畫
+    /// 現在養的那一隻的樣子，畫在「養成了」「不需要提醒了」那兩張卡上；對不到就不畫
     private var growing: SlimeLook? {
         guard let h = store.state.habit else { return nil }
         return store.state.slimeProfile(h.id, today: store.today)?.look
     }
 }
 
-/// 竹籃裡的一顆，每週問一句。答完 basketAsk 會換人，所以打開那一刻的留著
+/// 畢業的習慣，每週問一句。答完 basketAsk 會換人，所以打開那一刻的留著
 private struct BasketAsk: View {
     @State private var potato: Potato?
     @Environment(Store.self) private var store
@@ -148,15 +149,16 @@ private struct BasketAsk: View {
 
     var body: some View {
         if let resident {
-            // 這顆是農場的居民：每月問一句，卡上畫牠（docs/史萊姆-農場-規格.md）
+            // 牠住在「大家」那一頁：每月問一句，卡上畫牠（docs/史萊姆-農場-規格.md）
             ResidentAskCard(resident: resident, onDone: { dismiss() })
         } else {
-            AskCard(potato: true, title: "「\(potato?.floor ?? "")」\n現在還會做嗎？", yes: "會", no: "有點掉了",
+            // 對不到史萊姆的舊紀錄：只有字，不畫圖（原本畫地瓜）
+            AskCard(title: "「\(potato?.floor ?? "")」\n現在還會做嗎？", yes: "會", no: "有點掉了",
                     onYes: { answer(true) }, onNo: { answer(false) })
         }
     }
 
-    /// 答完牠還住在農場（排隊的在打盹），卡收起來之前不會換一張
+    /// 答完牠還住在大家那一頁（排隊的在打盹），卡收起來之前不會換一張
     private var resident: SlimeResident? {
         guard let potato else { return nil }
         let list: [SlimeResident] = store.state.slimeResidents(today: store.today)
@@ -171,8 +173,7 @@ private struct BasketAsk: View {
 
 /// 一句話、兩顆按鈕。照內容高（SheetFrame 預設），沒有把手
 private struct AskCard: View {
-    var potato = false
-    /// 卡上畫一隻史萊姆（「養成了」那張）
+    /// 卡上畫一隻史萊姆（「養成了」「不需要提醒了」那兩張）
     var slime: SlimeLook? = nil
     var title: String
     var yes: String
@@ -180,15 +181,11 @@ private struct AskCard: View {
     var onYes: () -> Void
     var onNo: () -> Void
 
-    private static let slimeWidth: CGFloat = 140 // domy-ignore: 插畫尺寸，跟地瓜一樣寬
+    private static let slimeWidth: CGFloat = 140 // domy-ignore: 插畫尺寸
     private static let slimeHeight: CGFloat = 124 // domy-ignore: 插畫尺寸
 
     var body: some View {
         SheetFrame {
-            if potato {
-                PotatoView(width: 140) // domy-ignore: 插畫尺寸
-                    .frame(maxWidth: .infinity)
-            }
             if let slime {
                 let width: CGFloat = SlimeView.fitted(slime.kind, width: AskCard.slimeWidth, height: AskCard.slimeHeight)
                 SlimeView(look: slime, width: width)
@@ -420,7 +417,7 @@ struct SevenCells: View {
             selection = n
         } label: {
             shape
-                .fill(on ? Theme.accent : Theme.sheetInner)
+                .fill(on ? Theme.accent : Theme.paper)
                 .overlay { shape.strokeBorder(on ? Theme.accent : Theme.inputBorder, lineWidth: Sz.hairline) }
                 .frame(width: Sz.touch, height: Sz.touch)
                 .contentShape(shape)
@@ -468,9 +465,8 @@ struct TrialResultCard: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(Sp.s5)
-        .background(Theme.surface, in: RoundedRectangle(cornerRadius: Rd.xxl, style: .continuous))
+        // 紙卡（卡內距 16），裡面的理由格會自己換成凹色
+        .paperCard()
     }
 
     private var reply: String {

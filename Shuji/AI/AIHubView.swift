@@ -168,7 +168,7 @@ struct AIHubView: View {
     }
 }
 
-/// 跟地瓜對答想下一個要種什麼，選好最小一步放進排隊，不動現在種著的
+/// 跟蛋對答想下一個要養什麼，選好最小一步放進排隊，不動現在養著的
 struct NextHabitSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var model = TalkModel()

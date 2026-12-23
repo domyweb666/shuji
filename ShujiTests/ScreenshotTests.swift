@@ -8,6 +8,10 @@ import UIKit
 /// 再用 drawHierarchy 存 PNG（分段控制、Menu 這些 UIKit 包的元件才畫得出來）。
 /// 只有設了環境變數 SHOT_DIR 才拍；CI 用 TEST_RUNNER_SHOT_DIR 傳進來。本機與一般測試整組跳過。
 /// 資料照 .uiux/改版研究-2026-11-28/03-改善項目.md 的「畫面共用規則」。
+///
+/// 2026-12-23 介面重新規劃（docs/介面重新規劃-規格.md）：整個 app 只有牠的家，地瓜、土、盤子都拿掉了。
+/// 圖名大多沿用舊的（Farm 是「大家」那一頁、Week-Potatoes 是週報的七滴果凍、Slime-Nursery 是牠的卡），
+/// 哪張圖是哪個畫面看檔尾的「圖名對照」。一張圖大約 3 秒，整組沒有另外設上限，只受 ios.yml 那個 job 的 45 分鐘管。
 @MainActor
 final class ScreenshotTests: XCTestCase {
     /// 畫布的尺寸（iPhone 16 Pro）
@@ -29,13 +33,13 @@ final class ScreenshotTests: XCTestCase {
         try shoot("Today-Done", store: s) { RootView() }
     }
 
-    /// 收起最後一個習慣之後：空狀態加提示條「收進竹籃了／復原」
+    /// 收起最後一個習慣之後：空狀態加提示條「收起來了／復原」
     func testTodayEmpty() throws {
         let s = try makeStore(ShotData.state())
         try shoot("Today-Empty", store: s, prepare: { _ in s.shelveHabit() }) { RootView() }
     }
 
-    /// 回來卡 A：只有 11/27 沒記，今天記好了，卡蓋在今天頁上
+    /// 回來卡 A：只有 11/27 沒記，今天記好了，卡蓋在今天頁上。只漏昨天先問「昨天有做嗎？」，這一步沒有牠
     func testTodayBackA() throws {
         let s = try makeStore(ShotData.state(.back, trigger: "起床喝完第一杯水", doneToday: true))
         let yesterday = ShotData.today.adding(-1)
@@ -43,6 +47,25 @@ final class ScreenshotTests: XCTestCase {
         try shoot("Today-Back-A", store: s) {
             RootView()
                 .sheet(isPresented: .constant(true)) { BackSheet(gap: gap).environment(s) }
+        }
+    }
+
+    /// 回來卡有牠的那一步：漏了兩天（11/26、11/27），不問有沒有做，直接是「那幾天是？」，
+    /// 標題上面畫現在養的那一隻（原本是有臉的地瓜）
+    func testTodayBackSlime() throws {
+        let first: DayKey = ShotData.today.adding(-2)
+        let last: DayKey = ShotData.today.adding(-1)
+        for dark in [false, true] {
+            var st: AppState = ShotData.state(.back, trigger: "起床喝完第一杯水", doneToday: true)
+            st.records.removeAll { $0.habit == ShotData.writeID && $0.day == first }
+            let s = try makeStore(st)
+            // 假紀錄的時區跟這台模擬器不一樣時，那一段會算不出來或只算到一天，就直接給兩天的
+            var gap = PendingGap(from: first, to: last)
+            if let found = s.state.pendingGap(today: s.today), !found.onlyYesterday { gap = found }
+            try shoot(dark ? "Today-Back-Slime-Dark" : "Today-Back-Slime", store: s, dark: dark) {
+                RootView()
+                    .sheet(isPresented: .constant(true)) { BackSheet(gap: gap).environment(s) }
+            }
         }
     }
 
@@ -59,6 +82,7 @@ final class ScreenshotTests: XCTestCase {
         st.queue = ["每天寫一點東西"]
         let s = try makeStore(st)
         try shoot("Talk-1", store: s) { RootView() }
+        try shoot("Talk-1-Dark", store: s, dark: true) { RootView() }
     }
 
     /// 加一個習慣・第 4 步等 AI。
@@ -114,9 +138,10 @@ final class ScreenshotTests: XCTestCase {
         #endif
     }
 
-    /// 新手引導第 2 步到最後一頁（2026-12-22 說話的從地瓜換成蛋；第 1 步是 Talk-1）。
+    /// 新手引導第 2 步到最後一頁（說話的是坐在窗台上的蛋，問題與選項在木櫃上；第 1 步是 Talk-1）。
     /// 測試機沒有 AI，每一步用內建的示範回覆（TalkModel.demo）。蛋的顏色照答的字先派好。
-    /// 最後一頁要看得到那一句「做完第一次，餵我一顆地瓜，我就孵出來。」和按鈕「開始養」
+    /// 最後一頁要看得到那一句「做第一次，我就孵出來。」和按鈕「開始養」。
+    /// 有選項的一步（第 2 步）和最後一頁多拍深色
     func testTalkEggSteps() throws {
         #if DEBUG
         let s = try makeStore(AppState())
@@ -128,6 +153,8 @@ final class ScreenshotTests: XCTestCase {
             let m: TalkModel = TalkModel.demo(step.demo)
             try shoot(step.name, store: s) { ShotFirstTalk(model: m) }
         }
+        let options: TalkModel = TalkModel.demo(2)
+        try shoot("Talk-2-Floor-Dark", store: s, dark: true) { ShotFirstTalk(model: options) }
         let last: TalkModel = TalkModel.demo(4)
         try shoot("Talk-7-Plan-Dark", store: s, dark: true) { ShotFirstTalk(model: last) }
         #else
@@ -153,11 +180,22 @@ final class ScreenshotTests: XCTestCase {
         }
     }
 
-    // MARK: 週報：一排七個盤子（2026-12-22，取代藤）
+    /// 「你已經不需要我提醒了」那張卡：這句是牠說的，卡上畫現在養的那一隻，下面「好」「繼續提醒」
+    func testSheetRemindOff() throws {
+        for dark in [false, true] {
+            let s = try makeStore(ShotData.state(doneToday: true))
+            try shoot(dark ? "Sheet-RemindOff-Dark" : "Sheet-RemindOff", store: s, dark: dark, settle: 3) {
+                RootView()
+                    .sheet(isPresented: .constant(true)) { AskSheet(ask: .remindOff).environment(s) }
+            }
+        }
+    }
+
+    // MARK: 週報：一排七滴果凍（2026-12-23 介面重新規劃，原本是七個盤子；型別與圖名還叫 WeekPotatoes）
 
     /// 11/16 到 11/22 那一週，從紀錄頁的週報列打開（只能看）：
-    /// 一沒餵（整顆烤地瓜還在）、二回來（空盤旁邊一朵小花）、三到六餵了（剩一片皮）、日跳過（蓋著蓋子）。
-    /// 下面土裡是那一句、小小一隻牠、「好」、預估
+    /// 一沒做（空圈）、二回來（實心，跟做了同一個樣子）、三到六做了（實心果凍，顏色是這隻史萊姆的殼色）、日跳過（虛線圈）。
+    /// 底是牆色；下面是那一句、小小一隻牠、「好」、預估
     func testWeekPotatoes() throws {
         let s = try makeStore(ShotData.state(doneToday: true))
         try shootWeek("Week-Potatoes", store: s, end: DayKey(year: 2026, month: 11, day: 22))
@@ -168,10 +206,26 @@ final class ScreenshotTests: XCTestCase {
         try shootWeek("Week-Potatoes-Dark", store: s, end: DayKey(year: 2026, month: 11, day: 22), dark: true)
     }
 
-    /// 這一週（11/23 到 11/29）：一到五餵了，今天六還沒餵、明天日還沒到，那兩個是淡淡的空盤
+    /// 這一週（11/23 到 11/29）：一到五做了，今天六還沒做、明天日還沒到，那兩個是淡淡的空圈
     func testWeekPotatoesNow() throws {
         let s = try makeStore(ShotData.state())
         try shootWeek("Week-Potatoes-Now", store: s, end: DayKey(year: 2026, month: 11, day: 29))
+    }
+
+    /// 四種都有的一週（11/23 到 11/29）：一二四做了（實心）、三跳過（虛線圈）、五沒做（空圈）、
+    /// 今天六還沒做和明天日還沒到（淡淡的空圈）。每一滴實際算成哪一種記在 _notes.txt
+    func testWeekPotatoesMixed() throws {
+        let skipped = DayKey(year: 2026, month: 11, day: 25)
+        for dark in [false, true] {
+            // .back 那一套只有 11/27 沒記；再把 11/25 換成跳過
+            var st: AppState = ShotData.state(.back)
+            st.records.removeAll { $0.habit == ShotData.writeID && $0.day == skipped }
+            st.records.append(DayRecord(id: "rec-shot-week-skip", habit: ShotData.writeID, kind: .leave, day: skipped,
+                                        at: nil, tz: "Asia/Taipei", source: .hold, reason: "太累"))
+            let s = try makeStore(st)
+            try shootWeek(dark ? "Week-Potatoes-Mixed-Dark" : "Week-Potatoes-Mixed", store: s,
+                          end: DayKey(year: 2026, month: 11, day: 29), dark: dark)
+        }
     }
 
     /// 四問答完那一張：AI 的句子換上來，下面多一張改法卡（用假的回覆）
@@ -205,29 +259,83 @@ final class ScreenshotTests: XCTestCase {
         }
     }
 
-    /// 紀錄・月曆（兩個習慣，大標下才寫習慣名）。2026-12-22 三頁重排：紀錄是第 2 頁，標題列右上是獎盃和齒輪
+    /// 紀錄・月曆（兩個習慣，大標下才寫習慣名）。2026-12-22 三頁重排：紀錄是第 2 頁，標題列右上是獎盃和齒輪。
+    /// 2026-12-23：大標下面第一行是預估哪時候養成；月曆一張紙卡，做過的日子墊一滴果凍（芋圓的淡紫）、
+    /// 跳過（12、22）是虛線圈、今天 28 是梅紫圈；下面一張紙卡三個數字（做了、跳過、漏掉）
     func testFieldCalendar() throws {
         let s = try makeStore(ShotData.state(second: true), page: 2)
         try shoot("Field-Calendar", store: s) { RootView() }
     }
 
-    /// 田・分析：分段控制切到「分析」，最上面一列是看過的兩週週報
-    func testFieldAnalysis() throws {
+    func testFieldCalendarDark() throws {
         let s = try makeStore(ShotData.state(second: true), page: 2)
-        var switched = false
-        try shoot("Field-Analysis", store: s, prepare: { root in
-            switched = self.pickSegment(1, title: "分析", in: root)
-        }) { RootView() }
-        if !switched { try note("Field-Analysis：找不到「月曆｜分析」分段控制，截圖還停在月曆") }
+        try shoot("Field-Calendar-Dark", store: s, dark: true) { RootView() }
     }
 
-    /// 設定（兩個習慣）。2026-12-22 三頁重排：設定不是一頁了，從齒輪推進來（Route.settings），標題在導覽列
+    /// 月曆上的今天：做了（今天那一格也墊果凍，外面梅紫圈）、跳過（虛線圈）
+    func testFieldCalendarToday() throws {
+        for dark in [false, true] {
+            let done = try makeStore(ShotData.state(doneToday: true), page: 2)
+            try shoot(dark ? "Field-Calendar-Done-Dark" : "Field-Calendar-Done", store: done, dark: dark) { RootView() }
+            var st: AppState = ShotData.state()
+            st.records.append(DayRecord(id: "rec-shot-skip-today", habit: ShotData.writeID, kind: .leave,
+                                        day: ShotData.today, at: nil, tz: "Asia/Taipei", source: .hold, reason: "太累"))
+            let skipped = try makeStore(st, page: 2)
+            XCTAssertEqual(skipped.state.log(on: skipped.today)?.t, .leave)
+            try shoot(dark ? "Field-Calendar-Skip-Dark" : "Field-Calendar-Skip", store: skipped, dark: dark) { RootView() }
+        }
+    }
+
+    /// 月曆的果凍用牠的殼色。兩隻最難看清楚的：湯圓（白殼，淺色紙上要靠那一圈邊）、仙草（深殼，深色紙上要靠那一圈邊）。
+    /// 壓在果凍上的日期用牠的墨色，淺深模式都要讀得到
+    func testFieldCalendarShells() throws {
+        let kinds: [(name: String, kind: SlimeKind)] = [(name: "White", kind: .tangyuan), (name: "DarkShell", kind: .xiancao)]
+        for item in kinds {
+            for dark in [false, true] {
+                var st: AppState = ShotData.state(doneToday: true)
+                // 平常是照習慣的字派的（每天寫作是芋圓），這裡直接指定
+                st.slimes = [SlimeBirth(habit: ShotData.writeID, kind: item.kind)]
+                let s = try makeStore(st, page: 2)
+                XCTAssertEqual(s.state.slimeProfile(ShotData.writeID, today: s.today)?.look.kind, item.kind)
+                try shoot("Field-Calendar-\(item.name)" + (dark ? "-Dark" : ""), store: s, dark: dark) { RootView() }
+            }
+        }
+    }
+
+    /// 紀錄・分析：分段控制切到「分析」，下面有看過的兩週週報
+    func testFieldAnalysis() throws {
+        for dark in [false, true] {
+            let s = try makeStore(ShotData.state(second: true), page: 2)
+            var switched = false
+            let name: String = dark ? "Field-Analysis-Dark" : "Field-Analysis"
+            try shoot(name, store: s, dark: dark, prepare: { root in
+                switched = self.pickSegment(1, title: "分析", in: root)
+            }) { RootView() }
+            if !switched { try note("\(name)：找不到「月曆｜分析」分段控制，截圖還停在月曆") }
+        }
+    }
+
+    /// 設定（兩個習慣）。2026-12-22 三頁重排：設定不是一頁了，從齒輪推進來（Route.settings），標題在導覽列。
+    /// 最上面那張成就卡 2026-12-23 從深梅紫改成紙卡
     func testSettingsMain() throws {
         let s = try makeStore(ShotData.state(second: true))
         try shoot("Settings-Main", store: s) { ShotSettings() }
+        try shoot("Settings-Main-Dark", store: s, dark: true) { ShotSettings() }
     }
 
-    /// 農場當成第 0 頁（2026-12-22 三頁重排）：大標「農場」、右上角齒輪，下面是頁點
+    /// 設定 → 我的習慣、跳過的理由：底牆色、卡紙色
+    func testSettingsPages() throws {
+        let s = try makeStore(ShotData.state(trigger: "起床喝完第一杯水", reward: "泡一杯喜歡的茶"))
+        for dark in [false, true] {
+            let tail: String = dark ? "-Dark" : ""
+            try shoot("Settings-Habit" + tail, store: s, dark: dark) { ShotRoute(route: .sentence) }
+            try shoot("Settings-SkipReasons" + tail, store: s, dark: dark) { ShotRoute(route: .skipReasons) }
+        }
+    }
+
+    /// 大家（原本叫農場）當成第 0 頁：大標「大家」、副標「在養 1 隻・畢業 4 隻」、右上角齒輪，最下面是分頁膠囊。
+    /// 兩層木架：在養的一隻（芋圓，坐正中間）；畢業的四隻戴草帽，一層坐三隻，第四隻往下加一層。
+    /// 架子下面一排回來的小花、一張紙卡（之後想養的）
     func testPageFarm() throws {
         let s = try makeStore(ShotData.slimeFarm(), page: 0)
         try shoot("Page-Farm", store: s) { RootView() }
@@ -238,16 +346,66 @@ final class ScreenshotTests: XCTestCase {
         try shoot("Page-Farm-Dark", store: s, dark: true) { RootView() }
     }
 
-    /// 所有成就（貼紙，2026-12-13）
+    /// 大家頁、木架坐滿：在養的兩隻（芋圓和一顆蛋，一層兩隻）、畢業的四隻（三隻加一隻，兩層）。
+    /// 下面的紙卡、收起來的在第二張（捲到底）
+    func testPageFarmAll() throws {
+        for dark in [false, true] {
+            let s = try makeStore(ShotData.slimeFarmAll(), page: 0)
+            XCTAssertEqual(s.state.slimeRaising(today: s.today).count, 2)
+            XCTAssertEqual(s.state.slimeResidents(today: s.today).count, 4)
+            try shoot(dark ? "Page-Farm-All-Dark" : "Page-Farm-All", store: s, dark: dark) { RootView() }
+        }
+        let s = try makeStore(ShotData.slimeFarmAll(), page: 0)
+        try shoot("Page-Farm-All-Bottom", store: s, prepare: { root in self.scrollPage(in: root, to: nil) }) { RootView() }
+    }
+
+    /// 空的大家頁：只有一句「你養的史萊姆都會在這裡」和「之後想養的」那一列，不放圖。
+    /// 真的全空其實是首次設定（整頁對答），這裡留一筆對不到習慣的舊紀錄，才看得到三頁
+    func testPageFarmEmpty() throws {
+        for dark in [false, true] {
+            var st = AppState()
+            st.records = [DayRecord(id: "rec-shot-orphan", habit: "hab-shot-gone", kind: .done,
+                                    day: ShotData.today.adding(-40), at: nil, tz: "Asia/Taipei", source: .hold)]
+            let s = try makeStore(st, page: 0)
+            XCTAssertFalse(s.state.isFirstRun)
+            XCTAssertTrue(s.state.slimeRaising(today: s.today).isEmpty)
+            XCTAssertTrue(s.state.slimeResidents(today: s.today).isEmpty)
+            try shoot(dark ? "Page-Farm-Empty-Dark" : "Page-Farm-Empty", store: s, dark: dark) { RootView() }
+        }
+    }
+
+    /// 所有成就（貼紙，2026-12-13）。2026-12-23 底換牆色、卡換紙色，貼紙照舊
     func testAchievementsAll() throws {
         let s = try makeStore(ShotData.state(second: true), page: 2)
         try shoot("Achievements-All", store: s) {
             NavigationStack { VeggieAchievementsView(book: s.achievements) }
         }
+        try shoot("Achievements-All-Dark", store: s, dark: true) {
+            NavigationStack { VeggieAchievementsView(book: s.achievements) }
+        }
     }
 
-    /// 原本的「全部習慣」頁收進農場了（2026-12-22 第二批）：Route.basket 畫的也是農場。截圖名字不改。
-    /// 在養的一隻、畢業的四隻、之後想養的一籤
+    /// 成就詳情（點一張貼紙整頁蓋上來）：拿到的那張（三十天）淺深各一張；還沒拿到的累積型（六十六天，數到 60／66）一張
+    func testAchievementDetail() throws {
+        let s = try makeStore(ShotData.state(second: true), page: 2)
+        let book: VeggieAchievementBook = s.achievements
+        let got: VeggieAchievement = try XCTUnwrap(book.all.first { $0.id == "node30" })
+        let locked: VeggieAchievement = try XCTUnwrap(book.all.first { $0.id == "node66" })
+        XCTAssertTrue(book.isUnlocked(got.id))
+        XCTAssertFalse(book.isUnlocked(locked.id))
+        let progress: VeggieProgress? = ShujiAchievements.progress(s.state, today: s.today)[locked.id]
+        for dark in [false, true] {
+            try shoot(dark ? "Achievement-Detail-Dark" : "Achievement-Detail", store: s, dark: dark) {
+                AchievementDetailView(book: book, item: got, progress: nil, fresh: false)
+            }
+        }
+        try shoot("Achievement-Detail-Locked", store: s) {
+            AchievementDetailView(book: book, item: locked, progress: progress, fresh: false)
+        }
+    }
+
+    /// 原本的「全部習慣」頁收進大家頁了（2026-12-22 第二批）：Route.basket 畫的也是大家頁（推進第二層的畫法，標題在導覽列）。
+    /// 截圖名字不改。在養的一隻、畢業的四隻、之後想養的一個
     func testBasketAll() throws {
         let s = try makeStore(ShotData.slimeFarm(), page: 0)
         XCTAssertEqual(s.state.slimeRaising(today: s.today).map(\.id), [ShotData.writeID])
@@ -258,7 +416,7 @@ final class ScreenshotTests: XCTestCase {
 
     // MARK: 更新提示（2026-12-20）
 
-    /// 「有新版本」卡片：今天頁、還沒記。卡片從上面出來，下面的史萊姆和地瓜圓盤要整個看得到、按得到
+    /// 「有新版本」卡片：今天頁、還沒記。卡片從上面出來，下面的史萊姆和長按鈕要整個看得到、按得到
     func testUpdateCard() throws {
         let s = try makeStore(ShotData.state(second: true))
         let notice = UpdateNoticeSetup.notice
@@ -304,10 +462,14 @@ final class ScreenshotTests: XCTestCase {
 
     // MARK: 手感六點（2026-12-20）
 
-    /// 按到七成：外圈跑到七成、肉烤黃、光條聚過來
+    /// 長按鈕按到七成（\.holdPreview）：紙色膠囊從左往右填到七成（淡梅紫），光條聚到左邊那滴果凍上
     func testFeelHold() throws {
-        let s = try makeStore(ShotData.state(second: true))
-        try shoot("Feel-Hold", store: s) { RootView().environment(\.holdPreview, 0.7) }
+        for dark in [false, true] {
+            let s = try makeStore(ShotData.state(second: true))
+            try shoot(dark ? "Feel-Hold-Dark" : "Feel-Hold", store: s, dark: dark) {
+                RootView().environment(\.holdPreview, 0.7)
+            }
+        }
     }
 
     /// 回來那一節：牠頭上的花正在打開（2026-12-22 藤不畫了，花只剩牠頭上那朵）。記好後等 1.7 秒拍
@@ -331,13 +493,13 @@ final class ScreenshotTests: XCTestCase {
         try shoot("Feel-Bloom-Full", store: s, settle: 2.3, prepare: { _ in self.comeBack(s) }) { RootView() }
     }
 
-    /// 記好了：圓盤沉下去、剩地瓜皮，下面寫「明天見」，牠在打盹（深色）
+    /// 記好了（深色）：木櫃上左邊「✓ 今天做了」、右邊「出去玩」，牠在打盹，右上是「復原」
     func testFeelDoneDark() throws {
         let s = try makeStore(ShotData.state(doneToday: true))
         try shoot("Feel-Done-Dark", store: s, dark: true) { RootView() }
     }
 
-    /// 「養成了」那張卡（原本是往上拖拔地瓜，2026-12-22 換成一顆按鈕「牠長大了」；截圖名字不改）
+    /// 「養成了」那張卡：卡上畫現在養的那一隻，一顆按鈕「牠長大了」（原本是往上拖著拔；截圖名字不改）
     func testFeelPull() throws {
         let s = try makeStore(ShotData.state(doneToday: true))
         try shoot("Feel-Pull", store: s, settle: 3) {
@@ -348,7 +510,8 @@ final class ScreenshotTests: XCTestCase {
 
     // MARK: 史萊姆（2026-12-21）
 
-    /// 今天・還沒記：牠站在土面中間，腳下一排格子，下面是地瓜圓盤
+    /// 今天・還沒做：牠坐在窗台上，木櫃上一排長大的點（每第 5 個大一點），下面是長按鈕「按住，今天做了」，
+    /// 左邊那滴果凍是牠的顏色
     func testSlimeToday() throws {
         let s = try makeStore(ShotData.slimeNow())
         try shoot("Slime-Today", store: s) { RootView() }
@@ -365,7 +528,7 @@ final class ScreenshotTests: XCTestCase {
         try shoot("Slime-Today-Done", store: s, settle: 4.5, prepare: { _ in self.comeBack(s) }) { RootView() }
     }
 
-    /// 剛種下去還沒記：一顆蛋，沒有格子
+    /// 剛開始養、還沒做過：一顆蛋坐在窗台上，木櫃上沒有長大的點，長按鈕的果凍滴是蛋殼色
     func testSlimeEgg() throws {
         var st = ShotData.slimeFamily()
         let now = st.habit?.id
@@ -374,10 +537,11 @@ final class ScreenshotTests: XCTestCase {
         st.habit?.planted = ShotData.today
         let s = try makeStore(st)
         try shoot("Slime-Egg", store: s) { RootView() }
+        try shoot("Slime-Egg-Dark", store: s, dark: true) { RootView() }
     }
 
-    /// 今天頁點牠彈出來的那張卡（原本拍苗圃，2026-12-22 第二批改成卡；截圖名字不改）：
-    /// 繼承的小籤、芋圓、每天寫作、兩條進度「長大」「變自動」、看家譜
+    /// 今天頁點牠彈出來的那張卡（原本拍苗圃，2026-12-22 第二批改成卡；截圖名字不改）。整張紙底：
+    /// 牠、芋圓、「每天寫作・第 32 天」、繼承的小籤、兩條進度「長大」「變自動」、牠會的、看牠的家譜
     func testSlimeNursery() throws {
         let s = try makeStore(ShotData.slimeFamily())
         let slime: SlimeProfile = try XCTUnwrap(s.state.slimeProfile(ShotData.writeID, today: s.today))
@@ -396,7 +560,7 @@ final class ScreenshotTests: XCTestCase {
         }
     }
 
-    /// 蛋的那張卡：「長大」右邊寫「還沒吃過」
+    /// 蛋的那張卡：「長大」右邊寫「還沒做過」
     func testSlimeCardEgg() throws {
         var st = ShotData.slimeFamily()
         let now = st.habit?.id
@@ -417,6 +581,7 @@ final class ScreenshotTests: XCTestCase {
         let s = try makeStore(ShotData.slimeFamily())
         XCTAssertEqual(s.state.slimeFamily(today: s.today).map(\.generation), [1, 2, 3])
         try shoot("Slime-Family", store: s) { NavigationStack { RouteView(route: .slimeFamily) } }
+        try shoot("Slime-Family-Dark", store: s, dark: true) { NavigationStack { RouteView(route: .slimeFamily) } }
     }
 
     /// 只有一隻：沒有線，也沒有「下一顆蛋帶著」
@@ -425,14 +590,17 @@ final class ScreenshotTests: XCTestCase {
         try shoot("Slime-Family-One", store: s) { NavigationStack { RouteView(route: .slimeFamily) } }
     }
 
-    /// 畢業那頁「牠長大了」：戴草帽，下面一排留下的基因
+    /// 畢業那頁（TodayView.swift 的 DugView）：牆上大標「蝶豆長大了」和留下的基因，牠戴草帽坐在窗台上；
+    /// 木櫃上一張紙卡三個數字（做了 91 天／回來 5 次／養了 96 天）、一句話、按鈕「孵下一顆蛋」
     func testSlimeDug() throws {
-        var st = ShotData.slimeFamily()
-        let book = try XCTUnwrap(st.basket.first)
-        st.habit = st.pastHabits.first { $0.id == book.habit }
-        st.justDug = book
-        let s = try makeStore(st)
-        try shoot("Slime-Dug", store: s) { RootView() }
+        for dark in [false, true] {
+            var st = ShotData.slimeFamily()
+            let book = try XCTUnwrap(st.basket.first)
+            st.habit = st.pastHabits.first { $0.id == book.habit }
+            st.justDug = book
+            let s = try makeStore(st)
+            try shoot(dark ? "Slime-Dug-Dark" : "Slime-Dug", store: s, dark: dark) { RootView() }
+        }
     }
 
     /// 十隻乘五階段
@@ -441,10 +609,12 @@ final class ScreenshotTests: XCTestCase {
         try shoot("Slime-Sheet", store: s) { ShotSlimeSheet() }
     }
 
-    // MARK: 農場（2026-12-22）
+    // MARK: 大家（原本叫農場，2026-12-23 介面重新規劃換成木架；圖名還是 Farm）
+    // 這一段的 Farm、Farm-All 是推進第二層的畫法（Route.farm，標題在導覽列）；當成第 0 頁的是上面的 Page-Farm 那幾張
 
-    /// 四隻、四塊地：早睡可以問（右上有圓點）、讀一頁書等著重新種（在打盹）、多喝水和散步不能點。
-    /// 卡的最下面一排 7 朵小花（第三批）
+    /// 畢業的四隻坐在木架上（一層三隻，第四隻在下一層），都戴草帽：早睡可以問（右上有圓點）、
+    /// 讀一頁書等著重新養（在打盹，多一行字）、多喝水和散步點了開牠的卡。
+    /// 架子下面一排 7 朵回來的小花（第三批）。腳下那塊地（ground）現在不畫了，資料還在，照舊對一次
     func testFarm() throws {
         let s = try makeStore(ShotData.slimeFarm())
         let residents = s.state.slimeResidents(today: s.today)
@@ -462,7 +632,7 @@ final class ScreenshotTests: XCTestCase {
         try shoot("Farm-Dark", store: s, dark: true) { NavigationStack { RouteView(route: .farm) } }
     }
 
-    /// 四段全空：一張空狀態，下面只剩「加一個」的小籤
+    /// 全空：只有一句「你養的史萊姆都會在這裡」（不放圖），下面紙卡一列「之後想養的」
     func testFarmEmpty() throws {
         let s = try makeStore(AppState())
         XCTAssertTrue(s.state.slimeResidents(today: s.today).isEmpty)
@@ -470,14 +640,15 @@ final class ScreenshotTests: XCTestCase {
         try shoot("Farm-Empty", store: s) { NavigationStack { RouteView(route: .farm) } }
     }
 
-    /// 只有在養的（還沒有畢業的）：最上面寫「在養 1 隻」
+    /// 只有在養的（還沒有畢業的）：最上面寫「在養 1 隻」，一層木架、牠坐正中間
     func testFarmRaisingOnly() throws {
         let s = try makeStore(ShotData.state())
         XCTAssertTrue(s.state.slimeResidents(today: s.today).isEmpty)
         try shoot("Farm-Raising", store: s) { NavigationStack { RouteView(route: .farm) } }
     }
 
-    /// 四段都有：在養的兩隻（一隻是蛋）、畢業的四隻、收起來的一個、之後想養的三籤。一頁放不下，上下各拍一張
+    /// 每一段都有：在養的兩隻（一隻是蛋）、畢業的四隻、紙卡「之後想養的 3 個」、收起來的一個（背單字）。
+    /// 一頁放不下，上下各拍一張
     func testFarmAll() throws {
         let s = try makeStore(ShotData.slimeFarmAll())
         XCTAssertEqual(s.state.slimeRaising(today: s.today).map(\.id), [ShotData.writeID, ShotData.stretchID])
@@ -511,9 +682,36 @@ final class ScreenshotTests: XCTestCase {
         }
     }
 
+    /// 畢業的那張卡（大家頁點不能問的那幾隻）：畫的是牠自己，戴草帽，下面名字和「住了 12 天」，
+    /// 再一張紙卡四列（時機、做了、回來、養了）。原本這裡畫的是地瓜
+    func testFarmGraduateCard() throws {
+        for dark in [false, true] {
+            let s = try makeStore(ShotData.slimeFarm(), page: 0)
+            let walk: SlimeResident = try XCTUnwrap(s.state.slimeResidents(today: s.today).first { $0.id == "hab-shot-walk" })
+            try shoot(dark ? "Farm-Graduate-Card-Dark" : "Farm-Graduate-Card", store: s, dark: dark, settle: 3) {
+                RootView()
+                    .sheet(isPresented: .constant(true)) {
+                        PotatoSheet(potato: walk.potato, stay: walk.stay).environment(s)
+                    }
+            }
+        }
+    }
+
+    /// 「之後想養的」那張卡（大家頁紙卡那一列點開）：三個排隊的小籤，最後一籤是「加一個」
+    func testFarmQueueSheet() throws {
+        for dark in [false, true] {
+            let s = try makeStore(ShotData.slimeFarmAll(), page: 0)
+            XCTAssertEqual(s.state.queue.count, 3)
+            try shoot(dark ? "Farm-Queue-Dark" : "Farm-Queue", store: s, dark: dark, settle: 3) {
+                RootView()
+                    .sheet(isPresented: .constant(true)) { FarmQueueSheet().environment(s) }
+            }
+        }
+    }
+
     // MARK: 名字與「牠會的」（2026-12-22 不無聊五樣）
 
-    /// 每天寫作那隻芋圓只吃過 count 顆（連續到昨天），順便取名字。吃 15 顆是會三個動作
+    /// 每天寫作那隻芋圓只做過 count 天（連續到昨天），順便取名字。做 15 天是會三個動作
     private func funStore(fed count: Int, name: String?) throws -> Store {
         var st: AppState = ShotData.slimeFamily()
         let first: DayKey = ShotData.today.adding(-count)
@@ -523,7 +721,7 @@ final class ScreenshotTests: XCTestCase {
         return s
     }
 
-    /// 取名字（第一次）：今天餵了第一顆、剛孵出來。小的牠、「牠孵出來了，是一隻芋圓」、輸入框提示字「芋圓」、
+    /// 取名字（第一次）：今天做了第一次、剛孵出來。整張紙底，小的牠、「牠孵出來了，是一隻芋圓」、輸入框提示字「芋圓」、
     /// 主按鈕「就叫芋圓」、次按鈕「先叫芋圓就好」
     func testFunName() throws {
         var st: AppState = ShotData.slimeFamily()
@@ -556,8 +754,8 @@ final class ScreenshotTests: XCTestCase {
         }
     }
 
-    /// 點牠的卡：最上面「阿圓」、下面「芋圓・每天寫作」、右邊「改名字」；
-    /// 兩條進度下面一排「牠會的」：吐泡泡、變扁、打滾，最後一顆虛線「再 10 顆學下一個」
+    /// 點牠的卡：最上面「阿圓」和右邊一支筆（改名字）、下面「芋圓・每天寫作・第 32 天」；
+    /// 兩條進度下面一排「牠會的」：吐泡泡、變扁、打滾，最後一籤凹色帶鎖「再 10 天學下一個」
     func testFunCard() throws {
         let s: Store = try funStore(fed: 15, name: "阿圓")
         let slime: SlimeProfile = try XCTUnwrap(s.state.slimeProfile(ShotData.writeID, today: s.today))
@@ -580,7 +778,7 @@ final class ScreenshotTests: XCTestCase {
         }
     }
 
-    /// 七個動作都會了（吃超過 40 顆）：一排七籤，沒有虛線那顆。沒取名字：最上面「芋圓」，下面只寫習慣名
+    /// 七個動作都會了（做超過 40 天）：一排七籤，沒有帶鎖的那一籤。沒取名字：最上面「芋圓」，下面只寫習慣名和第幾天
     func testFunCardAllMoves() throws {
         let s: Store = try makeStore(ShotData.slimeNow())
         let slime: SlimeProfile = try XCTUnwrap(s.state.slimeProfile(ShotData.writeID, today: s.today))
@@ -595,7 +793,7 @@ final class ScreenshotTests: XCTestCase {
 
     // MARK: 不無聊五樣：今天頁（泡泡、你不在的時候、學會動作）
 
-    /// 芋圓吃過 count 顆（連續到昨天），今天再餵一顆。這次打開要自動問的卡先用掉，才不會蓋住今天頁
+    /// 芋圓做過 count 天（連續到昨天），今天也做了。這次打開要自動問的卡先用掉，才不會蓋住今天頁
     private func funFedToday(before count: Int) throws -> Store {
         let s: Store = try funStore(fed: count, name: nil)
         s.state.records.append(DayRecord(id: "rec-shot-fun-today", habit: ShotData.writeID, kind: .done,
@@ -604,7 +802,8 @@ final class ScreenshotTests: XCTestCase {
         return s
     }
 
-    /// 餵完牠講一句：牠在打盹，頭上一個白泡泡，腳下那排第 5、10、15 格是大的（前兩個亮了）
+    /// 做完牠講一句：牠在打盹，頭上一個白泡泡，木櫃上那排點第 5、10、15 個是大的（前兩個亮了）。
+    /// 跟 Today-Done-Play 是同一份資料（那張看的是木櫃上的「今天做了」和「出去玩」）
     func testFunTalk() throws {
         let s: Store = try funFedToday(before: 12)
         XCTAssertNotNil(s.state.slimeLine(ShotData.writeID, today: s.today))
@@ -616,14 +815,14 @@ final class ScreenshotTests: XCTestCase {
         try shoot("Fun-Talk-Dark", store: s, dark: true) { RootView() }
     }
 
-    /// 你不在的時候：還沒餵，土上多一樣小東西，上面一行白底小字。哪一種平常是算出來的，這裡直接指定
+    /// 你不在的時候：還沒做，窗台上（或牠身上）多一樣小東西，上面一行白底小字。哪一種平常是算出來的，這裡直接指定
     private func shootTrace(_ name: String, _ trace: SlimeTrace) throws {
         let s: Store = try funStore(fed: 12, name: nil)
         XCTAssertNil(s.state.log(on: s.today))
         try shoot(name, store: s) { RootView().environment(\.slimeFunPreview, SlimeFunPreview.trace(trace)) }
     }
 
-    /// 洞在牠左邊
+    /// 兩本書在牠左邊（代號還叫 hole，原本是土上的洞）
     func testFunTraceHole() throws { try shootTrace("Fun-Trace-Hole", .hole) }
 
     /// 石頭在牠右邊
@@ -635,8 +834,8 @@ final class ScreenshotTests: XCTestCase {
     /// 頭上一片葉子
     func testFunTraceLeaf() throws { try shootTrace("Fun-Trace-Leaf", .leaf) }
 
-    /// 餵到第 15 顆學會打滾：牠滾到一半，上面一張卡「第 15 顆／芋圓學會打滾了／捏牠的時候，牠會滾給你看。」，
-    /// 腳下那排第 15 格（大的）剛亮。卡平常三秒自己收，截圖固定開著
+    /// 做到第 15 天學會打滾：牠滾到一半，上面一張卡「第 15 天／芋圓學會打滾了」加一句怎麼看牠做，
+    /// 木櫃上那排第 15 個點（大的）剛亮。卡平常三秒自己收，截圖固定開著
     func testFunLearn() throws {
         let s: Store = try funFedToday(before: 14)
         let slime: SlimeProfile = try XCTUnwrap(s.state.slimeProfile(ShotData.writeID, today: s.today))
@@ -652,28 +851,63 @@ final class ScreenshotTests: XCTestCase {
     }
 
     // MARK: 彈出窗外（2026-12-23）
+    // 介面重新規劃之後的順序：做完 →（Today-Done-Play）按「出去玩」→（Fling-Aim）往下拉 →（Fling-Pull）放手 →
+    // 牠在窗外玩三分鐘（Fling-Out）→ 自己回窗台（Fling-Back）。牠身上平常只有捏，瞄準中才是彈弓
 
-    /// 餵過了、可以彈：窗戶打開、開關句收掉、牠醒著，下面教一句
-    func testFlingReady() throws {
-        let s: Store = try funFedToday(before: 12)
-        XCTAssertTrue(s.state.canFling(ShotData.writeID, today: s.today))
-        try shoot("Fling-Ready", store: s) { RootView() }
+    /// 做完後有「出去玩」（原本的圖名是 Fling-Ready，那時候做完窗戶就自己打開）：
+    /// 窗戶關著、開關句還在、牠在打盹；木櫃上左邊「✓ 今天做了」不能按，右邊紙色按鈕「出去玩」
+    func testTodayDonePlay() throws {
+        for dark in [false, true] {
+            let s: Store = try funFedToday(before: 12)
+            XCTAssertTrue(s.state.canFling(ShotData.writeID, today: s.today))
+            try shoot(dark ? "Today-Done-Play-Dark" : "Today-Done-Play", store: s, dark: dark) { RootView() }
+        }
     }
 
-    /// 拉著：虛線預告（牠自己不會壓扁，手勢假不出來）
+    /// 瞄準中（按了「出去玩」之後）：窗戶打開、開關句收掉、牠醒著、泡泡收掉；
+    /// 木櫃上左邊教一句「按住牠往下拉，放手」，右邊按鈕變成「先不要」
+    func testFlingAim() throws {
+        for dark in [false, true] {
+            let s: Store = try funFedToday(before: 12)
+            XCTAssertTrue(s.state.canFling(ShotData.writeID, today: s.today))
+            try shoot(dark ? "Fling-Aim-Dark" : "Fling-Aim", store: s, dark: dark) {
+                RootView().environment(\.slimeFunPreview, SlimeFunPreview.aim)
+            }
+        }
+    }
+
+    /// 瞄準中拉著：虛線預告（牠自己不會壓扁，手勢假不出來）。往下 110 點，超過彈弓門檻 FlingRule.pullDown
     func testFlingPull() throws {
         let s: Store = try funFedToday(before: 40)
+        XCTAssertTrue(FlingPull(dx: 40, dy: 110).armed, "拉得不夠就不畫虛線")
         try shoot("Fling-Pull", store: s) {
             RootView().environment(\.slimeFunPreview, SlimeFunPreview.pull(dx: 40, dy: 110))
         }
     }
 
-    /// 今天在外面：窗台空著，窗外小小一隻
+    /// 彈出去、還在外面玩：窗戶開著、窗台空著，窗外小小一隻；木櫃上只剩「✓ 今天做了」。
+    /// 測試的時間停在同一刻，所以牠一直在外面（平常玩 FlingRule.playSeconds 秒就回來）
     func testFlingOut() throws {
         for dark in [false, true] {
             let s: Store = try funFedToday(before: 12)
             s.sendOut(ShotData.writeID, to: HomeSpot.of(s.homeView)[1])
+            XCTAssertNotNil(s.state.playingSpot(ShotData.writeID, today: s.today, now: s.now()))
             try shoot(dark ? "Fling-Out-Dark" : "Fling-Out", store: s, dark: dark) { RootView() }
+        }
+    }
+
+    /// 彈出去、回來之後：牠回窗台了（可以捏），窗戶關上；「出去玩」不再出現，「✓ 今天做了」佔滿。
+    /// 出門那一筆不給出門時間（leftAt），就是已經回來了
+    func testFlingBack() throws {
+        for dark in [false, true] {
+            let s: Store = try funFedToday(before: 12)
+            let day: DayKey = s.today
+            let spot: HomeSpot = HomeSpot.of(s.homeView)[1]
+            s.state.outings = [Outing(habit: ShotData.writeID, day: day, spot: spot.id)]
+            XCTAssertTrue(s.state.wentOut(ShotData.writeID, today: day))
+            XCTAssertNil(s.state.playingSpot(ShotData.writeID, today: day, now: s.now()))
+            XCTAssertFalse(s.state.canFling(ShotData.writeID, today: day))
+            try shoot(dark ? "Fling-Back-Dark" : "Fling-Back", store: s, dark: dark) { RootView() }
         }
     }
 
@@ -716,7 +950,8 @@ final class ScreenshotTests: XCTestCase {
         return s
     }
 
-    /// 農場最上面的明信片
+    /// 大家頁有明信片的時候（原本最上面那一排明信片 FarmPostcards 已經拿掉，圖名不改）：
+    /// 木架（在養的一隻、畢業的兩隻）下面那張紙卡多一列「明信片 7 張」，再一列「之後想養的」
     func testFarmPostcards() throws {
         try shoot("Farm-Postcards", store: postcardStore(page: 0)) { RootView() }
         try shoot("Farm-Postcards-Dark", store: postcardStore(page: 0), dark: true) { RootView() }
@@ -724,9 +959,24 @@ final class ScreenshotTests: XCTestCase {
 
     /// 全部的明信片
     func testPostcardsAll() throws {
-        let s: Store = try postcardStore(page: 0)
-        s.route = [.postcards]
-        try shoot("Postcards-All", store: s) { RootView() }
+        for dark in [false, true] {
+            let s: Store = try postcardStore(page: 0)
+            s.route = [.postcards]
+            try shoot(dark ? "Postcards-All-Dark" : "Postcards-All", store: s, dark: dark) { RootView() }
+        }
+    }
+
+    /// 有明信片時牠的卡：「牠會的」下面多一段「去過的地方」，最近三張小明信片（白邊、歪一點），右邊「全部 7 張」
+    func testSlimeCardPlaces() throws {
+        for dark in [false, true] {
+            let s: Store = try postcardStore(page: 1)
+            let slime: SlimeProfile = try XCTUnwrap(s.state.slimeProfile(ShotData.writeID, today: s.today))
+            XCTAssertFalse(s.state.postcards(today: s.today).filter { $0.habit == ShotData.writeID }.isEmpty)
+            try shoot(dark ? "Slime-Card-Places-Dark" : "Slime-Card-Places", store: s, dark: dark, settle: 3) {
+                RootView()
+                    .sheet(isPresented: .constant(true)) { SlimeCardSheet(slime: slime, onFamily: {}).environment(s) }
+            }
+        }
     }
 
     // MARK: 帶東西出門（2026-12-23）
@@ -743,7 +993,7 @@ final class ScreenshotTests: XCTestCase {
         return s
     }
 
-    /// 還沒餵：氣球停在窗外左上，窗台兩邊各一樣東西
+    /// 還沒做：氣球停在窗外左上，窗台兩邊各一樣東西
     func testTripBalloon() throws {
         for dark in [false, true] {
             let s = try tripStore(fedToday: false)
@@ -752,9 +1002,13 @@ final class ScreenshotTests: XCTestCase {
         }
     }
 
-    /// 餵過了：窗戶打開，氣球可以點
+    /// 做完了、氣球來了：窗戶還關著，木櫃上「✓ 今天做了」和「出去玩」。
+    /// 按了「出去玩」（Trip-Aim）：窗戶打開、氣球可以點，木櫃上那句是「點氣球，選個地方」
     func testTripReady() throws {
         try shoot("Trip-Ready", store: tripStore(fedToday: true)) { RootView() }
+        try shoot("Trip-Aim", store: tripStore(fedToday: true)) {
+            RootView().environment(\.slimeFunPreview, SlimeFunPreview.aim)
+        }
     }
 
     func testTripChoose() throws {
@@ -790,7 +1044,7 @@ final class ScreenshotTests: XCTestCase {
         try shoot("Trip-Away", store: tripStore(fedToday: false, away: 1)) { RootView() }
     }
 
-    /// 餵完挑便當；挑好之後貝殼不在窗台上
+    /// 做完挑便當（最後一格「只放果凍」是一滴果凍，原本是地瓜）；挑好之後貝殼不在窗台上
     func testTripLunch() throws {
         for dark in [false, true] {
             let s = try tripStore(fedToday: true, away: 1)
@@ -1051,6 +1305,18 @@ private struct ShotSettings: View {
     }
 }
 
+/// 從設定再推進去的那幾頁（我的習慣、跳過的理由）：標題列照 RootView 推進去時的樣子（小標題）
+private struct ShotRoute: View {
+    var route: Route
+
+    var body: some View {
+        NavigationStack {
+            RouteView(route: route)
+                .navigationBarTitleDisplayMode(.inline)
+        }
+    }
+}
+
 /// 設定 → 窗外風景
 private struct ShotHomeViews: View {
     var body: some View {
@@ -1267,7 +1533,7 @@ extension ShotData {
         return s
     }
 
-    /// 農場四隻，在養的還是每天寫作（docs/史萊姆-農場-規格.md）：
+    /// 大家頁畢業的四隻，在養的還是每天寫作（docs/史萊姆-農場-規格.md；月之丘、森林這些地現在不畫，資料還在）：
     /// 早睡（仙草，月之丘，挖出來 5 個月、沒問過：可以問）、讀一頁書（蝶豆，森林，排在之後想養的：等著重新種）、
     /// 多喝水（汽水，池塘，挖出來 40 天、5 天前問過）、散步（薄荷，草原，挖出來 12 天）
     static func slimeFarm() -> AppState {
@@ -1308,8 +1574,8 @@ extension ShotData {
         return s
     }
 
-    /// 農場四段都有（docs/史萊姆為主-第二批規格.md 第 1 項）：slimeFarm 再加
-    /// 在養的第二隻（睡前伸展，昨天才種、還沒餵過，是蛋）、收起來的一個（背單字，做了 12 天）、之後想養的三籤
+    /// 大家頁每一段都有（docs/史萊姆為主-第二批規格.md 第 1 項）：slimeFarm 再加
+    /// 在養的第二隻（睡前伸展，昨天才開始養、還沒做過，是蛋）、收起來的一個（背單字，做了 12 天）、之後想養的三個
     static func slimeFarmAll() -> AppState {
         var s = slimeFarm()
         let zone = TimeZone.current.identifier
@@ -1326,3 +1592,87 @@ extension ShotData {
         return s
     }
 }
+
+// MARK: - 圖名對照（看 screenshots 那包圖的時候對這張表；有 -Dark 的是同一個畫面的深色）
+//
+// 今天頁
+//   Main                         還沒做，兩個習慣（上面有切換列）
+//   Slime-Today(-Dark)           還沒做：牠坐在窗台上、木櫃上長大的點、長按鈕「按住，今天做了」
+//   Slime-Egg(-Dark)             蛋的時候：還沒做過，長按鈕的果凍滴是蛋殼色
+//   Feel-Hold(-Dark)             長按鈕按到七成
+//   Today-Done                   做完，有「給自己：」那一行
+//   Feel-Done-Dark               做完（深色）
+//   Today-Done-Play(-Dark)       做完後木櫃上「✓ 今天做了」加「出去玩」，窗戶關著（原本叫 Fling-Ready）
+//   Fun-Talk(-Dark)              做完牠講一句的泡泡（跟上一張同一份資料）
+//   Slime-Today-Done、Feel-Bloom、Feel-Bloom-Full   回來的那一天，牠頭上開花
+//   Fun-Learn(-Dark)             學會動作的卡
+//   Fun-Trace-Hole／Pebble／Mud／Leaf   還沒做時「你不在的時候」的四種痕跡
+//   Today-LetGo-Dark             放手中
+//   Today-Empty                  收起最後一個習慣之後的空狀態
+//   Update-Card(-Dark)、Update-WhatsNew   「有新版本」卡片、「新功能」頁
+// 出去玩（彈出窗外）
+//   Fling-Aim(-Dark)             瞄準中：窗戶打開，木櫃上「按住牠往下拉，放手」和「先不要」
+//   Fling-Pull                   瞄準中拉著，虛線預告
+//   Fling-Out(-Dark)             彈出去還在外面：窗台空著
+//   Fling-Back(-Dark)            彈出去回來後：牠回窗台，只剩「✓ 今天做了」
+//   Fling-Postcard、Fling-Again  隔天的明信片、又去同一個地方講一句
+//   Spots-<窗景>                 十扇窗各五個落腳處
+// 帶東西出門
+//   Trip-Balloon(-Dark)          還沒做，氣球停在窗外
+//   Trip-Ready、Trip-Aim         做完氣球來了；按了「出去玩」之後「點氣球，選個地方」
+//   Trip-Choose、Trip-Ride-1…3   選地方的卡、坐上氣球三格
+//   Trip-Away                    牠出遠門，今天還沒做
+//   Trip-Lunch(-Dark)、Trip-Packed   挑便當、挑好了
+//   Trip-Card、Trip-Card-Home    遠門寄回來的明信片、到家那張
+//   Trip-Postcards、Trip-Shelf、Things-<窗景>   明信片頁的遠門、窗台擺滿、窗外還沒撿的東西
+// 大家（原本叫農場）
+//   Page-Farm(-Dark)             第 0 頁：在養的一隻、畢業的四隻（木架三隻加一隻兩層）
+//   Page-Farm-All(-Dark)、Page-Farm-All-Bottom   在養的兩隻（一隻是蛋）加畢業的四隻；捲到底看紙卡和收起來的
+//   Page-Farm-Empty(-Dark)       空的大家頁
+//   Farm-Postcards(-Dark)        有明信片：紙卡多一列「明信片 N 張」
+//   Farm、Farm-Dark、Farm-Raising、Farm-Empty、Farm-All、Farm-All-Bottom、Farm-All-Dark、Basket-All
+//                                同一頁推進第二層的畫法（標題在導覽列，現在 app 裡沒有入口，留著當保險）
+//   Farm-Ask                     每月問畢業的一句
+//   Farm-Graduate-Card(-Dark)    畢業的那張卡（PotatoSheet，畫牠自己）
+//   Farm-Queue(-Dark)            「之後想養的」那張卡
+// 牠的卡、取名、家譜、明信片
+//   Slime-Nursery(-Dark)         牠的卡
+//   Slime-Card-Egg               蛋的卡
+//   Slime-Card-Places(-Dark)     有明信片時的卡（去過的地方）
+//   Fun-Card(-Dark)、Fun-Card-AllMoves   取過名字的卡、七個動作都會的卡
+//   Fun-Name、Fun-Rename         取名字、改名字
+//   Slime-Family(-Dark)、Slime-Family-One   家譜三代、只有一隻
+//   Postcards-All(-Dark)         全部的明信片
+//   Slime-Sheet                  十隻乘五階段總表
+// 紀錄
+//   Field-Calendar(-Dark)        月曆（芋圓，兩個習慣）
+//   Field-Calendar-Done(-Dark)、Field-Calendar-Skip(-Dark)   月曆上今天做了、今天跳過
+//   Field-Calendar-White(-Dark)  白殼那隻（湯圓）的月曆
+//   Field-Calendar-DarkShell(-Dark)   深殼那隻（仙草）的月曆
+//   Field-Analysis(-Dark)        分析
+// 週報與自動問的卡
+//   Week-Potatoes(-Dark)         週報七滴果凍：沒做、回來、做了、跳過
+//   Week-Potatoes-Now            這一週：做了、今天還沒做、還沒到
+//   Week-Potatoes-Mixed(-Dark)   四種都有的一週
+//   Week-Potatoes-Change         四問答完，多一張改法卡
+//   Sheet-Review                 開始四問第 1 題
+//   Today-Back-A                 回來卡，只漏昨天（沒有牠）
+//   Today-Back-Slime(-Dark)      回來卡，漏兩天，有牠的那一步
+//   Sheet-RemindOff(-Dark)       「你已經不需要我提醒了」
+//   Feel-Pull                    「養成了」那張卡
+//   Sheet-Skip-Dark              跳過單
+// 畢業頁
+//   Slime-Dug(-Dark)             DugView：「〇〇長大了」、三個數字、「孵下一顆蛋」
+// 新手對答
+//   Talk-1(-Dark)                第一步
+//   Talk-2-Floor(-Dark)          有選項的一步
+//   Talk-3-Trigger、Talk-4-Rival、Talk-5-Block、Talk-6-Reward   中間幾步
+//   Talk-7-Plan(-Dark)           最後一頁
+//   Talk-Wait（或 Talk-Wait-第2步）   加一個習慣，等 AI
+// 設定、成就、付費
+//   Settings-Main(-Dark)、Settings-General、Settings-Bottom   設定頁的上、中、底
+//   Settings-Habit(-Dark)、Settings-SkipReasons(-Dark)   我的習慣、跳過的理由
+//   Home-Views、Home-Views-Full-Dark   窗外風景
+//   Achievements-All(-Dark)      成就頁
+//   Achievement-Detail(-Dark)、Achievement-Detail-Locked   成就詳情：拿到的、還沒拿到的
+//   Paywall(-Dark)、Paywall-AI(-Dark)   付費頁

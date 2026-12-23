@@ -14,23 +14,23 @@ struct AchievementBanner: View {
                 VStack(alignment: .leading, spacing: Sp.s1 / 2) {
                     Text(AchievementText.bannerTitle(item))
                         .font(Ty.headline.font)
-                        .foregroundStyle(AchievementPalette.cream)
+                        .foregroundStyle(Theme.ink)
                     Text(AchievementText.bannerHint)
                         .font(Ty.footnote.font)
-                        .foregroundStyle(AchievementPalette.creamSecondary)
+                        .foregroundStyle(Theme.sub)
                 }
                 .multilineTextAlignment(.leading)
                 .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: Sp.s2)
                 Image(systemName: "chevron.right")
                     .font(Ty.footnote.font.weight(.semibold))
-                    .foregroundStyle(AchievementPalette.creamTertiary)
+                    .foregroundStyle(Theme.faint)
                     .accessibilityHidden(true)
             }
             .padding(.leading, Sp.s2)
             .padding(.trailing, Sp.s4)
             .padding(.vertical, Sp.s1 + Sp.s1 / 2)
-            .background(AchievementPalette.banner, in: RoundedRectangle(cornerRadius: Rd.xxl + Sp.s2, style: .continuous))
+            .background(Theme.paper, in: RoundedRectangle(cornerRadius: Rd.xxl + Sp.s2, style: .continuous))
             .domyShadow(DomyTokens.Elevation.level2)
             .contentShape(RoundedRectangle(cornerRadius: Rd.xxl + Sp.s2, style: .continuous))
         }

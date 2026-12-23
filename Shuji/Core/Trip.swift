@@ -10,7 +10,7 @@ enum TripRule {
     static let least = 2
     /// 回家之後歇幾天氣球再來
     static let rest = 14
-    /// 停了超過幾天，下一次餵完就回家（跟 longAbsence 一樣）
+    /// 停了超過幾天，下一次做完就回家（跟 longAbsence 一樣）
     static let tooLong = 14
     /// 挑東西最多擺幾樣
     static let shown = 3
@@ -91,13 +91,13 @@ enum FarStories {
         }
     }
 
-    /// 只放地瓜，三句輪流
+    /// 只放果凍，三句輪流
     static func plain(_ place: HomeView, _ n: Int) -> FarStory? {
         let list: [FarStory]
         switch place {
         case .jingyu:
             list = [FarStory(spot: "jingyu.fish", line: "跟著魚群排隊，排到最後也不知道在排什麼。"),
-                    FarStory(spot: "jingyu.star", line: "地瓜分海星一口。牠沒說話，可是吃完了。"),
+                    FarStory(spot: "jingyu.star", line: "果凍分海星一口。牠沒說話，可是吃完了。"),
                     FarStory(spot: "jingyu.coral", line: "躺在珊瑚裡，旁邊那位打呼很大聲。")]
         case .shancheng:
             list = [FarStory(spot: "shancheng.eaves", line: "屋頂漏水。我坐在漏的地方，剛好塞住。"),
@@ -142,7 +142,7 @@ enum FarStories {
 
 // MARK: - 存檔
 
-/// 一個便當。item 是 nil 就是只放地瓜
+/// 一個便當。item 是 nil 就是只放果凍
 struct Lunch: Codable, Equatable {
     var day: DayKey
     var item: Keepsake?
@@ -176,8 +176,8 @@ struct FarCard: Identifiable, Equatable {
 // MARK: - 算
 
 extension AppState {
-    /// 寄出去的便當是哪幾天：出發之後餵過的，補記的不算。
-    /// 滿兩個就停；隔了太久才餵的那一次也停（那次之後就回家）
+    /// 寄出去的便當是哪幾天：出發之後做過的，補記的不算。
+    /// 滿兩個就停；隔了太久才做的那一次也停（那次之後就回家）
     private func lunchDays(_ trip: Trip, today: DayKey) -> (days: [DayKey], done: Bool) {
         var days = Set<DayKey>()
         for r in records where r.habit == trip.habit && r.isActive {
@@ -281,7 +281,7 @@ extension AppState {
         currentTrip(today: today)?.packs.first { $0.day == today }?.item
     }
 
-    /// 今天餵過了、便當還沒決定放什麼
+    /// 今天做過了、便當還沒決定放什麼
     func lunchWaiting(_ habitID: String, today: DayKey) -> Bool {
         guard let trip = currentTrip(today: today), trip.habit == habitID else { return false }
         return lunchDays(trip, today: today).days.contains(today) && !trip.packs.contains { $0.day == today }

@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// 所有成就（照豆鍵）：拿到幾張、分類格子（拿到的是貼紙、沒拿到的是白剪影，累積型疊進度環、秘密的疊問號）。
-/// 從設定頁最上面那張卡、田的獎盃推進來；深梅紫底、奶油字。
+/// 所有成就：拿到幾張、分類格子（拿到的是貼紙、沒拿到的是淡色剪影，累積型疊進度環、秘密的疊問號）。
+/// 從設定頁最上面那張卡推進來；牆底、紙卡（2026-12-23 從深梅紫改）。
 /// 名字和參數照舊（RootView 的 RouteView 用 VeggieAchievementsView(book:)），進度從 Store 算
 struct VeggieAchievementsView: View {
     var book: VeggieAchievementBook
@@ -25,7 +25,7 @@ struct VeggieAchievementsView: View {
                 }
                 Text(AchievementText.footnote)
                     .domyType(Ty.footnote)
-                    .foregroundStyle(AchievementPalette.creamSecondary)
+                    .foregroundStyle(Theme.sub)
                     .padding(.horizontal, Sp.s1)
             }
             .padding(.horizontal, Sz.screenMargin)
@@ -34,11 +34,10 @@ struct VeggieAchievementsView: View {
             .frame(maxWidth: Theme.contentMaxWidth)
             .frame(maxWidth: .infinity)
         }
-        .background { AchievementPalette.background.ignoresSafeArea() }
+        .background { Theme.wall.ignoresSafeArea() }
         .navigationBarTitleDisplayMode(.inline)
-        .toolbarBackground(AchievementPalette.top, for: .navigationBar)
+        .toolbarBackground(Theme.wall, for: .navigationBar)
         .toolbarBackground(.visible, for: .navigationBar)
-        .toolbarColorScheme(.dark, for: .navigationBar)
         .fullScreenCover(item: $detail) { a in
             AchievementDetailView(book: book, item: a, progress: AchievementGroupSection.ring(a, book: book, progress: progress),
                                   fresh: book.isFresh(a.id))
@@ -49,16 +48,16 @@ struct VeggieAchievementsView: View {
         VStack(alignment: .leading, spacing: Sp.s1) {
             Text(AchievementText.title)
                 .domyType(Ty.largeTitle)
-                .foregroundStyle(AchievementPalette.cream)
+                .foregroundStyle(Theme.ink)
                 .accessibilityAddTraits(.isHeader)
             HStack(alignment: .firstTextBaseline, spacing: Sp.s2) {
                 Text(verbatim: "\(book.count)")
                     .font(.system(size: scoreSize, weight: .bold)) // domy-ignore: 大數字，照豆鍵 64
                     .monospacedDigit()
-                    .foregroundStyle(AchievementPalette.cream)
+                    .foregroundStyle(Theme.ink)
                 Text(verbatim: "／\(book.total) 張")
                     .font(Ty.title2.font)
-                    .foregroundStyle(AchievementPalette.creamSecondary)
+                    .foregroundStyle(Theme.sub)
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(AchievementText.score(book.count, of: book.total))
@@ -110,18 +109,18 @@ private struct AchievementGroupSection: View {
         return HStack(alignment: .firstTextBaseline, spacing: Sp.s2) {
             Text(title)
                 .font(Ty.title3.font)
-                .foregroundStyle(AchievementPalette.cream)
+                .foregroundStyle(Theme.ink)
                 .accessibilityAddTraits(.isHeader)
             if let note = ShujiAchievements.groupNotes[title] {
                 Text(note)
                     .font(Ty.subheadline.font)
-                    .foregroundStyle(AchievementPalette.creamSecondary)
+                    .foregroundStyle(Theme.sub)
             }
             Spacer(minLength: Sp.s2)
             Text(verbatim: "\(got)／\(items.count)")
                 .font(Ty.subheadline.font)
                 .monospacedDigit()
-                .foregroundStyle(AchievementPalette.creamSecondary)
+                .foregroundStyle(Theme.sub)
         }
         .padding(.horizontal, Sp.s1)
     }
@@ -160,15 +159,15 @@ private struct AchievementCellLabel: View {
                 .padding(.bottom, Sp.s1)
             Text(AchievementText.shownName(item, got: date != nil))
                 .font(Ty.headline.font)
-                .foregroundStyle(date != nil ? AchievementPalette.cream : AchievementPalette.creamSecondary)
+                .foregroundStyle(date != nil ? Theme.ink : Theme.sub)
             Text(AchievementText.shownCondition(item, got: date != nil))
                 .domyType(Ty.subheadline)
-                .foregroundStyle(AchievementPalette.creamSecondary)
+                .foregroundStyle(Theme.sub)
             if let date {
                 Text(AchievementText.day(date))
                     .font(Ty.caption.font)
                     .monospacedDigit()
-                    .foregroundStyle(AchievementPalette.gold)
+                    .foregroundStyle(Theme.strong)
             }
         }
         .multilineTextAlignment(.center)
@@ -177,12 +176,12 @@ private struct AchievementCellLabel: View {
         .padding(.top, Sp.s3)
         .padding(.bottom, Sp.s3 + Sp.s1 / 2)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .background(AchievementPalette.card, in: RoundedRectangle(cornerRadius: Rd.xxl, style: .continuous))
+        .background(Theme.paper, in: RoundedRectangle(cornerRadius: Rd.xl, style: .continuous))
         .overlay(alignment: .topTrailing) {
             if fresh {
                 AchievementNewTag()
             }
         }
-        .contentShape(RoundedRectangle(cornerRadius: Rd.xxl, style: .continuous))
+        .contentShape(RoundedRectangle(cornerRadius: Rd.xl, style: .continuous))
     }
 }

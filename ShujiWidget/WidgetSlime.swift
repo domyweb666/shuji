@@ -87,7 +87,7 @@ struct WidgetSlimeView: View {
     /// SlimeKind 的 rawValue，圖檔名用
     var kind: String
     var egg: Bool
-    /// 餵過了：眼睛彎彎閉著
+    /// 今天做了：眼睛彎彎閉著
     var asleep: Bool
     @Environment(\.colorScheme) private var scheme
 

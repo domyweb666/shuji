@@ -90,7 +90,7 @@ final class TripTests: XCTestCase {
         XCTAssertFalse(s.lunchWaiting(id, today: D), "出發那天不用便當")
 
         let one = D.adding(1), two = D.adding(2), home = D.adding(3)
-        XCTAssertFalse(s.lunchWaiting(id, today: one), "還沒餵")
+        XCTAssertFalse(s.lunchWaiting(id, today: one), "還沒做")
         feed(&s, one)
         XCTAssertTrue(s.lunchWaiting(id, today: one))
         XCTAssertEqual(s.lunchChoices(today: one), [.shell, .leaf])
@@ -107,7 +107,7 @@ final class TripTests: XCTestCase {
         XCTAssertFalse(s.rodeHome(id, today: home), "照常回家不說順路")
         XCTAssertEqual(s.keepsakes(today: home), [.shell, .leaf, .star])
         let last = s.newFarCard(id, today: home)
-        XCTAssertNil(last?.item, "沒挑就是只放地瓜")
+        XCTAssertNil(last?.item, "沒挑就是只放果凍")
         XCTAssertEqual(last?.story, FarStories.plain(.jingyu, 0))
         XCTAssertEqual(last.flatMap { s.giftWith($0, today: home) }, .star)
 
@@ -228,7 +228,7 @@ final class TripTests: XCTestCase {
         store.state.ensureSlimes()
         guard let place = store.tripPlaces.first else { return XCTFail("氣球應該來了") }
         store.startTrip(id, to: place)
-        XCTAssertEqual(store.state.trips, [], "還沒餵")
+        XCTAssertEqual(store.state.trips, [], "還沒做")
         store.logToday()
         store.startTrip(id, to: place)
         XCTAssertEqual(store.state.trips.count, 1)

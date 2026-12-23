@@ -1,6 +1,7 @@
 import SwiftUI
 
 // 完整版的付費頁（docs/完整版買斷-規格.md「付費頁」）。不放史萊姆，也不放地瓜。
+// 2026-12-23 介面重新規劃：只換底色與卡（牆底、紙卡），字一個都沒動。
 
 /// 付費頁上的承諾句。多米逐字確認過才送審，要改先改規格
 enum FullPromise {
@@ -43,7 +44,7 @@ struct PaywallSheet: View {
             SheetTitle("習慣史萊姆完整版")
             Text(FullPromise.once)
                 .domyType(Ty.subheadline)
-                .foregroundStyle(Theme.fg2)
+                .foregroundStyle(Theme.sub)
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: .infinity)
             Card {
@@ -69,11 +70,12 @@ struct PaywallSheet: View {
                 .font(Ty.callout.font)
                 .foregroundStyle(Theme.strong)
                 .frame(width: Sp.s8, height: Sp.s8)
-                .background(Theme.soft, in: Circle())
+                // 圖示後面的圓在紙卡上：用凹色，梅紫淡底只留給籤和選到的那一項
+                .background(Theme.sunk, in: Circle())
                 .accessibilityHidden(true)
             Text(line.text)
                 .domyType(Ty.body)
-                .foregroundStyle(Theme.fg)
+                .foregroundStyle(Theme.ink)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
         }
@@ -88,10 +90,10 @@ struct PaywallSheet: View {
         VStack(spacing: Sp.s3) {
             message
             if purchases.isFull {
-                DomyButton("好") { dismiss() }
+                DomyButton("好", size: .large) { dismiss() }
             } else {
                 VStack(spacing: Sp.s2) {
-                    DomyButton(buyTitle, disabled: waiting) { tapBuy() }
+                    DomyButton(buyTitle, size: .large, disabled: waiting) { tapBuy() }
                     DomyButton("恢復購買", variant: .quiet, size: .compact, disabled: purchases.busy) {
                         Task { await purchases.restore() }
                     }
@@ -102,7 +104,7 @@ struct PaywallSheet: View {
         .padding(.vertical, Sp.s3)
         .frame(maxWidth: Theme.contentMaxWidth)
         .frame(maxWidth: .infinity)
-        .background(Theme.sheetBackground)
+        .background(Theme.wall)
     }
 
     /// 出了問題用提醒框，其他是灰字

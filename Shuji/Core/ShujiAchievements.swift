@@ -4,20 +4,20 @@ import Foundation
 /// 算法都從存檔算得出來，所以重裝、還原備份也拿得回來。元件在 Achievements/VeggieAchievements.swift（蔬菜家族共用）。
 enum ShujiAchievements {
     static let all: [VeggieAchievement] = [
-        // 一節一節：所有習慣加起來記了幾節
-        .init(id: "node1", title: "第一顆", detail: "餵了第一顆", icon: "leaf", group: "一顆一顆"),
-        .init(id: "node7", title: "七顆", detail: "累積餵 7 顆", icon: "leaf.fill", group: "一顆一顆"),
-        .init(id: "node30", title: "三十顆", detail: "累積餵 30 顆", icon: "camera.macro", group: "一顆一顆"),
-        .init(id: "node66", title: "六十六顆", detail: "累積餵 66 顆", icon: "tree", group: "一顆一顆"),
-        .init(id: "node100", title: "一百顆", detail: "累積餵 100 顆", icon: "tree.fill", group: "一顆一顆"),
-        .init(id: "node365", title: "一整年的份", detail: "累積餵 365 顆", icon: "sun.max.fill", group: "一顆一顆"),
+        // 一天一天：所有習慣加起來做了幾天
+        .init(id: "node1", title: "第一天", detail: "做了第一次", icon: "leaf", group: "一天一天"),
+        .init(id: "node7", title: "七天", detail: "累積做了 7 天", icon: "leaf.fill", group: "一天一天"),
+        .init(id: "node30", title: "三十天", detail: "累積做了 30 天", icon: "camera.macro", group: "一天一天"),
+        .init(id: "node66", title: "六十六天", detail: "累積做了 66 天", icon: "tree", group: "一天一天"),
+        .init(id: "node100", title: "一百天", detail: "累積做了 100 天", icon: "tree.fill", group: "一天一天"),
+        .init(id: "node365", title: "一整年的份", detail: "累積做了 365 天", icon: "sun.max.fill", group: "一天一天"),
         // 回來：斷了又接上
-        .init(id: "return1", title: "接回來了", detail: "斷了之後回來餵一顆", icon: "arrow.uturn.backward", group: "回來"),
+        .init(id: "return1", title: "接回來了", detail: "斷了之後又回來做", icon: "arrow.uturn.backward", group: "回來"),
         .init(id: "return5", title: "常回來的人", detail: "回來過 5 次", icon: "arrow.triangle.2.circlepath", group: "回來"),
         .init(id: "skipReason", title: "照顧自己", detail: "跳過一天，說了理由", icon: "hand.raised", group: "回來"),
         // 田：習慣長得怎樣
-        .init(id: "halfway", title: "走了一半", detail: "餵到預計天數的一半", icon: "flag", group: "長大"),
-        .init(id: "estimate", title: "走完預計", detail: "餵滿預計的天數", icon: "flag.checkered", group: "長大"),
+        .init(id: "halfway", title: "走了一半", detail: "做到預計天數的一半", icon: "flag", group: "長大"),
+        .init(id: "estimate", title: "走完預計", detail: "做滿預計的天數", icon: "flag.checkered", group: "長大"),
         .init(id: "review1", title: "開始四問", detail: "做完一次開始四問", icon: "checklist", group: "長大"),
         .init(id: "letgoPass", title: "放手也會做", detail: "放手測試那幾天照樣做了", icon: "hand.thumbsup", group: "長大"),
         .init(id: "twoHabits", title: "兩隻一起養", detail: "同時養兩個習慣", icon: "square.split.2x1", group: "長大"),
@@ -28,7 +28,7 @@ enum ShujiAchievements {
 
     /// 成就頁分組標題旁邊的小字
     static let groupNotes: [String: String] = [
-        "一顆一顆": "餵了幾顆",
+        "一天一天": "做了幾天",
         "回來": "斷了又回來",
         "長大": "養得怎樣",
         "養成了": "畢業的習慣",

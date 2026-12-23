@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 還沒養的時候：一打開就是跟蛋對答（2026-12-22 說話的從地瓜換成蛋，在 TalkView 的 TalkEgg）
+/// 還沒養的時候：一打開就是跟蛋對答，蛋坐在窗台上（TalkView）。沒有歡迎頁、沒有輪播
 struct OnboardingView: View {
     @Environment(Store.self) private var store
 
@@ -227,8 +227,8 @@ struct ManualPlantView: View {
             if Wording.isFood(triggerValue) && !Wording.isFood(floorValue) {
                 warnings(floor: "", trigger: triggerValue)
             }
-            // 答完進今天頁是一顆蛋，餵第一顆才孵出來：最後一句先講
-            Foot("做完第一次，回來餵蛋一顆地瓜，牠就孵出來。")
+            // 答完進今天頁是一顆蛋，做第一次才孵出來：最後一句先講
+            Foot("做第一次，牠就孵出來。")
             DomyButton("開始養", disabled: triggerValue.isEmpty) { plant() }
         }
     }

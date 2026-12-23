@@ -22,7 +22,7 @@ struct SentenceView: View {
                 RowSep()
                 row(.why)
             }
-            // 規劃時跟地瓜一起想的三件（多米 2026-11-26 加）
+            // 規劃時跟蛋一起想的三件（多米 2026-11-26 加）
             DomySection(title: "身邊的事", footer: "每一列點一下，挑一個就換好。") {
                 row(.rival)
                 RowSep()

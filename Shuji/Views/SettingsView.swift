@@ -2,7 +2,7 @@ import SwiftUI
 import UIKit
 import VeggieKit
 
-/// 設定（2026-11-25 多米選 A）：四張卡都不放標題，成就（深色卡，2026-12-13）→ app 專屬 → 一般 → 資料與購買 → 支援與關於 → 頁尾。
+/// 設定（2026-11-25 多米選 A）：四張卡都不放標題，成就（紙卡，2026-12-23 從深色卡改）→ app 專屬 → 一般 → 資料與購買 → 支援與關於 → 頁尾。
 /// 列一律是「圖示＋名稱＋右邊的狀態或箭頭」（VeggieKit），不放常駐說明（3-4）。
 /// 開關句要打字的欄位收進 SentenceView。
 struct SettingsView: View {
@@ -32,7 +32,7 @@ struct SettingsView: View {
         // 2026-12-22 三頁重排：設定不是一頁了，從齒輪推進來（Route.settings）。
         // 標題由導覽列給（RouteView 的 navigationTitle），這裡不再畫大標；底部也不用讓頁點
         DomyScreen {
-            // 成就（2026-12-13 多米：照豆鍵，設定頁最上面一張深色卡，貼紙一排可以橫滑）
+            // 成就（設定頁最上面一張紙卡，貼紙一排可以橫滑）
             AchievementsEntry(book: store.achievements,
                               progress: ShujiAchievements.progress(store.state, today: store.today)) {
                 store.route.append(.achievements)
@@ -71,7 +71,7 @@ struct SettingsView: View {
             }
             Button("取消", role: .cancel) {}
         } message: {
-            Text("史萊姆、農場、設定都會刪掉。先匯出備份比較穩。")
+            Text("史萊姆、紀錄、設定都會刪掉。先匯出備份比較穩。")
         } // 只有 Debug 測試區按得到；正式版照原型，不給清
     }
 
@@ -355,7 +355,7 @@ struct SettingsView: View {
     #endif
 }
 
-/// 進設定的齒輪：農場頁、紀錄頁標題列右上角各一顆（今天頁右上角是「跳過」，不放）。
+/// 進設定的齒輪：大家頁、紀錄頁標題列右上角各一顆（今天頁右上角是「跳過」，不放）。
 /// 圓的小鈕，跟紀錄頁的獎盃同一個樣子
 struct SettingsGearButton: View {
     @Environment(Store.self) private var store
@@ -364,9 +364,9 @@ struct SettingsGearButton: View {
         Button { store.route = [.settings] } label: {
             Image(systemName: "gearshape")
                 .font(Ty.callout.font)
-                .foregroundStyle(Theme.fg)
+                .foregroundStyle(Theme.ink)
                 .frame(width: Sz.touch, height: Sz.touch)
-                .background(Theme.surface, in: Circle())
+                .background(Theme.paper, in: Circle())
                 .contentShape(Circle())
         }
         .buttonStyle(DomyPressStyle())

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 設定頁最上面的「成就」（照豆鍵的入口 A）：深梅紫卡，標題和拿到幾張，
+/// 設定頁最上面的「成就」（照豆鍵的入口 A）：紙卡（2026-12-23 從深梅紫卡改），標題和拿到幾張，
 /// 一排橫滑的小貼紙卡（新拿到的、最近拿到的、快拿到的），最下面一列「所有成就 ›」
 struct AchievementsEntry: View {
     let book: VeggieAchievementBook
@@ -18,13 +18,13 @@ struct AchievementsEntry: View {
             header
             strip
             Rectangle()
-                .fill(AchievementPalette.separator)
+                .fill(Theme.line)
                 .frame(height: Sz.hairline)
             seeAllRow
         }
-        .background(AchievementPalette.background, in: RoundedRectangle(cornerRadius: Rd.xxl, style: .continuous))
-        .clipShape(RoundedRectangle(cornerRadius: Rd.xxl, style: .continuous))
-        .domyShadow(DomyTokens.Elevation.level1)
+        .background(Theme.paper, in: RoundedRectangle(cornerRadius: Rd.xl, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: Rd.xl, style: .continuous))
+        .environment(\.domyOnPaper, true)
         .fullScreenCover(item: $detail) { a in
             AchievementDetailView(book: book, item: a, progress: ringProgress(a), fresh: book.isFresh(a.id))
         }
@@ -34,13 +34,13 @@ struct AchievementsEntry: View {
         HStack(alignment: .firstTextBaseline, spacing: Sp.s2) {
             Text(AchievementText.title)
                 .font(Ty.title3.font)
-                .foregroundStyle(AchievementPalette.cream)
+                .foregroundStyle(Theme.ink)
                 .accessibilityAddTraits(.isHeader)
             Spacer(minLength: Sp.s2)
             Text(AchievementText.score(book.count, of: book.total))
                 .font(Ty.subheadline.font)
                 .monospacedDigit()
-                .foregroundStyle(AchievementPalette.creamSecondary)
+                .foregroundStyle(Theme.sub)
         }
         .padding(.horizontal, Sp.s4 + Sp.s1 / 2)
         .padding(.top, Sp.s4)
@@ -82,11 +82,11 @@ struct AchievementsEntry: View {
                 StickerView(item: a, got: date != nil, size: stickerSize, progress: ring)
                 Text(AchievementText.shownName(a, got: date != nil))
                     .font(Ty.headline.font)
-                    .foregroundStyle(AchievementPalette.cream)
+                    .foregroundStyle(Theme.ink)
                 Text(caption(a, date: date, ring: ring))
                     .font(Ty.footnote.font)
                     .monospacedDigit()
-                    .foregroundStyle(AchievementPalette.creamSecondary)
+                    .foregroundStyle(Theme.sub)
             }
             .multilineTextAlignment(.center)
             .fixedSize(horizontal: false, vertical: true)
@@ -94,7 +94,7 @@ struct AchievementsEntry: View {
             .padding(.top, Sp.s2)
             .padding(.bottom, Sp.s2 + Sp.s1 / 2)
             .frame(width: cardWidth)
-            .background(AchievementPalette.card, in: RoundedRectangle(cornerRadius: Rd.lg, style: .continuous))
+            .background(Theme.sunk, in: RoundedRectangle(cornerRadius: Rd.lg, style: .continuous))
             .overlay(alignment: .topTrailing) {
                 if fresh {
                     AchievementNewTag()
@@ -123,16 +123,16 @@ struct AchievementsEntry: View {
             HStack(spacing: Sp.s3) {
                 Image(systemName: "seal")
                     .font(Ty.body.font)
-                    .foregroundStyle(AchievementPalette.gold)
+                    .foregroundStyle(Theme.strong)
                     .frame(width: Sp.s6)
                     .accessibilityHidden(true)
                 Text(AchievementText.seeAll)
                     .font(Ty.body.font)
-                    .foregroundStyle(AchievementPalette.cream)
+                    .foregroundStyle(Theme.ink)
                 Spacer(minLength: Sp.s2)
                 Image(systemName: "chevron.right")
                     .font(Ty.footnote.font.weight(.semibold))
-                    .foregroundStyle(AchievementPalette.creamTertiary)
+                    .foregroundStyle(Theme.faint)
                     .accessibilityHidden(true)
             }
             .padding(.horizontal, Sp.s4 + Sp.s1 / 2)

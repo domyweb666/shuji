@@ -2,12 +2,13 @@ import SwiftUI
 
 // 跟蛋對答（任務 8；2026-12-22 說話的從地瓜換成一顆蛋）：首次設定、重新規劃、加一個、想下一個要養什麼都用這一頁。
 // 一頁一題，AI 直接給答案，人只要點；都不是才自己填。
-// 樣子照改版研究 2026-11-28 第 2、6 項與畫布 Talk-1、Talk-Wait：
-// 頂列左右兩顆白圓、中間一點一步；第 2 到 6 步選項接在卡下由上往下排，出口釘在底部；等 AI 時選項位置放三個空框。
+// 樣子照介面重新規劃 2026-12-23（docs/介面重新規劃-規格.md 三、9，畫板 Onboarding）：
+// 頂列在牆上（左右兩顆紙色圓、中間一點一步）；下面是窗台，蛋坐在墊布上，牠說的那句是頭上的泡泡；
+// 問的那句大字、選項（紙色、高 52）放在木櫃上；出口釘在底部；等 AI 時選項位置放三個空框。
+// 同意頁沒有窗台，照舊是牆底紙卡。
 
 struct TalkView: View {
     @Environment(Store.self) private var store
-    @Environment(\.domyInSheet) private var inSheet
     @Bindable var model: TalkModel
     /// 只挑最小一步放進排隊，不種、不碰現在的習慣
     var queueOnly = false
@@ -33,15 +34,28 @@ struct TalkView: View {
     private let ai = AIClient.shared
 
     private static let inputID = "input"
-    private static let potato: CGFloat = 150 // domy-ignore: 插畫尺寸
-    /// 最後一頁蛋說的那一句：答完進今天頁，蛋在中間，餵第一顆牠才孵出來
-    static let hatchLine = "做完第一次，餵我一顆地瓜，我就孵出來。"
-    private static let optionHeight = Sz.button + Sp.s2
+    /// 蛋的位子多寬（TalkEgg 的 width；蛋本身是它的四成寬，照畫板是 72）
+    private static let egg: CGFloat = 180 // domy-ignore: 插畫尺寸
+    /// 窗台那條線（蛋坐的地方）離捲動內容的頂多高。寫死，不跟畫面高走：鍵盤升起來窗戶才不會跟著縮
+    private static let sky: CGFloat = 208 // domy-ignore: 插畫位置
+    /// 蛋的底在窗台線下面多少（跟今天頁一樣，坐在墊布中間）
+    private static let foot: CGFloat = 10 // domy-ignore: 插畫位置
+    /// 木櫃面的上緣離捲動內容的頂多高（HomeScene 的木櫃從這裡開始畫）
+    private static var counterTop: CGFloat { sky - HomeScene.sillRise + HomeScene.sillHeight - 1 }
+    /// 牆往上多鋪多少：往下拉的時候不會露出後面的木櫃
+    private static let overscroll: CGFloat = 600 // domy-ignore: 只是把牆鋪出畫面外
+    /// 最後一頁蛋說的那一句：答完進今天頁是一顆蛋，做第一次牠才孵出來
+    static let hatchLine = "做第一次，我就孵出來。"
+    /// 木櫃上的選項多高（畫板 52）
+    private static let optionHeight = Sz.row
     private static let inputHeight = Sz.button + Sp.s1
 
     var body: some View {
         VStack(spacing: 0) {
+            // 頂列在牆上（整頁的底是木櫃，這一條自己鋪牆，連狀態列那一段）
             topBar
+                .frame(maxWidth: .infinity)
+                .background(Theme.wall.ignoresSafeArea(edges: .top))
             GeometryReader { geo in
                 ScrollViewReader { reader in
                     ScrollView {
@@ -53,13 +67,13 @@ struct TalkView: View {
                                     manual()
                                 })
                                 .padding(.top, Sp.s6)
+                                .padding(.horizontal, Sz.screenMargin)
+                                .padding(.bottom, Sp.s6)
+                                .frame(maxWidth: Theme.contentMaxWidth)
                             } else {
-                                talk
+                                talk(width: geo.size.width)
                             }
                         }
-                        .padding(.horizontal, Sz.screenMargin)
-                        .padding(.bottom, Sp.s6)
-                        .frame(maxWidth: Theme.contentMaxWidth)
                         .frame(maxWidth: .infinity, minHeight: geo.size.height, alignment: .top)
                         .contentShape(Rectangle())
                         .onTapGesture { writing = false }
@@ -76,7 +90,7 @@ struct TalkView: View {
             }
             if showsLinks { links }
         }
-        .background(pageFill.ignoresSafeArea())
+        .background { pageFill }
         .animation(Feel.transition, value: screen)
         .onChange(of: screen) { _, _ in moveReading() }
         // 連上電腦（或重新掃描換了一條）就把連電腦那頁收起來
@@ -92,8 +106,19 @@ struct TalkView: View {
         .onDisappear { model.cancel() }
     }
 
-    private var cardFill: Color { inSheet ? Theme.sheetInner : Theme.surface }
-    private var pageFill: Color { inSheet ? Theme.sheetBackground : Theme.canvas }
+    /// 整頁的底：對答是木櫃（上半的牆、窗、窗台跟著內容捲，在 stage 裡）；同意頁是牆。
+    /// 鋪到安全區外、鍵盤後面，手勢條那一段也是木櫃
+    @ViewBuilder
+    private var pageFill: some View {
+        if model.needsConsent {
+            Theme.wall.ignoresSafeArea()
+        } else {
+            Image("Home-Front")
+                .resizable()
+                .ignoresSafeArea()
+                .accessibilityHidden(true)
+        }
+    }
 
     // MARK: 上面那一排
 
@@ -135,7 +160,7 @@ struct TalkView: View {
                     .font(Ty.headline.font)
                     .foregroundStyle(Theme.fg)
                     .frame(width: Sz.iconButton, height: Sz.iconButton)
-                    .background(cardFill, in: Circle())
+                    .background(Theme.paper, in: Circle())
                     .contentShape(Circle())
             }
             .accessibilityLabel("更多")
@@ -144,23 +169,67 @@ struct TalkView: View {
 
     // MARK: 對答
 
-    private var talk: some View {
-        VStack(spacing: Sp.s3) {
-            if let said = model.bubble { AnswerBubble(text: said) }
-            TalkEgg(kind: eggKind, width: TalkView.potato, thinking: isWaiting, label: isWaiting ? waitingText : nil)
-            card
-            if listsOptions {
-                pickArea
-                    .padding(.top, Sp.s6 - Sp.s3)
-            } else {
-                Spacer(minLength: Sp.s2)
-                controls
+    /// 上面是窗台那一景，下面木櫃上由上往下排：剛答的那句、問的大字、選項或按鈕。
+    /// 問的大字到第一個選項隔 24（畫板），其他隔 12
+    private func talk(width: CGFloat) -> some View {
+        ZStack(alignment: .top) {
+            stage(width: width)
+            VStack(spacing: Sp.s3) {
+                if let said = model.bubble { AnswerBubble(text: said) }
+                card
+                Group {
+                    if listsOptions { pickArea } else { controls }
+                }
+                .padding(.top, Sp.s3)
             }
+            .padding(.horizontal, Sz.screenMargin)
+            .padding(.top, TalkView.counterTop + Sp.s6)
+            .padding(.bottom, Sp.s6)
+            .frame(maxWidth: Theme.contentMaxWidth)
         }
-        .padding(.top, Sp.s3)
+        .frame(maxWidth: .infinity, alignment: .top)
     }
 
     private var isWaiting: Bool { model.phase == .waiting }
+
+    // MARK: 窗台
+
+    /// 窗台那一景：牆、窗、窗台（HomeScene，跟今天頁同一個），蛋坐在墊布上，牠說的那句在頭上。
+    /// 木櫃是整頁的底（pageFill），這裡只畫到櫃面上緣
+    private func stage(width: CGFloat) -> some View {
+        let kind: SlimeKind = eggKind
+        // 蛋的位子頂端：蛋的底踩在窗台線下面 foot
+        let top: CGFloat = TalkView.sky + TalkView.foot - TalkEgg.foot(kind, width: TalkView.egg)
+        let head: CGFloat = top + TalkEgg.head(kind, width: TalkView.egg)
+        return ZStack(alignment: .top) {
+            Color.clear
+                .frame(height: TalkView.counterTop)
+                .background(alignment: .bottom) {
+                    Theme.wall.frame(height: TalkView.counterTop + TalkView.overscroll)
+                }
+            HomeScene(view: store.homeView, sky: TalkView.sky, width: width, moving: true)
+                .frame(width: width, height: TalkView.counterTop + Sz.hairline, alignment: .top)
+            TalkEgg(kind: kind, width: TalkView.egg, thinking: isWaiting, label: isWaiting ? waitingText : nil)
+                .padding(.top, max(0, top))
+            if let line = eggLine {
+                // 泡泡的尖角落在蛋頭上 8；字多就往上長
+                SlimeBubble(text: line, name: "蛋")
+                    .padding(.horizontal, Sz.screenMargin)
+                    .frame(maxWidth: Theme.contentMaxWidth)
+                    .frame(height: max(SlimeBubble.height + SlimeBubble.tail, head - Sp.s2), alignment: .bottom)
+                    .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+                    .transition(.opacity)
+            }
+        }
+        .frame(width: width, height: TalkView.counterTop, alignment: .top)
+    }
+
+    /// 蛋頭上泡泡裡那一句：這一步的開場白；最後一頁是孵出來那一句。在等（頭上是三個點）、出錯、轉介的時候不說話
+    private var eggLine: String? {
+        guard model.phase == .ready else { return nil }
+        if model.step == .plan { return TalkView.hatchLine }
+        return words.lead.isEmpty ? nil : words.lead
+    }
 
     /// 照現在答的字，開始養的時候會派到哪一隻：蛋先用牠的顏色，進今天頁就是同一顆
     private var eggKind: SlimeKind {
@@ -184,20 +253,25 @@ struct TalkView: View {
                 .accessibilityFocused($reading)
         case .failed(let message):
             let parts = TalkView.split(message)
-            cardBox {
-                big(parts.first, style: Ty.title1)
-                if !parts.rest.isEmpty { small(parts.rest) }
-            }
+            big(parts.first)
+            if !parts.rest.isEmpty { note { small(parts.rest) } }
         case .ready, .waiting:
-            cardBox {
-                if !words.lead.isEmpty { small(words.lead) }
-                // 在算天數的時候先不寫天數
-                if !(isWaiting && model.step == .plan) {
-                    big(words.big, style: Ty.title1)
-                    if model.step == .plan { planExtras }
-                    if !words.foot.isEmpty { small(words.foot) }
-                    if model.step == .plan { small(TalkView.hatchLine) }
-                }
+            // 在算天數的時候先不寫天數
+            if !(isWaiting && model.step == .plan) { big(words.big) }
+            if model.step == .plan { planNote }
+        }
+    }
+
+    /// 最後那頁的紙卡：開關句、擋住什麼、做完給自己什麼、大約哪天養成。在算天數的時候只有開關句
+    private var planNote: some View {
+        note {
+            Text(words.lead)
+                .domyType(Ty.headline)
+                .foregroundStyle(Theme.ink)
+                .fixedSize(horizontal: false, vertical: true)
+            if !isWaiting {
+                planExtras
+                if !words.foot.isEmpty { small(words.foot) }
             }
         }
     }
@@ -215,25 +289,28 @@ struct TalkView: View {
         return (String(message[..<dot]), String(message[message.index(after: dot)...]))
     }
 
-    private func cardBox<C: View>(@ViewBuilder _ content: () -> C) -> some View {
+    /// 木櫃上的紙卡：要讀的那幾行（計畫、出錯之後怎麼辦）放這裡，不直接寫在木頭上
+    private func note<C: View>(@ViewBuilder _ content: () -> C) -> some View {
         VStack(alignment: .leading, spacing: Sp.s1) { content() }
-            .padding(Sp.s6)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(cardFill, in: RoundedRectangle(cornerRadius: Rd.xxl, style: .continuous))
+            .paperCard()
     }
 
+    /// 紙卡裡的次字
     private func small(_ text: String) -> some View {
         Text(text)
             .domyType(Ty.body)
-            .foregroundStyle(Theme.fg2)
+            .foregroundStyle(Theme.sub)
             .fixedSize(horizontal: false, vertical: true)
     }
 
-    private func big(_ text: String, style: DomyTypeStyle) -> some View {
+    /// 木櫃上的大字（這一步問的那句）：cream，靠左
+    private func big(_ text: String) -> some View {
         Text(text)
-            .domyType(style)
-            .foregroundStyle(Theme.fg)
+            .domyType(Ty.title2)
+            .fontWeight(.bold)
+            .foregroundStyle(Theme.cream)
             .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityAddTraits(.isHeader)
             .accessibilityFocused($reading)
     }
@@ -288,14 +365,15 @@ struct TalkView: View {
             case .unfit:
                 DomyButton("換一件事", variant: .secondary) { model.restart() }
             case .failed(let message):
+                // 木櫃上的主要動作用紙色按鈕（梅紫壓在木頭上看不清楚）
                 if message == AIClient.rescanMessage {
                     // 電腦重開過：直接重新掃描（1-15）
-                    DomyButton("重新掃描") { openConnect(scan: true) }
+                    PaperButton("重新掃描", fullWidth: true) { openConnect(scan: true) }
                 } else {
                     if model.needsFull { FullVersionButton() }
-                    DomyButton("再試一次") { model.retry() }
+                    PaperButton("再試一次", fullWidth: true) { model.retry() }
                 }
-                DomyButton("自己填", variant: .plain) { manual() }
+                woodLink("自己填") { manual() }
             case .ready, .waiting:
                 stepControls
             }
@@ -312,7 +390,11 @@ struct TalkView: View {
             // 這幾步在卡下面的選項區（pickArea）
             EmptyView()
         case .plan:
-            if isWaiting { placeholder } else { option("開始養", primary: true) { plant() } }
+            if isWaiting {
+                placeholder(height: Theme.mainButton, radius: Theme.mainButton / 2)
+            } else {
+                PaperButton("開始養", fullWidth: true) { plant() }
+            }
         }
     }
 
@@ -321,14 +403,14 @@ struct TalkView: View {
     private var goalControls: some View {
         if model.showsInput {
             VStack(spacing: Sp.s2) {
-                DomyButton("自己填", variant: .plain) { manual() }
+                woodLink("自己填") { manual() }
                 inputRow
             }
         } else {
             ForEach(TalkModel.presets, id: \.self) { p in
                 option(p) { send(p) }
             }
-            DomyButton("自己填", variant: .plain) { manual() }
+            woodLink("自己填") { manual() }
         }
     }
 
@@ -337,8 +419,8 @@ struct TalkView: View {
     private var pickArea: some View {
         VStack(spacing: Sp.s3) {
             if isWaiting {
-                // 等 AI：選項的位置先放三個淡色空框，只是裝飾（第 6 項改法 1）
-                ForEach(0..<3, id: \.self) { _ in placeholder }
+                // 等 AI：選項的位置先放三個空框，只是裝飾（第 6 項改法 1）
+                ForEach(0..<3, id: \.self) { _ in placeholder() }
             } else if model.showsInput {
                 if model.draftNegative {
                     WarnBox { Text(Wording.negativeWarning) }
@@ -352,11 +434,12 @@ struct TalkView: View {
         }
     }
 
-    private var placeholder: some View {
-        RoundedRectangle(cornerRadius: Rd.xxl, style: .continuous)
-            .fill(Theme.surfaceMuted)
+    /// 等 AI 的空框：cream 細框（跟木櫃上不能按的狀態膠囊 DonePill 同一種線）
+    private func placeholder(height: CGFloat = TalkView.optionHeight, radius: CGFloat = Rd.lg) -> some View {
+        RoundedRectangle(cornerRadius: radius, style: .continuous)
+            .strokeBorder(Theme.cream.opacity(0.6), lineWidth: Sz.hairline * 1.5)
             .frame(maxWidth: .infinity)
-            .frame(height: TalkView.optionHeight)
+            .frame(height: height)
             .accessibilityHidden(true)
     }
 
@@ -384,37 +467,54 @@ struct TalkView: View {
     @ViewBuilder
     private var linkButtons: some View {
         if model.phase == .ready, !model.showsInput {
-            DomyButton("換一批", variant: .plain) { model.more() }
+            woodLink("換一批") { model.more() }
         }
         if !model.showsInput {
-            DomyButton("都不是，自己填", variant: .plain) { typeOwn() }
+            woodLink("都不是，自己填") { typeOwn() }
         }
         if model.step.skippable {
-            DomyButton("先不用", variant: .plain) {
+            woodLink("先不用") {
                 writing = false
                 model.skip()
             }
         }
     }
 
-    private func option(_ title: String, primary: Bool = false, action: @escaping () -> Void) -> some View {
-        let shape = RoundedRectangle(cornerRadius: Rd.xxl, style: .continuous)
+    /// 木櫃上的選項：紙色、高至少 52、字靠左（畫板 Onboarding）。字多就往下長
+    private func option(_ title: String, action: @escaping () -> Void) -> some View {
+        let shape = RoundedRectangle(cornerRadius: Rd.lg, style: .continuous)
         return Button {
             Haptic.select()
             action()
         } label: {
             Text(title)
-                .domyType(Ty.headline)
-                .foregroundStyle(primary ? Theme.onAccent : Theme.fg)
-                .multilineTextAlignment(.center)
+                .domyType(Ty.body)
+                .foregroundStyle(Theme.ink)
+                .multilineTextAlignment(.leading)
                 .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, Sp.s5)
+                .padding(.horizontal, Sp.s4)
                 .padding(.vertical, Sp.s3)
-                .frame(maxWidth: .infinity, minHeight: TalkView.optionHeight)
-                .background(primary ? Theme.accent : cardFill, in: shape)
+                .frame(maxWidth: .infinity, minHeight: TalkView.optionHeight, alignment: .leading)
+                .background(Theme.paper, in: shape)
                 .contentShape(shape)
         }
         .buttonStyle(DomyPressStyle())
+    }
+
+    /// 木櫃上的文字鈕：cream 字（深梅紫壓在木頭上讀不清楚），可點至少 44。樣子照 DomyButton 的 plain
+    private func woodLink(_ title: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .domyType(Ty.callout)
+                .fontWeight(.semibold)
+                .foregroundStyle(Theme.cream)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, Sp.s2)
+                .frame(minHeight: Sz.touch)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(DomyPressStyle())
+        .accessibilityLabel(title)
     }
 
     private var inputRow: some View {
@@ -432,14 +532,16 @@ struct TalkView: View {
                 .tint(Theme.accent)
                 .padding(.horizontal, Sp.s5)
                 .frame(minHeight: TalkView.inputHeight)
-                .background(cardFill, in: Capsule())
+                .background(Theme.paper, in: Capsule())
                 .accessibilityLabel(words.big)
+            // 送出鈕也是紙色（在木櫃上）：能送是深梅紫箭頭，還不能送整顆變淡
             Button { sendDraft() } label: {
                 Image(systemName: "arrow.up")
                     .font(Ty.title3.font)
-                    .foregroundStyle(model.canSend ? Theme.onAccent : Theme.disabled)
+                    .foregroundStyle(model.canSend ? Theme.strong : Theme.disabled)
                     .frame(width: TalkView.inputHeight, height: TalkView.inputHeight)
-                    .background(model.canSend ? Theme.accent : Theme.surfaceMuted, in: Circle())
+                    .background(Theme.paper, in: Circle())
+                    .opacity(model.canSend ? 1 : DomyTokens.Motion.pressedOpacity)
                     .contentShape(Circle())
             }
             .buttonStyle(DomyPressStyle())
@@ -449,7 +551,7 @@ struct TalkView: View {
         .id(TalkView.inputID)
     }
 
-    /// 等 AI 時念給讀屏聽（畫面上不寫，靠蛋上面三個點和空框表示在等）
+    /// 等 AI 時念給讀屏聽（畫面上不寫，靠蛋頭上三個點和空框表示在等）
     private var waitingText: String {
         switch model.step {
         case .goal, .floor: return "在想最小的一步"
@@ -645,7 +747,7 @@ struct StepDots: View {
     }
 }
 
-/// 上一步答的那句，靠右的小泡泡
+/// 上一步答的那句，靠右的紙色小泡泡（對答在木櫃上、自己填在牆上，都是紙）
 struct AnswerBubble: View {
     var text: String
 
@@ -656,7 +758,7 @@ struct AnswerBubble: View {
             .fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, Sp.s4)
             .padding(.vertical, Sp.s3)
-            .background(Theme.soft, in: RoundedRectangle(cornerRadius: Rd.xxl, style: .continuous))
+            .background(Theme.paper, in: RoundedRectangle(cornerRadius: Rd.xxl, style: .continuous))
             .padding(.leading, Sp.s12)
             .frame(maxWidth: .infinity, alignment: .trailing)
             .accessibilityLabel("你說：\(text)")
@@ -673,9 +775,10 @@ extension View {
     }
 }
 
-/// 對答裡說話的那顆蛋（2026-12-22 取代 TalkPotato）：跟今天頁還沒餵時那顆同一個畫法（SlimeView 的蛋）。
-/// thinking：蛋上面三個點輪流亮，開了「減少動態」就停著不動。
-/// 位子跟原本地瓜一樣是 寬 × 130/180，蛋靠底站；哪一隻的蛋都佔一樣大，換顏色版面不跳
+/// 對答裡說話的那顆蛋（2026-12-22 取代 TalkPotato）：跟今天頁還沒孵時那顆同一個畫法（SlimeView 的蛋）。
+/// thinking：蛋頭上一顆紙色小膠囊，裡面三個點輪流亮，開了「減少動態」就停著不動。
+/// 位子是 寬 × 130/180，蛋靠底站；哪一隻的蛋都佔一樣大，換顏色版面不跳。
+/// 擺到窗台上用 foot／head 算位置（TalkView.stage）
 struct TalkEgg: View {
     var kind: SlimeKind
     var width: CGFloat
@@ -687,10 +790,25 @@ struct TalkEgg: View {
     private static let beat: Double = 0.4
     /// 蛋那張圖的寬佔位子多寬（蛋本身是圖寬的一半、高是圖寬的 0.62）
     private static let eggScale: CGFloat = 0.8
+    private static let eggTall: CGFloat = 0.62
+
+    /// 位子多高
+    static func slotHeight(_ width: CGFloat) -> CGFloat { width * 130 / 180 }
+
+    /// 蛋的底離位子的頂多高
+    static func foot(_ kind: SlimeKind, width: CGFloat) -> CGFloat {
+        let tall: CGFloat = SlimeView.height(kind, width: width * eggScale)
+        return slotHeight(width) - tall * (1 - CGFloat(SlimeShape.of(kind).bottom))
+    }
+
+    /// 蛋的頭頂離位子的頂多高（泡泡擺在這上面）
+    static func head(_ kind: SlimeKind, width: CGFloat) -> CGFloat {
+        foot(kind, width: width) - width * eggScale * eggTall
+    }
 
     var body: some View {
-        let slot: CGSize = CGSize(width: width, height: width * 130 / 180)
-        // 還沒餵過：顏色跟今天頁那顆一樣淡（ease 0），沒有基因
+        let slot: CGSize = CGSize(width: width, height: TalkEgg.slotHeight(width))
+        // 還沒做過：顏色跟今天頁那顆一樣淡（ease 0），沒有基因
         let look: SlimeLook = SlimeLook(kind: kind, stage: SlimeStage.egg, ease: 0, traits: [])
         ZStack(alignment: .top) {
             Color.clear
@@ -720,15 +838,20 @@ struct TalkEgg: View {
         return [1.0, 0.7, 0.4][i]
     }
 
+    /// 三個點放在紙色小膠囊裡：後面是窗景，直接畫會看不清楚
     private func dotRow(lit: Int?) -> some View {
         HStack(spacing: Sp.s2) {
             ForEach(0..<3, id: \.self) { i in
                 Circle()
-                    .fill(Theme.fg2)
+                    .fill(Theme.sub)
                     .opacity(dotOpacity(i, lit: lit))
                     .frame(width: Sp.s2, height: Sp.s2)
             }
         }
+        .padding(.horizontal, Sp.s4)
+        .padding(.vertical, Sp.s2)
+        .background(Theme.paper, in: Capsule())
+        .domyShadow(DomyTokens.Elevation.level1)
     }
 }
 

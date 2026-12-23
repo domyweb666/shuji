@@ -80,7 +80,7 @@ final class ContrastTests: XCTestCase {
     }
 
     func testSmallMarksOnWhiteCard() {
-        // 16pt 以下的小花 3.40、跳過空心圈 4.92（對白卡，圖形 3:1）
+        // 16pt 以下的小花 3.27、跳過空心圈 4.73（對紙卡，圖形 3:1）
         XCTAssertGreaterThanOrEqual(ratio(light.flowerPetalSmall, Theme.surface, .light), 3)
         XCTAssertGreaterThanOrEqual(ratio(light.skipMark, Theme.surface, .light), 3)
     }
@@ -88,26 +88,27 @@ final class ContrastTests: XCTestCase {
     // MARK: 介面
 
     func testDisabledButtonTextReadable() {
-        // 停用鈕：字 fg2、底 surfaceMuted，淺 4.79、深 5.43
+        // 停用鈕：字 fg2（sub）、底 surfaceMuted（sunk），淺 5.21、深 8.02
         XCTAssertGreaterThanOrEqual(ratio(Theme.fg2, Theme.surfaceMuted, .light), 4.5)
         XCTAssertGreaterThanOrEqual(ratio(Theme.fg2, Theme.surfaceMuted, .dark), 4.5)
     }
 
     func testInputBorderVisible() {
-        // 輸入框邊對框底（白、深色 #1C1C1E）：淺 3.26、深 5.16
-        assertHex(Theme.inputBorder, .light, 0x8E8E93)
-        assertHex(Theme.inputBorder, .dark, 0x8D8D93)
+        // 輸入框邊對框底（紙）：淺 3.67、深 3.60
+        assertHex(Theme.inputBorder, .light, 0x8F8073)
+        assertHex(Theme.inputBorder, .dark, 0xA39DB2)
         XCTAssertGreaterThanOrEqual(ratio(Theme.inputBorder, Theme.surface, .light), 3)
         XCTAssertGreaterThanOrEqual(ratio(Theme.inputBorder, Theme.surface, .dark), 3)
     }
 
     func testSheetColors() {
-        assertHex(Theme.sheetBackground, .light, 0xF5F5F7)
-        assertHex(Theme.sheetBackground, .dark, 0x1C1C1E)
-        assertHex(Theme.sheetInner, .light, 0xFFFFFF)
-        assertHex(Theme.sheetInner, .dark, 0x2C2C2E)
-        // 深色卡底不能再跟黑畫布同色（現在 1.23:1，至少要分得出來）
-        XCTAssertGreaterThan(ratio(Theme.sheetBackground, Theme.canvas, .dark), 1.1)
+        assertHex(Theme.sheetBackground, .light, 0xF2E7DC)
+        assertHex(Theme.sheetBackground, .dark, 0x3B394A)
+        assertHex(Theme.sheetInner, .light, 0xFFFAF3)
+        assertHex(Theme.sheetInner, .dark, 0x474455)
+        // 彈出卡的底現在跟頁底同一面牆；卡裡的紙要跟牆分得出來（淺 1.17:1、深 1.19:1）
+        XCTAssertGreaterThan(ratio(Theme.paper, Theme.wall, .light), 1.1)
+        XCTAssertGreaterThan(ratio(Theme.paper, Theme.wall, .dark), 1.1)
         // 卡裡格子上的字
         XCTAssertGreaterThanOrEqual(ratio(Theme.fg, Theme.sheetInner, .dark), 4.5)
         XCTAssertGreaterThanOrEqual(ratio(Theme.fg2, Theme.sheetInner, .dark), 4.5)

@@ -54,9 +54,9 @@ extension SlimeRule {
         return parts.isEmpty ? nil : parts.joined(separator: "・")
     }
 
-    /// 「長大」那條右邊的字：餵過幾顆地瓜。還沒餵過（蛋）寫「還沒吃過」
+    /// 「長大」那條右邊的字：做了幾天。一天都還沒做（蛋）寫「還沒做過」
     static func fedText(nodes: Int) -> String {
-        nodes > 0 ? "吃了 \(nodes) 顆" : "還沒吃過"
+        nodes > 0 ? "做了 \(nodes) 天" : "還沒做過"
     }
 }
 

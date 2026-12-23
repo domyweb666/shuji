@@ -4,7 +4,7 @@ import XCTest
 // 2026-11-22 是星期日（預設回顧日）
 private let T = DayKey("2026-11-22")!
 
-/// 史萊姆第二批：農場與每月問一句（docs/史萊姆-農場-規格.md）
+/// 史萊姆第二批：大家頁（原農場）與每月問一句（docs/史萊姆-農場-規格.md）
 @MainActor
 final class SlimeFarmTests: XCTestCase {
     // MARK: 小工具
@@ -137,7 +137,7 @@ final class SlimeFarmTests: XCTestCase {
 
     // MARK: 每月問一句
 
-    /// 沒有在種的、四問也沒做：農場照樣看得出誰可以問
+    /// 沒有在養的、四問也沒做：大家頁照樣看得出誰可以問
     func testDueAfterThirtyDays() {
         var s = AppState()
         graduate(&s, habit("a", floor: "讀一頁書"), dug: T.adding(-29))
@@ -338,7 +338,7 @@ final class SlimeFarmTests: XCTestCase {
         let second = try XCTUnwrap(s.state.habit?.id)
         XCTAssertNotEqual(first, second)
         XCTAssertEqual(s.state.queue, [])
-        XCTAssertEqual(s.state.slimeResidents(today: s.today), [], "舊的那隻離開農場")
+        XCTAssertEqual(s.state.slimeResidents(today: s.today), [], "舊的那隻離開大家頁的架子")
         XCTAssertTrue(s.state.isSecondSprout(second))
         XCTAssertFalse(s.state.isSecondSprout(first))
         XCTAssertEqual(s.state.slimeProfile(second, today: s.today)?.second, true)
@@ -350,12 +350,12 @@ final class SlimeFarmTests: XCTestCase {
         XCTAssertEqual(s.state.slimeResidents(today: s.today).map(\.id), [second], "剛挖出來就住進去，舊的不回來")
         s.plantNext()
         let list = s.state.slimeResidents(today: s.today)
-        XCTAssertEqual(list.map(\.id), [second], "農場只留最近挖出來的那隻")
+        XCTAssertEqual(list.map(\.id), [second], "架子上只留最近畢業的那隻")
         XCTAssertEqual(list.first?.slime.second, true)
         XCTAssertEqual(list.first?.days, 0)
     }
 
-    // MARK: 第二批：農場＝全部習慣（docs/史萊姆為主-第二批規格.md）
+    // MARK: 第二批：大家頁＝全部習慣（docs/史萊姆為主-第二批規格.md）
 
     func testRaisingListsGrowingButNotTheJustGraduated() {
         var s = AppState()
@@ -368,7 +368,7 @@ final class SlimeFarmTests: XCTestCase {
         XCTAssertEqual(list.map(\.day), [31, 10], "種的那天是第 1 天")
         XCTAssertEqual(list.map(\.ground), [.meadow, .forest])
         XCTAssertEqual(list.map(\.slime.title), ["跑步", "閱讀"])
-        XCTAssertEqual(list.map(\.slime.look.stage), [.egg, .egg], "還沒餵過是蛋")
+        XCTAssertEqual(list.map(\.slime.look.stage), [.egg, .egg], "還沒做過是蛋")
         XCTAssertEqual(list.last?.slime, s.slimeProfile("b", today: T))
 
         // 剛畢業那一刻：習慣還在原位，也在 basket 裡。只算畢業的
@@ -386,8 +386,15 @@ final class SlimeFarmTests: XCTestCase {
     }
 
     func testFedTextCountsPotatoesNotNodes() {
-        XCTAssertEqual(SlimeRule.fedText(nodes: 0), "還沒吃過", "蛋")
-        XCTAssertEqual(SlimeRule.fedText(nodes: 1), "吃了 1 顆")
-        XCTAssertEqual(SlimeRule.fedText(nodes: 45), "吃了 45 顆")
+        XCTAssertEqual(SlimeRule.fedText(nodes: 0), "還沒做過", "蛋")
+        XCTAssertEqual(SlimeRule.fedText(nodes: 1), "做了 1 天")
+        XCTAssertEqual(SlimeRule.fedText(nodes: 45), "做了 45 天")
+    }
+
+    /// 大家頁的木架：在養的一層兩隻、畢業的一層三隻，坐不下往下加一層
+    func testShelvesChunkByRow() {
+        XCTAssertEqual(FarmView.chunks([1, 2, 3, 4, 5], by: FarmView.raisingPerShelf), [[1, 2], [3, 4], [5]])
+        XCTAssertEqual(FarmView.chunks([1, 2, 3, 4], by: FarmView.graduatesPerShelf), [[1, 2, 3], [4]])
+        XCTAssertEqual(FarmView.chunks([Int](), by: FarmView.graduatesPerShelf), [])
     }
 }

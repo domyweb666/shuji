@@ -1,27 +1,33 @@
 import SwiftUI
 
-/// 農場：所有習慣都在這裡看（2026-12-22 第二批，docs/史萊姆為主-第二批規格.md）。原本的「全部習慣」收進來了。
-/// 由上到下四段，有東西才畫：在養的、畢業的、收起來的、之後想養的（後兩段在 FarmSections.swift）。
-/// 在養的與畢業的各一張大卡，兩欄，每隻腳下一小塊地，地的顏色跟著習慣類型
+/// 大家（原本叫農場，2026-12-23 介面重新規劃）：養過的每一隻都坐在這面牆的木架上。
+/// 由上到下，有東西才畫：在養的（一層兩隻）、畢業的（戴草帽，一層三隻，坐不下就往下加一層）、
+/// 一張紙卡（明信片、之後想養的）、收起來的、以前養成的（後面這幾段在 FarmSections.swift）
 struct FarmView: View {
-    /// 當成左右滑的第 0 頁（2026-12-22 三頁重排）：自己畫大標「農場」和右上角的齒輪，不用系統導覽列。
+    /// 當成左右滑的第 0 頁（2026-12-22 三頁重排）：自己畫大標「大家」和右上角的齒輪，不用系統導覽列。
     /// false 是推進第二層的舊畫法（Route.farm／Route.basket 留著當保險），標題交給導覽列
     var paged: Bool = false
     @Environment(Store.self) private var store
     /// 正在問哪一隻
     @State private var asking: SlimeResident?
-    /// 正在看哪一隻畢業的（不能問的那些，開原本那張卡）
+    /// 正在看哪一隻畢業的（不能問的那些，開牠的卡）
     @State private var looking: SlimeResident?
+    /// 「之後想養的」那張卡開著沒
+    @State private var queueing: Bool = false
 
     /// 回來的小花最多畫幾朵（第三批）。核心不設上限，這裡管
     static let flowerSlots = 12
+    /// 一層架子坐幾隻。寬度加總（375 寬的手機）：頁寬 335，架子左右各 8 剩 319。
+    /// 在養的兩格、中間隔 8，一格 155，位子 104 放得下；畢業的三格、隔兩個 8，一格 101，位子 84 放得下
+    static let raisingPerShelf = 2
+    static let graduatesPerShelf = 3
 
     var body: some View {
         let today: DayKey = store.today
         let raising: [SlimeRaising] = store.state.slimeRaising(today: today)
         let residents: [SlimeResident] = store.state.slimeResidents(today: today)
         let shelved: [UnfinishedHabit] = store.state.unfinished
-        // 沒住進農場的舊紀錄也要看得到
+        // 沒住進來的舊紀錄也要看得到
         let older: [FarmOlder.Older] = store.state.basket.enumerated().compactMap { pair -> FarmOlder.Older? in
             store.state.isResident(pair.element, today: today) ? nil : FarmOlder.Older(index: pair.offset, potato: pair.element)
         }
@@ -29,83 +35,90 @@ struct FarmView: View {
             && store.state.queue.isEmpty
         let summary: String? = SlimeRule.farmSummary(raising: raising.count, graduated: residents.count)
         let flowers: Int = store.state.farmFlowers(today: today)
-        DomyScreen {
-            if paged { header }
+        let postcards: Int = store.state.postcards(today: today).count
+        screen(sub: summary) {
+            // 空的時候只放字，不放圖
             if nothing {
                 DomyEmptyState(title: "你養的史萊姆都會在這裡")
             }
-            if let summary {
-                Text(summary)
-                    .domyType(Ty.subheadline)
-                    .foregroundStyle(Theme.fg2)
-                    .monospacedDigit()
-                    .padding(.horizontal, Sp.s1)
-            }
-            // 出門帶回來的明信片：頭兩個月還沒有畢業的，這裡第二天就有東西看
-            FarmPostcards()
             if !raising.isEmpty {
-                section("在養的") { raisingCard(raising) }
+                section("在養的") { raisingShelves(raising) }
             }
             if !residents.isEmpty {
-                section("畢業的") { field(residents, flowers: flowers) }
+                section("畢業的") { graduateShelves(residents, flowers: flowers) }
+            }
+            // 「之後想養的」那一列永遠在，全空的時候也能先寫下想養的
+            links(postcards: postcards)
+            if !shelved.isEmpty {
+                FarmShelved(items: shelved)
             }
             if !older.isEmpty {
                 FarmOlder(items: older)
             }
-            if !shelved.isEmpty {
-                FarmShelved(items: shelved)
-            }
-            // 加一個的小籤永遠在，四段全空的時候也能先寫下想養的
-            FarmQueue()
         }
-        .modifier(FarmNavTitle(on: !paged))
         .sheet(item: $asking) { resident in
             ResidentAskCard(resident: resident, onDone: { asking = nil })
         }
         .sheet(item: $looking) { resident in
-            PotatoSheet(potato: resident.potato)
+            PotatoSheet(potato: resident.potato, stay: resident.waiting ? "等著重新養" : resident.stay)
+        }
+        .sheet(isPresented: $queueing) {
+            FarmQueueSheet()
         }
     }
 
-    /// 當成一頁時的標題列：大標「農場」，右邊進設定的齒輪。排法跟紀錄頁（FieldView.header）一樣
-    private var header: some View {
-        HStack(spacing: Sp.s3) {
-            Text("農場")
-                .domyType(Ty.largeTitle)
-                .foregroundStyle(Theme.fg)
-                .accessibilityAddTraits(.isHeader)
-            Spacer(minLength: 0)
-            SettingsGearButton()
+    /// 外框。當成一頁：大標「大家」、副標「在養 N 隻・畢業 M 隻」、右上齒輪。
+    /// 推進第二層：標題交給導覽列，副標放在內容最上面
+    @ViewBuilder
+    private func screen<Content: View>(sub: String?, @ViewBuilder content: () -> Content) -> some View {
+        if paged {
+            DomyScreen(title: "大家", sub: sub, trailing: { SettingsGearButton() }) {
+                content()
+            }
+        } else {
+            DomyScreen {
+                if let sub {
+                    Text(sub)
+                        .domyType(Ty.subheadline)
+                        .foregroundStyle(Theme.sub)
+                        .monospacedDigit()
+                        .padding(.horizontal, Sp.s1)
+                }
+                content()
+            }
+            .navigationTitle("大家")
         }
-        // DomyScreen 沒有標題時頂端只留 8，這裡補到 pageTop
-        .padding(.top, Theme.pageTop - Sp.s2)
     }
 
-    /// 一段：小標題加下面那一塊
+    /// 一段：小標題加下面那幾層架子
     private func section<Content: View>(_ title: String, @ViewBuilder _ content: () -> Content) -> some View {
-        VStack(alignment: .leading, spacing: Sp.s3) {
-            SectionTitle(title)
+        VStack(alignment: .leading, spacing: Sp.s2) {
+            ShelfTitle(title)
             content()
         }
     }
 
     // MARK: 在養的
 
-    private func raisingCard(_ list: [SlimeRaising]) -> some View {
-        let rows: [[SlimeRaising]] = FarmView.chunks(list)
+    private func raisingShelves(_ list: [SlimeRaising]) -> some View {
+        let rows: [[SlimeRaising]] = FarmView.chunks(list, by: FarmView.raisingPerShelf)
         let today: DayKey = store.today
-        return VStack(alignment: .leading, spacing: Sp.s6) {
+        // 只有一隻就坐正中間；兩隻以上每格一樣寬，上下層才對得齊
+        let alone: Bool = list.count == 1
+        let seat: CGFloat = FarmSize.seat(slot: FarmSize.raisingSlot, tallest: FarmSize.raisingTallest)
+        return VStack(spacing: Sp.s3) {
             ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
-                HStack(alignment: .top, spacing: Sp.s3) {
+                Shelf(seat: seat) {
                     ForEach(row) { item in
-                        // 今天餵過了就在打盹，跟今天頁一樣
+                        // 今天做了就在打盹，跟今天頁一樣
                         RaisingCell(item: item, asleep: store.state.didLog(item.id, on: today)) { open(item.id) }
                     }
-                    if row.count < 2 { FarmGap() }
+                    if !alone {
+                        ForEach(row.count..<FarmView.raisingPerShelf, id: \.self) { _ in FarmGap() }
+                    }
                 }
             }
         }
-        .modifier(FarmCard())
     }
 
     /// 點在養的：換成看牠，回到今天頁
@@ -117,17 +130,19 @@ struct FarmView: View {
 
     // MARK: 畢業的
 
-    private func field(_ residents: [SlimeResident], flowers: Int) -> some View {
-        let rows: [[SlimeResident]] = FarmView.pairs(residents)
-        // 一排跟一排是不同的兩塊，用最大一級；同一排兩格用中間一級。最下面那排花也當一塊
-        return VStack(alignment: .leading, spacing: Sp.s6) {
+    private func graduateShelves(_ residents: [SlimeResident], flowers: Int) -> some View {
+        let rows: [[SlimeResident]] = FarmView.chunks(residents, by: FarmView.graduatesPerShelf)
+        let alone: Bool = residents.count == 1
+        let seat: CGFloat = FarmSize.seat(slot: FarmSize.graduateSlot, tallest: FarmSize.graduateTallest)
+        return VStack(spacing: Sp.s3) {
             ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
-                HStack(alignment: .top, spacing: Sp.s3) {
+                Shelf(seat: seat) {
                     ForEach(row) { resident in
                         FarmCell(resident: resident, onAsk: { asking = resident }, onLook: { looking = resident })
                     }
-                    // 落單的那格還是半張卡寬
-                    if row.count < 2 { FarmGap() }
+                    if !alone {
+                        ForEach(row.count..<FarmView.graduatesPerShelf, id: \.self) { _ in FarmGap() }
+                    }
                 }
             }
             // 停了一陣子再回來記，每一次一朵。0 朵整排不畫
@@ -135,53 +150,66 @@ struct FarmView: View {
                 FarmFlowers(count: flowers)
             }
         }
-        .modifier(FarmCard())
     }
 
-    /// 兩隻一排
-    static func pairs(_ list: [SlimeResident]) -> [[SlimeResident]] {
-        FarmView.chunks(list)
+    // MARK: 下面那張紙卡
+
+    /// 兩列：明信片（有才出現）、之後想養的
+    private func links(postcards: Int) -> some View {
+        let waiting: Int = store.state.queue.count
+        return Card {
+            if postcards > 0 {
+                RowButton(text: "明信片", value: "\(postcards) 張") { store.route.append(.postcards) }
+                RowSep()
+            }
+            RowButton(text: "之後想養的", value: waiting > 0 ? "\(waiting) 個" : nil) { queueing = true }
+        }
     }
 
-    /// 兩個一排（在養的、畢業的、收起來的都用）
-    static func chunks<T>(_ list: [T]) -> [[T]] {
+    /// 幾個一層（在養的、畢業的都用）
+    static func chunks<T>(_ list: [T], by size: Int) -> [[T]] {
+        let step: Int = max(1, size)
         var out: [[T]] = []
         var i = 0
         while i < list.count {
-            out.append(Array(list[i..<min(i + 2, list.count)]))
-            i += 2
+            out.append(Array(list[i..<min(i + step, list.count)]))
+            i += step
         }
         return out
     }
 }
 
-/// 推進第二層才給導覽列標題；當成一頁時最外面的導覽列是藏起來的，不設
-private struct FarmNavTitle: ViewModifier {
-    var on: Bool
+/// 架子上面那行小字：「在養的」「畢業的」
+private struct ShelfTitle: View {
+    var text: String
+    init(_ text: String) { self.text = text }
 
-    @ViewBuilder
-    func body(content: Content) -> some View {
-        if on {
-            content.navigationTitle("農場")
-        } else {
-            content
-        }
+    var body: some View {
+        Text(text)
+            .domyType(Ty.footnote)
+            .fontWeight(.semibold)
+            .foregroundStyle(Theme.sub)
+            .padding(.horizontal, Sp.s1)
+            .accessibilityAddTraits(.isHeader)
     }
 }
 
-/// 大卡的外框：淺色底、圓角。在養的和畢業的各一張
-private struct FarmCard: ViewModifier {
-    func body(content: Content) -> some View {
-        content
-            .padding(.horizontal, Sp.s4)
-            .padding(.vertical, Sp.s5)
-            .frame(maxWidth: .infinity)
-            .background(Theme.soft)
-            .clipShape(RoundedRectangle(cornerRadius: Rd.xl, style: .continuous))
+/// 一層架子：一排格子，木板墊在後面。每格自己把木板那一段空出來（ShelfSeat），木板下面是那一格的字
+private struct Shelf<Content: View>: View {
+    /// 木板上面那一段多高（牠坐的地方）
+    var seat: CGFloat
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        HStack(alignment: .top, spacing: Sp.s2) { content }
+            .padding(.horizontal, Sp.s2)
+            .background(alignment: .top) {
+                WoodPlank().padding(.top, seat)
+            }
     }
 }
 
-/// 落單那一排補的空位，讓那一格還是半張卡寬
+/// 這一層沒坐滿補的空位，每格才會一樣寬
 private struct FarmGap: View {
     var body: some View {
         Color.clear
@@ -191,16 +219,18 @@ private struct FarmGap: View {
     }
 }
 
-/// 格子裡的固定數字。兩欄每格約 150 寬（小手機 145），地 120 放得進去
+/// 格子裡的固定數字
 private enum FarmSize {
-    static let slime: CGFloat = 96 // domy-ignore: 插畫尺寸
-    static let tallest: CGFloat = 84 // domy-ignore: 插畫尺寸
-    static let groundWidth: CGFloat = 120 // domy-ignore: 插畫尺寸
-    static let groundHeight: CGFloat = 30 // domy-ignore: 插畫尺寸
-    /// 腳底踩在地的上半：離地的底邊多高
-    static let foot: CGFloat = 18 // domy-ignore: 插畫位置
+    /// 在養的：位子多寬、最高多高（照畫板 Everyone，寬 104）
+    static let raisingSlot: CGFloat = 104 // domy-ignore: 插畫尺寸
+    static let raisingTallest: CGFloat = 96 // domy-ignore: 插畫尺寸
+    /// 畢業的：一層三隻，小一點（照畫板 Everyone，寬 84）
+    static let graduateSlot: CGFloat = 84 // domy-ignore: 插畫尺寸
+    static let graduateTallest: CGFloat = 78 // domy-ignore: 插畫尺寸
+    /// 腳往木板裡坐下去多少，看起來才是坐在木板上
+    static let sit: CGFloat = 3 // domy-ignore: 插畫位置
     static let dot: CGFloat = 10 // domy-ignore: 可以問的小圓點
-    /// 小花多大、那一排多高、一個位子多寬（卡窄的時候照卡寬平分）
+    /// 小花多大、那一排多高、一個位子多寬（頁窄的時候照頁寬平分）
     static let flower: CGFloat = 18 // domy-ignore: 插畫尺寸
     static let flowerRow: CGFloat = 26 // domy-ignore: 插畫尺寸，花加上下錯開
     static let flowerStep: CGFloat = 26 // domy-ignore: 插畫位置
@@ -209,9 +239,14 @@ private enum FarmSize {
     /// 每個位子高低錯開幾點、歪多少（弧度）。寫死的，不用亂數
     static let flowerRise: [CGFloat] = [2, -3, 1, -2, 3, -1, 2, -3, 0, 3, -2, 1] // domy-ignore: 插畫位置
     static let flowerTurn: [Double] = [0.2, -0.3, 0.5, 0.1, -0.4, 0.3, -0.1, 0.4, -0.5, 0.2, -0.2, 0.6] // domy-ignore: 插畫位置
+
+    /// 木板上面那一段多高：草帽、配件高出位子的那一截也算進去。同一層每格一樣高，腳才會在同一條線上
+    static func seat(slot: CGFloat, tallest: CGFloat) -> CGFloat {
+        slot * SlimeView.headroom + tallest
+    }
 }
 
-/// 回來的小花：大卡最下面一排，位子固定。花只是擺著，不能點
+/// 回來的小花：畢業的架子下面一排，位子固定。花只是擺著，不能點
 private struct FarmFlowers: View {
     /// 實際幾朵，讀屏念這個；畫的時候最多 FarmView.flowerSlots
     var count: Int
@@ -219,6 +254,8 @@ private struct FarmFlowers: View {
 
     var body: some View {
         let garden: Theme.Garden = Theme.garden(scheme)
+        // 直接長在牆上：用深一階的小花瓣色，淺色的牆上才看得出來
+        let petalColor: Color = garden.flowerPetalSmall
         let slots: Int = min(FarmView.flowerSlots, FarmSize.flowerOrder.count)
         let shown: Int = max(0, min(count, slots))
         let order: [Int] = FarmSize.flowerOrder
@@ -238,7 +275,7 @@ private struct FarmFlowers: View {
                     var petal = g
                     petal.rotate(by: .radians(Double(k) * 2 * Double.pi / 5))
                     petal.fill(Path(ellipseIn: CGRect(x: -r * 0.4, y: -r, width: r * 0.8, height: r)),
-                               with: .color(garden.flowerPetal))
+                               with: .color(petalColor))
                 }
                 g.fill(Path(ellipseIn: CGRect(x: -r * 0.3, y: -r * 0.3, width: r * 0.6, height: r * 0.6)),
                        with: .color(garden.flowerCore))
@@ -252,50 +289,50 @@ private struct FarmFlowers: View {
     }
 }
 
-/// 一隻站在一小塊地上。在養的、畢業的格子共用，所以兩邊插畫一樣大
-private struct FarmPlot: View {
+/// 架子上的一格：牠坐在木板上，木板那一段空出來（木板由 Shelf 墊在後面），下面是字。
+/// 在養的、畢業的格子共用；整格都是可點的範圍
+private struct ShelfSeat<Words: View>: View {
     var look: SlimeLook
-    var ground: SlimeGround
+    /// 位子多寬、最高多高
+    var slot: CGFloat
+    var tallest: CGFloat
     var asleep: Bool
-    @Environment(\.colorScheme) private var scheme
+    @ViewBuilder var words: Words
 
-    /// 站著不動：一整片都在動會很吵，也耗電
     var body: some View {
-        let width: CGFloat = SlimeView.fitted(look.kind, width: FarmSize.slime, height: FarmSize.tallest)
-        // 草帽高出位子，上面留給它；每格一樣高，下面的字才會對齊
-        let height: CGFloat = FarmSize.slime * SlimeView.headroom + FarmSize.tallest + FarmSize.foot
-        ZStack(alignment: .bottom) {
-            Ellipse()
-                .fill(groundColor)
-                .frame(width: FarmSize.groundWidth, height: FarmSize.groundHeight)
-                .accessibilityHidden(true)
+        let width: CGFloat = SlimeView.fitted(look.kind, width: slot, height: tallest)
+        VStack(spacing: 0) {
+            // 坐著不動：一整面牆都在動會很吵，也耗電
             SlimeView(look: look, width: width, asleep: asleep, moving: false)
-                .padding(.bottom, FarmSize.foot)
+                .offset(y: FarmSize.sit)
+                .frame(maxWidth: .infinity)
+                .frame(height: FarmSize.seat(slot: slot, tallest: tallest), alignment: .bottom)
+            Color.clear
+                .frame(height: HomeSize.plank)
+                .accessibilityHidden(true)
+            // 木板到字 8，兩行字之間 4
+            VStack(spacing: Sp.s1) { words }
+                .frame(maxWidth: .infinity)
+                .padding(.top, Sp.s2)
         }
-        .frame(maxWidth: .infinity)
-        .frame(height: height, alignment: .bottom)
-    }
-
-    private var groundColor: Color {
-        let farm: Theme.Farm = Theme.farm(scheme)
-        switch ground {
-        case .meadow: return farm.meadow
-        case .forest: return farm.forest
-        case .moonHill: return farm.moonHill
-        case .pond: return farm.pond
-        case .garden: return farm.garden
-        }
+        .frame(maxWidth: .infinity, minHeight: Sz.touch)
+        .contentShape(Rectangle())
     }
 }
 
-/// 在養的一格：牠現在的樣子（蛋就畫蛋）、習慣名、第幾天。整格能點，點了回今天頁看牠
+/// 在養的一格：牠現在的樣子（蛋就畫蛋），木板下兩行：名字、習慣名與第幾天。整格能點，點了回今天頁看牠
 private struct RaisingCell: View {
     var item: SlimeRaising
-    /// 今天餵過了
+    /// 今天做了
     var asleep: Bool
     var onOpen: () -> Void
 
     private var status: String { "第 \(item.day) 天" }
+
+    /// 木板下第一行：牠的名字。蛋還沒有名字
+    private var name: String {
+        item.slime.look.stage == .egg ? "還沒孵" : item.slime.name
+    }
 
     /// 「阿圓，少年，每天寫作，第 32 天」。念牠的名字，沒取過就是角色名
     private var spoken: String {
@@ -304,26 +341,22 @@ private struct RaisingCell: View {
 
     var body: some View {
         Button(action: onOpen) {
-            VStack(spacing: Sp.s3) {
-                FarmPlot(look: item.slime.look, ground: item.ground, asleep: asleep)
-                VStack(spacing: Sp.s1) {
-                    Text(item.slime.title)
-                        .domyType(Ty.headline)
-                        .foregroundStyle(Theme.fg)
-                        .multilineTextAlignment(.center)
-                        .lineLimit(2)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Text(status)
-                        .domyType(Ty.footnote)
-                        .foregroundStyle(Theme.fg2)
-                        .monospacedDigit()
-                        .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .frame(maxWidth: .infinity)
+            ShelfSeat(look: item.slime.look, slot: FarmSize.raisingSlot, tallest: FarmSize.raisingTallest,
+                      asleep: asleep) {
+                Text(name)
+                    .domyType(Ty.subheadline)
+                    .fontWeight(.semibold)
+                    .foregroundStyle(Theme.ink)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text("\(item.slime.title)・\(status)")
+                    .domyType(Ty.footnote)
+                    .foregroundStyle(Theme.sub)
+                    .monospacedDigit()
+                    .multilineTextAlignment(.center)
+                    .lineLimit(3)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            .frame(maxWidth: .infinity, minHeight: Sz.touch)
-            .contentShape(Rectangle())
         }
         .buttonStyle(DomyPressStyle())
         .accessibilityLabel(spoken)
@@ -331,8 +364,8 @@ private struct RaisingCell: View {
     }
 }
 
-/// 畢業的一格：史萊姆站在地上，下面名字（沒取過就是角色名）、習慣名、住了多久。
-/// 整格能點：可以問的開每月問一句，其他的開原本那張卡
+/// 畢業的一格：戴草帽坐在木板上，木板下名字（沒取過就是角色名）、習慣名；等著重新養的多一行。
+/// 整格能點：可以問的開每月問一句，其他的開牠的卡（住了多久寫在卡裡）
 private struct FarmCell: View {
     var resident: SlimeResident
     var onAsk: () -> Void
@@ -344,46 +377,42 @@ private struct FarmCell: View {
 
     /// 「仙草，早睡，住了 5 個月」
     private var spoken: String { "\(name)，\(resident.slime.title)，\(status)" }
+    private var hint: String { canAsk ? "點兩下回答還在不在" : "點兩下看牠的卡" }
 
     var body: some View {
         Button(action: canAsk ? onAsk : onLook) {
-            content
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(DomyPressStyle())
-        .accessibilityLabel(canAsk ? "\(spoken)，點兩下回答還在不在" : spoken)
-    }
-
-    private var content: some View {
-        VStack(spacing: Sp.s3) {
-            // 等著重新種的在打盹
-            FarmPlot(look: resident.slime.look, ground: resident.ground, asleep: resident.waiting)
-            VStack(spacing: Sp.s1) {
+            // 等著重新養的在打盹
+            ShelfSeat(look: resident.slime.look, slot: FarmSize.graduateSlot, tallest: FarmSize.graduateTallest,
+                      asleep: resident.waiting) {
                 // 可以問的那隻，名字旁邊一顆小圓點（放格子角落會離牠太遠）
-                HStack(spacing: Sp.s2) {
+                HStack(spacing: Sp.s1) {
                     Text(name)
-                        .domyType(Ty.headline)
-                        .foregroundStyle(Theme.fg)
+                        .domyType(Ty.subheadline)
+                        .fontWeight(.semibold)
+                        .foregroundStyle(Theme.ink)
                         .multilineTextAlignment(.center)
-                        // 取的名字最長 8 個字，半張卡寬排不下就換行
+                        // 取的名字最長 8 個字，一格排不下就換行
                         .fixedSize(horizontal: false, vertical: true)
                     if canAsk { dot }
                 }
                 Text(resident.slime.title)
                     .domyType(Ty.footnote)
-                    .foregroundStyle(Theme.fg2)
+                    .foregroundStyle(Theme.sub)
                     .multilineTextAlignment(.center)
                     .lineLimit(2)
                     .fixedSize(horizontal: false, vertical: true)
-                Text(status)
-                    .domyType(Ty.footnote)
-                    .foregroundStyle(Theme.fg2)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
+                if resident.waiting {
+                    Text(status)
+                        .domyType(Ty.footnote)
+                        .foregroundStyle(Theme.sub)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
-            .frame(maxWidth: .infinity)
         }
-        .frame(maxWidth: .infinity, minHeight: Sz.touch)
+        .buttonStyle(DomyPressStyle())
+        .accessibilityLabel(spoken)
+        .accessibilityHint(hint)
     }
 
     private var dot: some View {
@@ -396,13 +425,13 @@ private struct FarmCell: View {
 
 // MARK: - 每月問一句
 
-/// 問居民一句「最近還在嗎」。農場點格子、打開 app 自動跳的那張（WeekView 的 BasketAsk）都用這張
+/// 問居民一句「最近還在嗎」。大家頁點格子、打開 app 自動跳的那張（WeekView 的 BasketAsk）都用這張
 struct ResidentAskCard: View {
     var resident: SlimeResident
     var onDone: () -> Void
     @Environment(Store.self) private var store
 
-    private static let slimeWidth: CGFloat = 140 // domy-ignore: 插畫尺寸，跟 AskCard 的地瓜一樣寬
+    private static let slimeWidth: CGFloat = 140 // domy-ignore: 插畫尺寸
     private static let slimeHeight: CGFloat = 124 // domy-ignore: 插畫尺寸
 
     var body: some View {
@@ -424,14 +453,14 @@ struct ResidentAskCard: View {
             if slime.name != slime.kindName {
                 Text(slime.name)
                     .domyType(Ty.subheadline)
-                    .foregroundStyle(Theme.fg2)
+                    .foregroundStyle(Theme.sub)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity)
             }
             Text("「\(resident.potato.floor)」\n最近還在嗎？")
                 .domyType(Ty.title2)
-                .foregroundStyle(Theme.fg)
+                .foregroundStyle(Theme.ink)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity)

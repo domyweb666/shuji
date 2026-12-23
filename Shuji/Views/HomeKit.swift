@@ -128,15 +128,20 @@ struct JellyDropShape: Shape {
 
 /// 一滴果凍。color 給這隻史萊姆的亮色（`SlimeShape.of(kind).shell`；蛋給蛋殼色）。
 /// filled: true 實心（有反光與暗邊）；false 只有外圈（週報沒做的那天），空圈的 color 給 Theme.faint。
+/// edge：實心的外面再疊一圈細邊（透明度 0.5、粗 1.5），給這隻史萊姆的墨色 `SlimeShape.of(kind).ink`。
+/// 自帶的淡邊在深色牆上看不到、深殼那隻（仙草）會糊，放在牆上或深色底的要給；不給就只有自帶的淡邊。
 /// 位子是 寬 size、高 size × 0.9。純裝飾，讀屏不唸
 struct JellyDrop: View {
     var color: Color
     var size: CGFloat = HomeSize.dropInButton
     var filled: Bool = true
+    var edge: Color? = nil
 
     /// 高是寬的幾成
     private static let squat: CGFloat = 0.9
     private static let outline: CGFloat = Sz.hairline * 1.5
+    /// edge 那圈細邊的透明度
+    private static let edgeFade: Double = 0.5
 
     var body: some View {
         let shape = JellyDropShape()
@@ -161,6 +166,12 @@ struct JellyDrop: View {
         }
         .frame(width: size, height: height)
         .clipShape(shape)
+        .overlay {
+            // 疊在裁切外面，整圈 1.5 都看得到
+            if filled, let edge {
+                shape.stroke(edge.opacity(JellyDrop.edgeFade), lineWidth: JellyDrop.outline)
+            }
+        }
         .accessibilityHidden(true)
     }
 }

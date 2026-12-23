@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// 舊的那顆橫躺地瓜的尺寸與外觀（2026-12-22 今天頁換成 FeedDish 加 PotatoFood，這個今天頁不用了；
-/// HoldFX 的特效還照它的外圈算，PotatoSkip、PotatoSeal 也還在，先留著）。
+/// 舊的那顆橫躺地瓜的尺寸與外觀（2026-12-22 今天頁換成 FeedDish 加 PotatoFood，2026-12-23 再換成長按鈕 HoldButton，
+/// 這個今天頁不用了；PotatoSkip、PotatoSeal 也還在，先留著給收尾處理）。
 /// 造型是 B（多米 2026-11-26 換掉 D）：橫躺、長條彎身、一根細根往上，記好了縱切攤開冒煙。
 /// 插畫座標照畫布（寬 380 高 400），地瓜身體中心在 (194, 222)，縮成 0.84 倍放進 264×196 的位子。
 struct PotatoBody<Label: View>: View {
@@ -389,7 +389,7 @@ struct PotatoFood: View {
 }
 
 /// 土裡那個圓盤，裡面放地瓜。能按的是一圈鬆土色、冒著熱氣；餵過、跳過、放手是沉下去的深色。
-/// 今天頁各種狀態都用這一個，大小一樣，換狀態位置不跳
+/// 2026-12-23 介面重新規劃：今天頁改用長按鈕（HoldButton 包 HoldPill），這個今天頁不用了，先留著給收尾處理
 struct FeedDish: View {
     var food: PotatoFood.Look = .baked
     /// 沉下去：深一階，不冒熱氣，外圈不跑
@@ -448,24 +448,25 @@ struct FeedDish: View {
     }
 }
 
-/// 按住土裡那顆地瓜一秒半，外圈跑滿就記一節（餵史萊姆一顆）。放開就縮回去。
-/// 這是整個 app 唯一的核心動作，刻意要「按住」而不是「點一下」。按著的時候地瓜慢慢脹大、肉越烤越黃，
-/// 周圍有光條聚過來；按滿炸開一下（特效在 HoldFX.swift）。
-/// 2026-12-22 換造型：原本是一顆有外圈的橫躺地瓜，現在是一個圓盤裡放剝開的烤地瓜；計時、震動、特效都沒動。
-/// 下面那行字（按住餵牠／明天見）由今天頁自己排（TodayStage）。
+/// 木櫃上的長按鈕：按住一秒半，進度從左往右填滿就記今天做了；提早放開就縮回去。
+/// 這是整個 app 唯一的核心動作，刻意要「按住」而不是「點一下」。
+/// 外觀是 HoldPill（HomeKit.swift）；這裡接手勢、計時、三段震動、讀屏，和聚到果凍滴上的光（HoldFX.swift）。
+/// 按滿之後果凍滴飛進牠嘴裡、炸開那一下、換成「今天做了」都由 TodayStage 接手（這顆按鈕那時已經換掉了）。
+/// 2026-12-23 介面重新規劃：原本的圓盤和地瓜（FeedDish、PotatoFood）今天頁不用了。
 struct HoldButton: View {
+    /// 按鈕上的字
+    var title: String
+    /// 果凍滴的顏色、光用的亮面色：這隻史萊姆的（蛋就是蛋殼色）
+    var jelly: Color
+    var lite: Color
     /// 只給讀屏
     var hint: String
-    /// 今天記好了：圓盤沉下去、裡面剩地瓜皮，再按只會輕輕晃。用同一個 view，換樣子才接得起來
-    var done = false
-    /// 今天是回來的那一節：只差在讀屏說法
-    var back = false
+    /// 果凍滴在螢幕上的哪裡（.global）。按滿那一刻 TodayStage 讓它從這裡飛到牠嘴邊
+    var onDrop: ((CGRect) -> Void)? = nil
     var onComplete: () -> Void
 
     /// 三段震動的前兩下；第三下在記好那一刻
     @State private var beatTask: Task<Void, Never>? = nil
-    /// 記過了又按：整顆輕輕晃一次，每次加一
-    @State private var wobbles: CGFloat = 0
     /// 截圖用：固定停在按到一半的樣子
     @Environment(\.holdPreview) private var preview
 
@@ -473,12 +474,9 @@ struct HoldButton: View {
     @State private var startTime: Date? = nil
     @State private var releaseTime: Date? = nil
     @State private var releaseProgress: CGFloat = 0
-    /// 按滿了：換成「記好了」之前外圈停在滿的，不閃回空圈
+    /// 按滿了：換成「今天做了」之前進度停在滿的，不閃回空的
     @State private var full = false
     @State private var resetTask: Task<Void, Never>? = nil
-    /// 按滿那一刻：炸開從這裡算時間，收完清掉（清掉畫面才停下來不再重畫）
-    @State private var burstTime: Date? = nil
-    @State private var burstTask: Task<Void, Never>? = nil
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private static let duration: TimeInterval = FeelMath.holdSeconds
@@ -486,51 +484,24 @@ struct HoldButton: View {
     private var duration: TimeInterval { HoldButton.duration }
     private var resetDuration: TimeInterval { HoldButton.resetDuration }
 
-    /// 特效的算式照原本那顆橫躺地瓜的外圈（寬 252、高 136 的橢圓）。圓盤是正圓，把特效的畫布壓成一樣的形狀，
-    /// 光條和碎屑才會落在圓盤邊上。HoldFX 的算式沒動
-    private static var fxScale: CGSize {
-        CGSize(width: FeedDish.size / PotatoBody<EmptyView>.ringSize.width,
-               height: FeedDish.size / PotatoBody<EmptyView>.ringSize.height)
-    }
+    /// 特效整個縮一點：中心在按鈕左邊的果凍滴上，照原本的大小光條會射到螢幕外面。真機看了再調
+    static let fxScale: CGFloat = 0.75
 
     var body: some View {
-        TimelineView(.animation(paused: startTime == nil && releaseTime == nil && burstTime == nil)) { timeline in
+        TimelineView(.animation(paused: startTime == nil && releaseTime == nil)) { timeline in
             let p = progress(at: timeline.date)
             // 粒子照這個時間動。取餘數讓數字保持小，三角函數才準
             let clock = timeline.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1000)
-            let tb = burstTime.map { max(0, timeline.date.timeIntervalSince($0)) }
-            let moving = !reduceMotion && !done
-            let shake = moving ? HoldFX.tremble(p: Double(p), clock: clock) : CGSize.zero
-            let swell = moving ? CGFloat(HoldFX.swell(Double(p))) : 1
-            FeedDish(food: done ? .eaten : .baked, sunk: done, ring: done ? 0 : p,
-                     heat: done ? 0 : p, swell: swell, shake: shake)
-                .modifier(Wobble(turns: wobbles))
-                // 記好了換樣子用平平的換場，不播原本「烤好剝開」那一下
-                .animation(reduceMotion ? nil : Feel.transition, value: done)
-                // 特效不跟著地瓜脹大、發抖：聚氣墊在後面，炸開蓋在上面。沒在按、沒在炸就不放畫布
-                .background {
-                    if !done && !reduceMotion && p > 0 {
-                        HoldFXCanvas(layer: .charge, p: Double(p), clock: clock, tb: nil, reduceMotion: false)
-                            .scaleEffect(x: HoldButton.fxScale.width, y: HoldButton.fxScale.height)
-                    }
-                }
-                .overlay {
-                    if let tb {
-                        HoldFXCanvas(layer: .burst, p: 1, clock: clock, tb: tb, reduceMotion: reduceMotion)
-                            .scaleEffect(x: HoldButton.fxScale.width, y: HoldButton.fxScale.height)
-                    }
-                }
+            HoldPill(title: title, jelly: jelly, progress: p)
+                .overlay { marks(p: p, clock: clock) }
         }
-        .frame(width: FeedDish.size, height: FeedDish.size)
-        .animation(Feel.press, value: pressing)
-        .contentShape(Circle())
+        .frame(width: HomeSize.holdWidth, height: Theme.mainButton)
+        .contentShape(Capsule())
         .gesture(
             LongPressGesture(minimumDuration: duration, maximumDistance: 40)
-                .updating($pressing) { value, state, _ in state = value && !done }
+                .updating($pressing) { value, state, _ in state = value }
                 .onEnded { _ in complete() }
         )
-        // 記過了再點：只輕輕晃一下，不震也不出聲
-        .simultaneousGesture(TapGesture().onEnded { wobble() })
         .onChange(of: pressing) { _, isPressing in
             if isPressing {
                 resetTask?.cancel()
@@ -540,7 +511,7 @@ struct HoldButton: View {
                 startBeats()
                 SoundPlayer.shared.prime()
             } else if let s = startTime {
-                // 放開（沒按滿）：外圈從現在的進度縮回去
+                // 放開（沒按滿）：進度從現在的位置縮回去
                 releaseProgress = min(1, CGFloat(Date().timeIntervalSince(s) / duration))
                 releaseTime = Date()
                 startTime = nil
@@ -549,11 +520,49 @@ struct HoldButton: View {
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(done ? (back ? "接回來了，今天餵過了" : "今天餵過了") : "按住一秒半，餵一顆")
-        .accessibilityValue(done ? "明天見" : "")
-        .accessibilityHint(done ? "" : hint)
-        .accessibilityAddTraits(done ? [] : .isButton)
+        .accessibilityLabel("按住一秒半，記今天做了")
+        .accessibilityHint(hint)
+        .accessibilityAddTraits(.isButton)
         .accessibilityAction { complete() }
+    }
+
+    /// 跟 HoldPill 裡面同一種排法（果凍滴、字，置中），只為了知道果凍滴在哪：
+    /// 聚過來的光對準它，脹大、發抖的那一滴也疊在它上面。字只佔位子不畫
+    private func marks(p: CGFloat, clock: Double) -> some View {
+        let moving: Bool = !reduceMotion && p > 0
+        let shake: CGSize = moving ? HoldFX.tremble(p: Double(p), clock: clock) : CGSize.zero
+        let swell: CGFloat = moving ? CGFloat(HoldFX.swell(Double(p))) : 1
+        return HStack(spacing: Sp.s3) {
+            JellyDrop(color: jelly)
+                .scaleEffect(swell)
+                .offset(shake)
+                .opacity(moving ? 1 : 0)
+                .background {
+                    if moving {
+                        HoldFXCanvas(layer: .charge, p: Double(p), clock: clock, tb: nil, reduceMotion: false,
+                                     jelly: jelly, lite: lite)
+                            .scaleEffect(HoldButton.fxScale)
+                    }
+                }
+                .background {
+                    GeometryReader { geo in
+                        let frame: CGRect = geo.frame(in: .global)
+                        Color.clear
+                            .onAppear { onDrop?(frame) }
+                            .onChange(of: frame) { _, now in onDrop?(now) }
+                    }
+                }
+            Text(title)
+                .domyType(Ty.headline)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .hidden()
+        }
+        .padding(.horizontal, Sp.s4)
+        .frame(width: HomeSize.holdWidth, height: Theme.mainButton)
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 
     /// 三段漸強的前兩下，放開就不震了
@@ -569,13 +578,8 @@ struct HoldButton: View {
         }
     }
 
-    private func wobble() {
-        guard done, !reduceMotion else { return }
-        withAnimation(.linear(duration: 0.45)) { wobbles += 1 }
-    }
-
     private func progress(at date: Date) -> CGFloat {
-        if let preview, !done { return CGFloat(preview) }
+        if let preview { return CGFloat(preview) }
         if full { return 1 }
         if let s = startTime {
             return min(1, CGFloat(date.timeIntervalSince(s) / duration))
@@ -598,28 +602,15 @@ struct HoldButton: View {
     }
 
     private func complete() {
-        guard !done else { return }
         beatTask?.cancel()
         resetTask?.cancel()
         startTime = nil
         releaseTime = nil
         releaseProgress = 0
         full = true
-        startBurst()
         onComplete()
         // 沒記成（按鈕還在）就放回去
         scheduleResetEnd()
-    }
-
-    /// 炸開：記下起點，收完把時間清掉
-    private func startBurst() {
-        burstTask?.cancel()
-        burstTime = Date()
-        burstTask = Task {
-            try? await Task.sleep(for: .seconds(HoldFX.burstDuration + 0.05))
-            guard !Task.isCancelled else { return }
-            burstTime = nil
-        }
     }
 }
 
@@ -642,7 +633,7 @@ private struct HoldPreviewKey: EnvironmentKey {
 }
 
 extension EnvironmentValues {
-    /// 截圖測試用：地瓜固定停在按到這麼多（0 到 1）的樣子；nil 照平常
+    /// 截圖測試用：長按鈕固定停在按到這麼多（0 到 1）的樣子；nil 照平常
     var holdPreview: Double? {
         get { self[HoldPreviewKey.self] }
         set { self[HoldPreviewKey.self] = newValue }

@@ -14,7 +14,8 @@ extension EnvironmentValues {
     }
 }
 
-/// 底部彈出卡共用的外框：卡底 Theme.sheetBackground、左右 20、內容離卡上緣 24、區塊之間 16。
+/// 底部彈出卡共用的外框：卡底是牆（Theme.wall，跟頁底同一面牆）、卡裡的卡是紙、左右 20、內容離卡上緣 24、區塊之間 16。
+/// 整張卡要紙底的（例：牠的卡）不用這個外框，自己 .presentationBackground(Theme.paper) 再加 .environment(\.domyOnPaper, true)。
 /// 只有兩種高度，都只有一個停點、都不顯示把手：
 /// - 預設：照內容高（跳過單、回來卡、竹籃的一顆、種到一半的、自動問、同意頁、匯出備份）
 /// - full: true：整頁 .large（開始四問與週報、不順的時候、回答三題、季稽核、讓開始更容易、從備份還原、不適合）
@@ -66,7 +67,7 @@ struct SheetFrame<Content: View>: View {
         .presentationDetents(detents)
         .presentationDragIndicator(.hidden)
         .presentationCornerRadius(Rd.xxl)
-        .presentationBackground(Theme.sheetBackground)
+        .presentationBackground(Theme.wall)
         .tint(Theme.accent)
     }
 
@@ -77,7 +78,7 @@ struct SheetFrame<Content: View>: View {
 }
 
 extension View {
-    /// 不用 SheetFrame 的整頁彈出卡：只給 .large、拿掉把手、圓角 24、卡底 Theme.sheetBackground。
+    /// 不用 SheetFrame 的整頁彈出卡：只給 .large、拿掉把手、圓角 24、卡底是牆（Theme.wall）。
     /// 套在 .sheet { } 裡那個畫面的最外層。
     func fullSheet() -> some View {
         self
@@ -85,7 +86,7 @@ extension View {
             .presentationDetents([.large])
             .presentationDragIndicator(.hidden)
             .presentationCornerRadius(Rd.xxl)
-            .presentationBackground(Theme.sheetBackground)
+            .presentationBackground(Theme.wall)
     }
 }
 
@@ -144,7 +145,6 @@ struct SkipPicker: View {
     var quiet = "不說理由"
     var pick: (String) -> Void
     @Environment(Store.self) private var store
-    @Environment(\.domyInSheet) private var inSheet
 
     private var rows: [[String]] {
         let all = store.state.settings.skipReasons
@@ -182,7 +182,7 @@ struct SkipPicker: View {
                 .foregroundStyle(Theme.fg)
                 .padding(.horizontal, Sp.s3)
                 .frame(maxWidth: .infinity, minHeight: Sp.s8 * 2)
-                .background(inSheet ? Theme.sheetInner : Theme.surface, in: shape)
+                .background(Theme.paper, in: shape)
                 .contentShape(shape)
         }
         .buttonStyle(DomyPressStyle())
@@ -261,9 +261,9 @@ struct DaySheet: View {
     private var status: String {
         guard let log else {
             if store.state.ledger(today: store.today).isLetGo(day) { return "放手測試" }
-            return isToday ? "還沒餵" : "沒餵"
+            return isToday ? "還沒做" : "沒做"
         }
-        if log.t == .done { return "餵了" }
+        if log.t == .done { return "做了" }
         let reason = log.reason ?? ""
         return reason.isEmpty ? "跳過" : "跳過，\(reason)"
     }
@@ -436,7 +436,7 @@ struct ExportSheet: View {
             SheetTitle("匯出備份")
             SheetNote("存成一個檔案，放到 iCloud 雲碟、傳給自己都可以。要還原時用「從備份還原」選這個檔，或把內容貼進去。")
             if let fileURL {
-                ShareLink(item: fileURL, preview: SharePreview("習慣史萊姆備份", image: Image(systemName: "leaf"))) {
+                ShareLink(item: fileURL, preview: SharePreview("習慣史萊姆備份", image: Image(systemName: "drop.fill"))) {
                     Text("分享備份檔")
                         .domyType(Ty.headline)
                         .foregroundStyle(Theme.onAccent)
@@ -517,22 +517,36 @@ struct RestoreSheet: View {
     }
 }
 
-// MARK: 竹籃裡的一顆地瓜
+// MARK: 畢業的那一隻（大家頁點開）、以前養成的舊紀錄
 
+/// 養成了的一筆紀錄。型別名字是舊的（存檔裡這筆叫 Potato），畫的是畢業的那隻史萊姆
 struct PotatoSheet: View {
     var potato: Potato
+    /// 住了多久、或「等著重新養」。大家頁架子上那幾隻才有
+    var stay: String? = nil
+    @Environment(Store.self) private var store
+
+    private static let slimeWidth: CGFloat = 120 // domy-ignore: 插畫尺寸
+    private static let slimeHeight: CGFloat = 108 // domy-ignore: 插畫尺寸
+
+    /// 這筆紀錄是哪一隻。沒有習慣編號的舊紀錄對不到，就不畫
+    private var slime: SlimeProfile? {
+        guard let id: String = potato.habit else { return nil }
+        return store.state.slimeProfile(id, today: store.today)
+    }
 
     var body: some View {
+        let slime: SlimeProfile? = self.slime
         // 照內容高；卡裡沒有按鈕，右上加 xmark。標題放最上面，跟其他卡同一種標題、跟 xmark 同一行
         SheetFrame(close: true) {
             SheetTitle(potato.floor)
-            HStack { Spacer(); PotatoView(width: 120); Spacer() } // domy-ignore: 插畫尺寸
-                .padding(.vertical, Sp.s2)
-                .background(Theme.tint, in: RoundedRectangle(cornerRadius: Rd.xl, style: .continuous))
+            if let slime {
+                portrait(slime)
+            }
             Card {
                 RowLabel(text: "時機", value: potato.trigger)
                 RowSep()
-                RowLabel(text: "吃了", value: "\(potato.nodes) 顆")
+                RowLabel(text: "做了", value: "\(potato.nodes) 天")
                 RowSep()
                 RowLabel(text: "回來", value: "\(potato.ret) 次")
                 RowSep()
@@ -540,9 +554,41 @@ struct PotatoSheet: View {
             }
         }
     }
+
+    /// 牠自己：戴草帽的那一隻，下面名字、住了多久。紙底
+    private func portrait(_ slime: SlimeProfile) -> some View {
+        let look: SlimeLook = slime.look
+        let width: CGFloat = SlimeView.fitted(look.kind, width: PotatoSheet.slimeWidth, height: PotatoSheet.slimeHeight)
+        return VStack(spacing: Sp.s2) {
+            SlimeView(look: look, width: width)
+                // 草帽高出位子，不要頂到紙的上緣
+                .padding(.top, width * SlimeView.headroom)
+                // 讀屏念牠的名字，不念角色名
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("\(slime.name)，\(look.stage.label)")
+                .accessibilityAddTraits(.isImage)
+            VStack(spacing: Sp.s1) {
+                Text(slime.name)
+                    .domyType(Ty.headline)
+                    .foregroundStyle(Theme.ink)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                if let stay {
+                    Text(stay)
+                        .domyType(Ty.footnote)
+                        .foregroundStyle(Theme.sub)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(Sp.s4)
+        .background(Theme.paper, in: RoundedRectangle(cornerRadius: Rd.xl, style: .continuous))
+    }
 }
 
-// MARK: 種到一半的習慣
+// MARK: 養到一半的習慣
 
 struct UnfinishedSheet: View {
     var item: UnfinishedHabit

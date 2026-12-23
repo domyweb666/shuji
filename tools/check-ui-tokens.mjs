@@ -7,7 +7,7 @@
 // 1. Theme.swift 的插畫色（Garden）那一段不准引用介面的梅紫代號（accent、strong、soft、tint、bright、brand）。
 // 2. 介面元件檔不准用插畫色（Theme.garden(…)、garden.xxx、potatoRing、potatoSkip、baked…）。
 //    插畫檔列例外：VineView、WeekVineView、HoldButton、HoldFX、TodayView（土）整檔，
-//    FieldView 的 LeafMark／DayMark（月格葉花圖）與 WeekShelf（週卡底的土）、Components 的 PotatoView。真的要用的那一行寫 `// domy-garden: 原因`。
+//    FieldView 的 LeafMark（月格葉花圖）與 WeekShelf（週卡底的土）、Components 的 PotatoView。真的要用的那一行寫 `// domy-garden: 原因`。
 // 用法：node tools/check-ui-tokens.mjs
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
@@ -32,7 +32,7 @@ const gardenUse = /Theme\.(garden\(|gardenLight|gardenDark|potatoRing|potatoSkip
 // 插畫檔：整檔不管插畫色
 const gardenFiles = new Set(['VineView.swift', 'WeekVineView.swift', 'HoldButton.swift', 'HoldFX.swift', 'TodayView.swift', 'Tendril.swift', 'PullPotato.swift', 'FarmView.swift']);
 // 插畫元件：這幾個 struct 裡面不管插畫色（檔名 → struct 名）
-const gardenStructs = { 'FieldView.swift': ['LeafMark', 'DayMark', 'WeekShelf'], 'Components.swift': ['PotatoView'] };
+const gardenStructs = { 'FieldView.swift': ['LeafMark', 'WeekShelf'], 'Components.swift': ['PotatoView'] };
 
 /** 拿掉行尾註解（不管字串裡的 //，畫面程式的字串不會有色碼代號名） */
 const code = (line) => line.replace(/\/\/.*$/, '');

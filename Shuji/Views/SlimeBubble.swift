@@ -86,11 +86,11 @@ private extension SlimeMove {
     }
 }
 
-/// 「第 15 顆／芋圓學會打滾了／捏牠的時候，牠會滾給你看。」疊在今天頁上，三秒自己收，點了也收
+/// 「第 15 天／芋圓學會打滾了／捏牠的時候，牠會滾給你看。」疊在今天頁上，三秒自己收，點了也收
 struct SlimeLearnCard: View {
     var name: String
     var move: SlimeMove
-    /// 吃到第幾顆
+    /// 做到第幾天
     var nodes: Int
     var onClose: () -> Void
 
@@ -101,13 +101,13 @@ struct SlimeLearnCard: View {
 
     /// 讀屏、朗讀通知共用
     static func spoken(name: String, move: SlimeMove, nodes: Int) -> String {
-        "第 \(nodes) 顆，\(name)學會\(move.label)了。\(move.teach)"
+        "第 \(nodes) 天，\(name)學會\(move.label)了。\(move.teach)"
     }
 
     var body: some View {
         Button(action: onClose) {
             VStack(spacing: Sp.s2) {
-                Text("第 \(nodes) 顆")
+                Text("第 \(nodes) 天")
                     .domyType(Ty.footnote)
                     .foregroundStyle(Theme.fg2)
                 Text("\(name)學會\(move.label)了")
@@ -217,11 +217,13 @@ struct SlimeTraceMark: View {
 
 /// 截圖測試用：今天頁固定畫某一種痕跡，或固定停在「剛學會」那一刻
 enum SlimeFunPreview: Equatable {
-    /// 還沒餵的時候畫這一種痕跡（平常是用習慣編號加日期算的，指定不了）
+    /// 還沒做的時候畫這一種痕跡（平常是用習慣編號加日期算的，指定不了）
     case trace(SlimeTrace)
-    /// 今天這一顆剛好學會動作：卡一直開著，牠停在動作做到一半
+    /// 今天這一次剛好學會動作：卡一直開著，牠停在動作做到一半
     case learned
-    /// 拉著彈弓：手指拖了多少
+    /// 按了「出去玩」、瞄準中：窗戶打開，木櫃上的按鈕變「先不要」
+    case aim
+    /// 瞄準中拉著彈弓：手指拖了多少
     case pull(dx: Double, dy: Double)
 }
 

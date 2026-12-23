@@ -3,12 +3,20 @@ import Foundation
 // 彈出窗外（2026-12-23，網頁粗版 .uiux/彈出窗外-粗版-2026-12-22）：按住往下拉、放手，牠飛出窗外落在五個地方之一。
 // 全部是純算式，一放手整條路就算好，畫面照時間去問「現在在哪」。
 // 座標：x 是窗景圖寬的倍數、y 是窗景圖高的倍數，原點在圖的左上角。時間是秒。
+// 2026-12-23 介面重新規劃：要先按「出去玩」才是彈弓（平常牠身上只有捏）；彈出去玩 FlingRule.playSeconds 就回窗台。
+
+/// 彈出窗外的規則（要真機調的值都放這裡）
+enum FlingRule {
+    /// 彈弓門檻：往下要拉超過幾點才算（而且往下的量要大於橫向的量），不到就當成捏一下
+    static let pullDown: Double = 80
+    /// 彈出去之後在窗外玩幾秒就回窗台
+    static let playSeconds: Double = 180
+}
 
 /// 手指拉了多少
 struct FlingPull: Equatable {
-    /// 拉多遠算拉滿（點）、拉不到多遠就放手算捏一下
+    /// 拉多遠算拉滿（點）
     static let full: Double = 150
-    static let least: Double = 26
     /// 最多歪幾弧度
     static let widest: Double = 1.05
 
@@ -18,17 +26,18 @@ struct FlingPull: Equatable {
     var angle: Double
     /// 是不是往下拉
     var down: Bool
+    /// 放手會不會飛：往下拉超過 FlingRule.pullDown，而且往下的量大於橫向的量
+    var armed: Bool
 
     init(dx: Double, dy: Double) {
         length = min(FlingPull.full, (dx * dx + dy * dy).squareRoot())
         down = dy > 0
         angle = max(-FlingPull.widest, min(FlingPull.widest, atan2(-dx, max(dy, 0.001))))
+        armed = dy > FlingRule.pullDown && dy > abs(dx)
     }
 
     /// 出多少力，0 到 1
     var force: Double { down ? length * cos(angle) / FlingPull.full : 0 }
-    /// 放手會不會飛
-    var armed: Bool { down && force * FlingPull.full >= FlingPull.least }
 
     /// 拉著的時候身體幾倍高、頭往手指那邊偏幾點
     var tall: Double {
@@ -222,6 +231,8 @@ struct Outing: Codable, Equatable {
     var spot: String
     /// 帶回來的明信片看過了沒。nil 當成還沒
     var seen: Bool? = nil
+    /// 幾點彈出去的（1970 起算的秒數）。選填：舊存檔沒有，當成已經回窗台了
+    var leftAt: Double? = nil
 }
 
 /// 收到的一張
@@ -234,12 +245,32 @@ struct Postcard: Identifiable, Equatable {
 }
 
 extension AppState {
-    /// 今天牠在窗外的哪裡；還在家是 nil
+    /// 今天牠彈去了哪裡（玩完回窗台了也算，窗外那一扇今天照這個畫）；今天沒出去是 nil
     func outSpot(_ habitID: String, today: DayKey) -> HomeSpot? {
         outings.last { $0.habit == habitID && $0.day == today }.flatMap { HomeSpot.find($0.spot) }
     }
 
-    /// 今天可不可以出門：餵過了、今天還沒出去過、還沒畢業、沒在出遠門。蛋餵了就孵出來，不用另外擋
+    /// 今天彈出去過了沒（回來了也算）
+    func wentOut(_ habitID: String, today: DayKey) -> Bool {
+        outings.contains { $0.habit == habitID && $0.day == today }
+    }
+
+    /// 牠還要在窗外玩幾秒。今天沒出去、已經回窗台、沒記出門時間（舊存檔）都是 nil
+    func playLeft(_ habitID: String, today: DayKey, now: Date) -> Double? {
+        guard let o = outings.last(where: { $0.habit == habitID && $0.day == today }), let leftAt = o.leftAt else { return nil }
+        let gone: Double = now.timeIntervalSince1970 - leftAt
+        // 手機時間被往回調很多的也當成回來了，不會卡在外面
+        guard abs(gone) < FlingRule.playSeconds else { return nil }
+        return FlingRule.playSeconds - max(0, gone)
+    }
+
+    /// 牠現在在窗外的哪裡玩；回窗台了、今天沒出去都是 nil
+    func playingSpot(_ habitID: String, today: DayKey, now: Date) -> HomeSpot? {
+        guard playLeft(habitID, today: today, now: now) != nil else { return nil }
+        return outSpot(habitID, today: today)
+    }
+
+    /// 今天可不可以出門：做過了、今天還沒出去過（回來了也不能再去）、還沒畢業、沒在出遠門。蛋做了就孵出來，不用另外擋
     func canFling(_ habitID: String, today: DayKey) -> Bool {
         guard didLog(habitID, on: today), !basket.contains(where: { $0.habit == habitID }) else { return false }
         return !isTraveling(habitID, today: today) && !outings.contains { $0.habit == habitID && $0.day == today }
@@ -260,7 +291,7 @@ extension AppState {
         return postcards(today: today).first { $0.id == o.spot && $0.habit == habitID && $0.day == o.day }
     }
 
-    /// 又去了同一個地方：隔天餵之前講這一句。去過很久的不講
+    /// 又去了同一個地方：隔天還沒做之前講這一句。去過很久的不講
     func homecomingLine(_ habitID: String, today: DayKey) -> String? {
         guard let i = outings.lastIndex(where: { $0.habit == habitID && $0.day < today }) else { return nil }
         let o = outings[i]

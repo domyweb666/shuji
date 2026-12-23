@@ -1,16 +1,84 @@
 import SwiftUI
 
-// 今天頁點牠彈出來的那張卡（docs/史萊姆為主-第二批規格.md 第 2 項），還有它跟苗圃共用的兩個元件：
-// 繼承的小籤（SlimeHeirTags）、兩條進度（SlimeGrowth）。
-// 2026-12-22 不無聊五樣：最上面換成名字、右邊「改名字」、兩條進度下面多一排「牠會的」（SlimeMoves）。
+// 今天頁點牠彈出來的那張卡「牠的卡」（2026-12-23 介面重新規劃：整張紙底，照畫板 SlimeCard），
+// 還有它跟別處共用的幾個元件：紙底彈出卡的外框（PaperSheetFrame，取名字的卡也用）、
+// 繼承的小籤（SlimeHeirTags）、兩條進度（SlimeGrowth）、「牠會的」（SlimeMoves）。
 
-/// 點今天頁的史萊姆（或蛋）彈出來：繼承的小籤、名字、「芋圓・習慣名」、兩條進度、牠會的、看家譜。
-/// 卡裡不畫牠，今天頁已經有了
+/// 整張紙底的彈出卡外框（牠的卡、取名字）。排法跟 SheetFrame 一樣：照內容高、左右 20、內容離卡上緣 24、不顯示把手；
+/// 只有卡底從牆換成紙。裡面的次要按鈕、籤、圓鈕會自己改用凹色（domyOnPaper），自己畫的格子用 Theme.sunk
+struct PaperSheetFrame<Content: View>: View {
+    /// 區塊之間隔多少
+    var spacing: CGFloat
+    var content: Content
+    /// 量到內容之前先給一個差不多的高度
+    @State private var fitHeight: CGFloat = 320 // domy-ignore: 量到之前的起始值
+
+    init(spacing: CGFloat = Sp.s6, @ViewBuilder content: () -> Content) {
+        self.spacing = spacing
+        self.content = content()
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: spacing) { content }
+                .padding(.horizontal, Sz.screenMargin)
+                .padding(.top, Sp.s6)
+                .padding(.bottom, Sp.s8)
+                .frame(maxWidth: Theme.contentMaxWidth, alignment: .leading)
+                .frame(maxWidth: .infinity)
+                .background {
+                    GeometryReader { geo in
+                        Color.clear.onChange(of: geo.size.height, initial: true) { _, v in fitHeight = v }
+                    }
+                }
+        }
+        .scrollDismissesKeyboard(.interactively)
+        .scrollBounceBehavior(.basedOnSize)
+        .environment(\.domyInSheet, true)
+        .environment(\.domyOnPaper, true)
+        .presentationDetents([.height(fitHeight)])
+        .presentationDragIndicator(.hidden)
+        .presentationCornerRadius(Rd.xxl)
+        .presentationBackground(Theme.paper)
+        .tint(Theme.accent)
+    }
+}
+
+/// 牠的卡裡的固定數字
+private enum SlimeCardSize {
+    /// 最上面那隻：位子多寬、最高多高（照畫板 SlimeCard，寬 132）
+    static let slimeWidth: CGFloat = 132 // domy-ignore: 插畫尺寸
+    static let slimeHeight: CGFloat = 120 // domy-ignore: 插畫尺寸
+    /// 去過的地方：最多放幾張、一張畫多寬。
+    /// 寬度加總（375 寬的手機，卡內 335）：一張 88 加白邊 4×2 是 96，三張 288，中間兩個 12，左右各 4，一共 320
+    static let thumbs: Int = 3
+    static let thumb: CGFloat = 88 // domy-ignore: 插畫尺寸
+    /// 明信片歪幾度
+    static let tilt: Double = 1.5 // domy-ignore: 插畫位置
+}
+
+/// 紙卡裡每一段上面那行小字：「牠會的」「去過的地方」
+private struct CardCaption: View {
+    var text: String
+    init(_ text: String) { self.text = text }
+
+    var body: some View {
+        Text(text)
+            .domyType(Ty.footnote)
+            .fontWeight(.semibold)
+            .foregroundStyle(Theme.sub)
+            .accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// 點今天頁的史萊姆（或蛋）彈出來：牠自己、名字與改名字、「習慣名・第 N 天」、繼承的小籤、兩條進度、牠會的、
+/// 去過的地方（牠帶回來的明信片，最近三張）、看牠的家譜
 struct SlimeCardSheet: View {
     var slime: SlimeProfile
-    /// 按「看家譜」：外面先收卡，再推進家譜
+    /// 按「看牠的家譜」：外面先收卡，再推進家譜
     var onFamily: () -> Void
     @Environment(Store.self) private var store
+    @Environment(\.dismiss) private var dismiss
     /// 取名字的卡疊在這張上面（跟 HabitFieldPicker 疊 ObstacleSheet 同一個做法）
     @State private var naming: Bool = false
 
@@ -23,38 +91,24 @@ struct SlimeCardSheet: View {
         let p: SlimeProfile = live
         let tagged: Bool = p.second || !p.inherited.isEmpty
         let hatched: Bool = p.look.stage != .egg
-        SheetFrame {
+        // 在養的才有第幾天；畢業的沒有
+        let day: Int? = store.state.slimeRaising(today: store.today).first(where: { $0.id == p.id })?.day
+        let cards: [Postcard] = store.state.postcards(today: store.today)
+        // 牠自己帶回來的，新的在前
+        let mine: [Postcard] = Array(cards.filter { $0.habit == p.id }.suffix(SlimeCardSize.thumbs).reversed())
+        PaperSheetFrame {
+            top(p, hatched: hatched, day: day)
             if tagged {
                 SlimeHeirTags(list: p.inherited, second: p.second, fill: Theme.soft)
             }
-            HStack(alignment: .top, spacing: Sp.s3) {
-                VStack(alignment: .leading, spacing: Sp.s1) {
-                    Text(p.name)
-                        .domyType(Ty.title2)
-                        .foregroundStyle(Theme.fg)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Text(SlimeCardSheet.subtitle(p))
-                        .domyType(Ty.body)
-                        .foregroundStyle(Theme.fg2)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .accessibilityElement(children: .combine)
-                .accessibilityAddTraits(.isHeader)
-                // 蛋還沒孵出來，孵出來那一刻才問名字
-                if hatched {
-                    renameButton
-                }
-            }
-            Card {
-                CardBody(spacing: Sp.s6) {
-                    SlimeGrowth(slime: p)
-                }
-            }
+            SlimeGrowth(slime: p)
             if hatched {
                 SlimeMoves(moves: p.moves, left: SlimeRule.nextMove(nodes: p.nodes)?.left)
             }
-            DomyButton("看家譜", variant: .secondary) { onFamily() }
+            if !mine.isEmpty {
+                places(mine, total: cards.count)
+            }
+            DomyButton("看牠的家譜", variant: .secondary) { onFamily() }
         }
         .sheet(isPresented: $naming) {
             SlimeNameSheet(habitID: p.id, renaming: true, onDone: { naming = false })
@@ -66,49 +120,145 @@ struct SlimeCardSheet: View {
         p.name == p.kindName ? p.title : "\(p.kindName)・\(p.title)"
     }
 
-    /// 右上那顆「改名字」：卡內格子色的膠囊、產品色的字
+    /// 同一行後面再接「第 N 天」（在養的才有）
+    static func subtitle(_ p: SlimeProfile, day: Int?) -> String {
+        guard let day else { return subtitle(p) }
+        return "\(subtitle(p))・第 \(day) 天"
+    }
+
+    // MARK: 最上面：牠、名字、習慣
+
+    private func top(_ p: SlimeProfile, hatched: Bool, day: Int?) -> some View {
+        let look: SlimeLook = p.look
+        let width: CGFloat = SlimeView.fitted(look.kind, width: SlimeCardSize.slimeWidth,
+                                              height: SlimeCardSize.slimeHeight)
+        // 成體以後頭上才有配件、草帽，高出位子的那一截留給它
+        let headroom: CGFloat = look.stage >= .adult ? width * SlimeView.headroom : 0
+        return VStack(spacing: Sp.s2) {
+            SlimeView(look: look, width: width)
+                .padding(.top, headroom)
+                // 讀屏念牠的名字，不念角色名
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("\(p.name)，\(look.stage.label)")
+                .accessibilityAddTraits(.isImage)
+            VStack(spacing: Sp.s1) {
+                HStack(spacing: Sp.s1) {
+                    Text(p.name)
+                        .domyType(Ty.title2)
+                        .fontWeight(.bold)
+                        .foregroundStyle(Theme.ink)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityAddTraits(.isHeader)
+                    // 蛋還沒孵出來，孵出來那一刻才問名字
+                    if hatched {
+                        renameButton
+                    }
+                }
+                // 左邊補一顆按鈕的寬，名字才在正中間
+                .padding(.leading, hatched ? Sz.touch + Sp.s1 : 0)
+                Text(SlimeCardSheet.subtitle(p, day: day))
+                    .domyType(Ty.subheadline)
+                    .foregroundStyle(Theme.sub)
+                    .monospacedDigit()
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    /// 名字右邊那支筆：改名字。可點 44
     private var renameButton: some View {
         Button { naming = true } label: {
-            Text("改名字")
-                .domyType(Ty.subheadline)
-                .fontWeight(.semibold)
+            Image(systemName: "pencil")
+                .font(Ty.headline.font)
                 .foregroundStyle(Theme.strong)
-                .lineLimit(1)
-                .padding(.horizontal, Sp.s3)
-                .frame(minHeight: Sz.touch)
-                .background(Theme.sheetInner, in: Capsule())
-                .contentShape(Capsule())
+                .frame(width: Sz.touch, height: Sz.touch)
+                .contentShape(Rectangle())
         }
         .buttonStyle(DomyPressStyle())
-        .fixedSize()
+        .accessibilityLabel("改名字")
+    }
+
+    // MARK: 去過的地方
+
+    /// 牠帶回來的明信片，最近三張；右邊進全部的明信片
+    private func places(_ cards: [Postcard], total: Int) -> some View {
+        VStack(alignment: .leading, spacing: Sp.s1) {
+            HStack(spacing: Sp.s3) {
+                CardCaption("去過的地方")
+                Spacer(minLength: 0)
+                Button { openPostcards() } label: {
+                    HStack(spacing: Sp.s1) {
+                        Text("全部 \(total) 張")
+                            .domyType(Ty.subheadline)
+                            .fontWeight(.semibold)
+                            .monospacedDigit()
+                        Image(systemName: "chevron.right")
+                            .font(Ty.footnote.font.weight(.semibold))
+                            .accessibilityHidden(true)
+                    }
+                    .foregroundStyle(Theme.strong)
+                    .frame(minHeight: Sz.touch)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(DomyPressStyle())
+                .accessibilityLabel("全部明信片，\(total) 張")
+            }
+            HStack(spacing: Sp.s3) {
+                ForEach(cards) { card in
+                    thumb(card)
+                }
+            }
+            .padding(.horizontal, Sp.s1)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// 一張小明信片：白邊、歪一點。只是看，不能點
+    private func thumb(_ card: Postcard) -> some View {
+        let look: SlimeLook? = store.state.slimeProfile(card.habit, today: card.day)?.look
+        let shape = RoundedRectangle(cornerRadius: Rd.sm, style: .continuous)
+        return PostcardArt(spot: card.spot, look: look, width: SlimeCardSize.thumb)
+            .padding(Sp.s1)
+            .background(Color.white, in: shape) // domy-ignore: 明信片的白邊，淺深同色
+            .domyShadow(DomyTokens.Elevation.level1)
+            .rotationEffect(.degrees(card.spot.tilt > 0 ? SlimeCardSize.tilt : -SlimeCardSize.tilt))
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(card.spot.name)
+            .accessibilityAddTraits(.isImage)
+    }
+
+    /// 先收卡，再推進全部的明信片（跟看家譜同一個做法）
+    private func openPostcards() {
+        dismiss()
+        store.route = [.postcards]
     }
 }
 
-/// 「牠會的」：已經會的動作一個一籤，最後一顆虛線的寫還差幾顆。七個都會了沒有虛線那顆
+/// 「牠會的」：已經會的動作一個一籤，最後一籤（凹色、有鎖）寫還差幾天。七個都會了沒有最後那一籤
 struct SlimeMoves: View {
     var moves: [SlimeMove]
-    /// 下一個動作還差幾顆；七個都會了是 nil
+    /// 下一個動作還差幾天；七個都會了是 nil
     var left: Int?
 
     private var spoken: String {
         var parts: [String] = []
         if !moves.isEmpty { parts.append(moves.map(\.label).joined(separator: "、")) }
-        if let left { parts.append("再 \(left) 顆學下一個") }
+        if let left { parts.append("再 \(left) 天學下一個") }
         return parts.joined(separator: "，")
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Sp.s3) {
-            Text("牠會的")
-                .domyType(Ty.subheadline)
-                .foregroundStyle(Theme.fg2)
-                .padding(.horizontal, Sp.s1)
+        VStack(alignment: .leading, spacing: Sp.s2) {
+            CardCaption("牠會的")
             WrapChips(spacing: Sp.s2) {
                 ForEach(moves, id: \.rawValue) { move in
                     tag(move.label, on: true)
                 }
                 if let left {
-                    tag("再 \(left) 顆學下一個", on: false)
+                    tag("再 \(left) 天學下一個", on: false)
                 }
             }
         }
@@ -118,31 +268,32 @@ struct SlimeMoves: View {
         .accessibilityValue(spoken)
     }
 
-    /// on：會了，淺色底；還沒會的是虛線框
+    /// on：會了，淡梅紫底；還沒會的是凹色底、前面一個鎖
     private func tag(_ text: String, on: Bool) -> some View {
-        let dash: [CGFloat] = [4, 3] // domy-ignore: 虛線一段多長、空多少
-        return Text(text)
-            .domyType(Ty.subheadline)
-            .foregroundStyle(on ? Theme.strong : Theme.fg2)
-            .monospacedDigit()
-            .multilineTextAlignment(.leading)
-            .fixedSize(horizontal: false, vertical: true)
-            .padding(.horizontal, Sp.s3)
-            .padding(.vertical, Sp.s2)
-            .background(on ? Theme.soft : Color.clear, in: Capsule())
-            .overlay {
-                if !on {
-                    Capsule().strokeBorder(Theme.inputBorder, style: StrokeStyle(lineWidth: Sz.hairline, dash: dash))
-                }
+        HStack(spacing: Sp.s1) {
+            if !on {
+                Image(systemName: "lock.fill")
+                    .font(Ty.caption.font)
+                    .accessibilityHidden(true)
             }
+            Text(text)
+                .domyType(Ty.subheadline)
+                .monospacedDigit()
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .foregroundStyle(on ? Theme.strong : Theme.sub)
+        .padding(.horizontal, Sp.s3)
+        .padding(.vertical, Sp.s2)
+        .background(on ? Theme.soft : Theme.sunk, in: Capsule())
     }
 }
 
-/// 繼承了什麼、誰給的。習慣名長了在籤裡換行。重新種回來的最前面多一籤「二次發芽」
+/// 繼承了什麼、誰給的。習慣名長了在籤裡換行。重新養回來的最前面多一籤「第二次孵」
 struct SlimeHeirTags: View {
     var list: [SlimeInherited]
     var second: Bool
-    /// 小籤的底色：放在淺色大卡上用 Theme.surface，放在彈出卡上用 Theme.soft
+    /// 小籤的底色：籤用 Theme.soft（淡梅紫只留給籤和選到的那一項）
     var fill: Color
 
     var body: some View {
@@ -166,7 +317,7 @@ struct SlimeHeirTags: View {
     }
 }
 
-/// 兩條進度：「長大」（吃了幾顆）、「變自動」。苗圃和點牠的那張卡共用。不寫分數和門檻
+/// 兩條進度：「長大」（做了幾天）、「變自動」。牠的卡和 NurseryView 共用。不寫分數和門檻
 struct SlimeGrowth: View {
     var slime: SlimeProfile
 
@@ -190,7 +341,7 @@ struct SlimeGrowth: View {
     }
 }
 
-/// 一條進度：左邊是什麼、右邊到哪了，下面一條
+/// 一條進度：左邊是什麼、右邊到哪了，下面一條（底是凹色，放在紙上）
 struct GrowthBar: View {
     var label: String
     var value: String
@@ -204,17 +355,17 @@ struct GrowthBar: View {
             HStack(alignment: .firstTextBaseline, spacing: Sp.s3) {
                 Text(label)
                     .domyType(Ty.body)
-                    .foregroundStyle(Theme.fg)
+                    .foregroundStyle(Theme.ink)
                 Spacer(minLength: 0)
                 Text(value)
                     .domyType(Ty.body)
-                    .foregroundStyle(Theme.fg2)
+                    .foregroundStyle(Theme.sub)
                     .monospacedDigit()
                     .multilineTextAlignment(.trailing)
             }
             .fixedSize(horizontal: false, vertical: true)
             Capsule()
-                .fill(Theme.soft)
+                .fill(Theme.sunk)
                 .frame(height: GrowthBar.thick)
                 .overlay(alignment: .leading) { filled }
         }
@@ -226,7 +377,7 @@ struct GrowthBar: View {
     private var filled: some View {
         GeometryReader { geo in
             let p: CGFloat = CGFloat(min(1, max(0, part)))
-            // 有一點點就至少是一顆圓點
+            // 有一點點就至少是一個圓點
             Capsule()
                 .fill(Theme.accent)
                 .frame(width: p > 0 ? max(GrowthBar.thick, geo.size.width * p) : 0)

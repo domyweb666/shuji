@@ -45,7 +45,7 @@ struct ShujiWidgetView: View {
     private var snap: WidgetSnapshot? { entry.snap }
     private var status: WidgetSnapshot.Status { snap?.display(today: entry.today) ?? .empty }
 
-    /// 字串在 Shared/GlanceCopy.swift（.analytics/07 G-2 到 G-7）。還沒記時寫「已長 N 節」，不寫「第 N 節」
+    /// 字串在 Shared/GlanceCopy.swift（.analytics/07 G-2 到 G-7）。還沒記時寫「已做 N 天」，不寫「第 N 天」
     private var statusText: String {
         let n = snap?.nodes ?? 0
         switch status {
@@ -70,7 +70,7 @@ struct ShujiWidgetView: View {
         let floor: String
     }
 
-    /// 有在養、今天要餵（還沒餵、餵過了、跳過）才有。舊快照（沒有哪一隻）、還沒開始養、放手中、畢業了都是 nil，
+    /// 有在養、今天要做（還沒做、做了、跳過）才有。舊快照（沒有哪一隻）、還沒開始養、放手中、畢業了都是 nil，
     /// 照原本只有字的樣子
     private var pet: Pet? {
         guard let s = snap, let kind = s.slimeKind, let shape = WidgetSlimeShape.of(kind) else { return nil }
@@ -107,7 +107,7 @@ struct ShujiWidgetView: View {
         }
     }
 
-    /// 小的：上面牠，下面兩行。餵過了閉眼，右上角 zz
+    /// 小的：上面牠，下面兩行。做了閉眼，右上角 zz
     private func smallPet(_ p: Pet) -> some View {
         VStack(spacing: DomyTokens.Space.s2) {
             WidgetSlimeView(shape: p.shape, kind: p.kind, egg: p.egg, asleep: p.lines.asleep)
@@ -212,7 +212,7 @@ struct ShujiWidget: Widget {
                 }
         }
         .configurationDisplayName("習慣史萊姆")
-        .description("我的習慣，和今天餵了沒。餵一顆還是要進 app 按住。")
+        .description("我的習慣，和今天做了沒。要記還是得進 app 按住。")
         .supportedFamilies([.systemSmall, .systemMedium, .accessoryRectangular, .accessoryInline])
     }
 }

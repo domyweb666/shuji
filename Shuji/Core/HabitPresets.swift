@@ -33,7 +33,7 @@ enum HabitPresets {
             case .why: "卡住的時候提醒自己"
             case .rival: "那個時候最會把你拉走的事"
             case .block: "讓搶的那件事變難一點"
-            case .reward: "餵好之後馬上給自己的小獎勵"
+            case .reward: "做完之後馬上給自己的小獎勵"
             }
         }
 

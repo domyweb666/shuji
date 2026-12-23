@@ -1,29 +1,30 @@
 import Accessibility
 import SwiftUI
 
-// 週報：一排七個小盤子（docs/史萊姆為主-第二批規格.md 第 3 項，2026-12-22）。
-// 取代 WeekVineView 的那條藤；資料、那一句話、改法卡、預估都跟原本一樣，只換上面那張圖和說話的角色。
-// WeekVineView.swift 留著沒人叫，第四批一起清。
+// 週報：一排七滴果凍（介面重新規劃 2026-12-23，docs/介面重新規劃-規格.md 第三節 6）。
+// 原本是七個小盤子（2026-12-22），再之前是 WeekVineView 的那條藤；資料、那一句話、改法卡、預估都跟原本一樣，
+// 只換上面那排圖和底色（整頁牆色，卡是紙）。
+// 檔名與型別名（WeekPotatoes、WeekPlate…）先留著沒改。WeekVineView.swift 留著沒人叫，收尾一起清。
 
-/// 一整排盤子念給讀屏聽的那一句
+/// 一整排果凍念給讀屏聽的那一句
 enum WeekPlates {
-    /// 例：「這週餵了 4 天，跳過 1 天。」數字從那一週的七天來
+    /// 例：「這週做了 4 天，跳過 1 天。」數字從那一週的七天來
     static func spoken(_ leaves: [WeekLeaf]) -> String {
-        let fed: Int = leaves.filter { $0.grown }.count
+        let done: Int = leaves.filter { $0.grown }.count
         let back: Int = leaves.filter { $0.kind == WeekLeaf.Kind.back }.count
         let skipped: Int = leaves.filter { $0.kind == WeekLeaf.Kind.skip }.count
         let missed: Int = leaves.filter { $0.kind == WeekLeaf.Kind.missed }.count
         var parts: [String] = []
-        if fed > 0 { parts.append("餵了 \(fed) 天") }
+        if done > 0 { parts.append("做了 \(done) 天") }
         if back > 0 { parts.append("其中 \(back) 天是回來的") }
         if skipped > 0 { parts.append("跳過 \(skipped) 天") }
-        if missed > 0 { parts.append("沒餵 \(missed) 天") }
+        if missed > 0 { parts.append("沒做 \(missed) 天") }
         if parts.isEmpty { return "這週還沒有紀錄。" }
         return "這週" + parts.joined(separator: "，") + "。"
     }
 }
 
-/// 週報整頁：上面一排七個盤子，土裡是那一句、說話的牠、改法、預估。
+/// 週報整頁：上面一排七滴果凍，下面是那一句、說話的牠、改法、預估。底是牆色，一塊一塊隔 24。
 /// 整頁打開由外面加 `.fullSheet()`（四問與週報同一張卡；紀錄頁的週報列也是）。
 struct WeekPotatoesView: View {
     var report: WeekReport
@@ -34,7 +35,6 @@ struct WeekPotatoesView: View {
     var readOnly = false
 
     @Environment(Store.self) private var store
-    @Environment(\.colorScheme) private var scheme
     /// 牠說的那一句；nil 是還沒算
     @State private var finding: String? = nil
     @State private var change: WeekChange? = nil
@@ -46,32 +46,37 @@ struct WeekPotatoesView: View {
     @State private var replaced = false
 
     /// 說話的那一隻最寬、最高多少
-    private static let slimeWidth: CGFloat = 96 // domy-ignore: 插畫尺寸，跟原本那顆地瓜一樣寬
+    private static let slimeWidth: CGFloat = 96 // domy-ignore: 插畫尺寸
     private static let slimeHeight: CGFloat = 84 // domy-ignore: 插畫尺寸
 
     var body: some View {
         let ledger: Ledger = store.state.ledger(today: store.today)
         let leaves: [WeekLeaf] = ledger.weekLeaves(end: report.end)
         let week: Int = ledger.weekNumber(end: report.end)
-        let deep: Color = Theme.garden(scheme).soilDeep // domy-garden: 週報下半是土，插畫
-        GeometryReader { geo in
-            ScrollView {
-                VStack(spacing: 0) {
-                    sky(leaves, week: week)
-                    soil
+        let shape: SlimeShape? = speakerLook.map { SlimeShape.of($0.kind) }
+        // 對不到是哪一隻：梅紫淡底配深字（籤的那一組）
+        let jelly: Color = shape?.shell ?? Theme.soft
+        let jellyInk: Color = shape?.ink ?? Theme.strong
+        ScrollView {
+            VStack(alignment: .leading, spacing: Sp.s6) {
+                top(leaves, week: week)
+                WeekPotatoRow(leaves: leaves, jelly: jelly, ink: jellyInk)
+                talk
+                answer
+                if case .trialResult(let r)? = report.observation {
+                    TrialResultCard(result: r)
                 }
-                .frame(minHeight: geo.size.height)
+                estimate
             }
-            .scrollBounceBehavior(.basedOnSize)
+            .padding(.horizontal, Sz.screenMargin)
+            .padding(.top, Sp.s4)
+            .padding(.bottom, Sp.s6)
+            .frame(maxWidth: Theme.contentMaxWidth, alignment: .leading)
+            .frame(maxWidth: .infinity)
         }
-        .background {
-            // 拉過頭的時候，上面是天、下面是土
-            VStack(spacing: 0) {
-                Theme.sheetBackground
-                deep
-            }
-            .ignoresSafeArea()
-        }
+        .scrollBounceBehavior(.basedOnSize)
+        // 整頁牆色（原本上半是天、下半是土色漸層）
+        .wallPage()
         .tint(Theme.accent)
         .task(id: round) { await load() }
         .sheet(isPresented: $needsConsent) {
@@ -79,39 +84,27 @@ struct WeekPotatoesView: View {
         }
     }
 
-    // MARK: 天
+    // MARK: 最上面：幾天、第幾週、關掉
 
-    private func sky(_ leaves: [WeekLeaf], week: Int) -> some View {
-        let fed: Int = leaves.filter { $0.grown }.count
-        return VStack(alignment: .leading, spacing: Sp.s4) {
-            // 整頁的卡右上一顆 xmark
-            HStack(alignment: .top, spacing: Sp.s3) {
-                header(fed, week: week)
-                Spacer(minLength: 0)
-                RoundIconButton("xmark", label: "關掉") { close() }
-            }
-            .padding(.horizontal, Sz.screenMargin)
-            .frame(maxWidth: Theme.contentMaxWidth, alignment: .leading)
-            .frame(maxWidth: .infinity)
-            WeekPotatoRow(leaves: leaves)
-                .padding(.horizontal, Sz.screenMargin)
-                .frame(maxWidth: Theme.contentMaxWidth)
-                .frame(maxWidth: .infinity)
+    private func top(_ leaves: [WeekLeaf], week: Int) -> some View {
+        let done: Int = leaves.filter { $0.grown }.count
+        // 整頁的卡右上一顆 xmark
+        return HStack(alignment: .top, spacing: Sp.s3) {
+            header(done, week: week)
+            Spacer(minLength: 0)
+            RoundIconButton("xmark", label: "關掉") { close() }
         }
-        .padding(.top, Sp.s4)
-        .padding(.bottom, Sp.s5)
-        .frame(maxWidth: .infinity)
-        .background(Theme.sheetBackground)
     }
 
     private func header(_ n: Int, week: Int) -> some View {
         let big = Text("\(n) 天")
             .domyType(Ty.largeTitle)
             .monospacedDigit()
-            .foregroundStyle(Theme.fg)
+            .foregroundStyle(Theme.ink)
+        // 壓在牆上，用 sub
         let small = Text("第 \(week) 週")
             .domyType(Ty.body)
-            .foregroundStyle(Theme.fg2)
+            .foregroundStyle(Theme.sub)
         return ViewThatFits(in: .horizontal) {
             HStack(alignment: .firstTextBaseline, spacing: Sp.s3) {
                 big
@@ -128,27 +121,7 @@ struct WeekPotatoesView: View {
         .accessibilityIdentifier("week-vine")
     }
 
-    // MARK: 土
-
-    private var soil: some View {
-        let garden: Theme.Garden = Theme.garden(scheme) // domy-garden: 週報下半是土，插畫
-        let top: Color = garden.soil // domy-garden: 土
-        let bottom: Color = garden.soilDeep // domy-garden: 土
-        return VStack(alignment: .leading, spacing: Sp.s5) {
-            talk
-            answer
-            if case .trialResult(let r)? = report.observation {
-                TrialResultCard(result: r)
-            }
-            estimate
-        }
-        .padding(.horizontal, Sz.screenMargin)
-        .padding(.top, Sp.s5)
-        .padding(.bottom, Sp.s6)
-        .frame(maxWidth: Theme.contentMaxWidth)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .background(LinearGradient(colors: [top, bottom], startPoint: .top, endPoint: .bottom))
-    }
+    // MARK: 那一句、牠、改法、預估
 
     /// 那一句全寬，說話的牠小小一隻站在下面
     private var talk: some View {
@@ -158,7 +131,7 @@ struct WeekPotatoesView: View {
         }
     }
 
-    /// 現在看的這個習慣的那一隻（還沒餵過就是蛋）。對不到就不畫
+    /// 現在看的這個習慣的那一隻（還沒做過就是蛋）。對不到就不畫
     private var speakerLook: SlimeLook? {
         guard let h = store.state.habit else { return nil }
         return store.state.slimeProfile(h.id, today: store.today)?.look
@@ -181,17 +154,14 @@ struct WeekPotatoesView: View {
             if let finding {
                 Text(finding)
                     .domyType(Ty.headline)
-                    .foregroundStyle(Theme.fg)
+                    .foregroundStyle(Theme.ink)
                     .fixedSize(horizontal: false, vertical: true)
                     .transition(.opacity)
             } else {
                 PlateThinkingDots()
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, Sp.s5)
-        .padding(.vertical, Sp.s4)
-        .background(Theme.surface, in: RoundedRectangle(cornerRadius: Rd.xl, style: .continuous))
+        .paperCard()
         .accessibilityIdentifier("week-finding")
     }
 
@@ -208,14 +178,14 @@ struct WeekPotatoesView: View {
     }
 
     private func changeCard(_ c: WeekChange) -> some View {
-        VStack(alignment: .leading, spacing: Sp.s4) {
+        VStack(alignment: .leading, spacing: Sp.s3) {
             VStack(alignment: .leading, spacing: Sp.s2) {
                 Text(changed ? "改好了" : c.label)
                     .domyType(Ty.subheadline)
-                    .foregroundStyle(Theme.fg2)
+                    .foregroundStyle(Theme.sub)
                 Text(c.text)
                     .domyType(Ty.title1)
-                    .foregroundStyle(Theme.fg)
+                    .foregroundStyle(Theme.ink)
             }
             .fixedSize(horizontal: false, vertical: true)
             .accessibilityElement(children: .combine)
@@ -228,11 +198,10 @@ struct WeekPotatoesView: View {
                 }
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(Sp.s6)
-        .background(Theme.surface, in: RoundedRectangle(cornerRadius: Rd.xxl, style: .continuous))
+        .paperCard()
     }
 
+    /// 做了幾天、大概哪天養成，加一條進度。一張紙卡（原本是白字壓在土上）
     @ViewBuilder
     private var estimate: some View {
         if let p = store.state.estimateProgress(today: store.today), p.total > 0 {
@@ -253,9 +222,11 @@ struct WeekPotatoesView: View {
                 }
                 .domyType(Ty.headline)
                 .monospacedDigit()
-                .foregroundStyle(Color.white)
-                PlateEstimateBar(value: Double(p.done) / Double(p.total))
+                .foregroundStyle(Theme.ink)
+                FillBar(value: Double(p.done) / Double(p.total), color: Theme.accent, height: Sp.s2)
+                    .accessibilityHidden(true)
             }
+            .paperCard()
             .accessibilityElement(children: .combine)
         }
     }
@@ -327,21 +298,26 @@ struct WeekPotatoesView: View {
     }
 }
 
-// MARK: - 一排七個盤子
+// MARK: - 一排七滴果凍
 
-/// 週一到週日（照那一週的七天）一天一個盤子，下面標星期。讀屏整排念成一句。
-/// 寬 375 的手機：內容寬 335，六個間距各 4，一欄 44，盤子 40 放得下；更窄就跟著欄寬縮
+/// 週一到週日（照那一週的七天）一天一滴，下面標星期。讀屏整排念成一句。
+/// jelly、ink 是這隻史萊姆的殼色與墨色（`SlimeShape.of(kind).shell`／`.ink`）。
+/// 寬 375 的手機：內容寬 335，六個間距各 4，一欄 44.4，果凍 34 放得下；
+/// 開了放大顯示（寬 320）一欄 36.5，也放得下
 struct WeekPotatoRow: View {
     var leaves: [WeekLeaf]
+    var jelly: Color
+    var ink: Color
 
     var body: some View {
         HStack(alignment: .top, spacing: Sp.s1) {
             ForEach(leaves, id: \.day) { leaf in
                 VStack(spacing: Sp.s2) {
-                    WeekPlate(kind: leaf.kind)
+                    WeekPlate(kind: leaf.kind, jelly: jelly, ink: ink)
+                    // 壓在牆上，用 sub
                     Text(leaf.day.weekName)
                         .domyType(Ty.subheadline)
-                        .foregroundStyle(Theme.fg2)
+                        .foregroundStyle(Theme.sub)
                         .lineLimit(1)
                         .minimumScaleFactor(0.5)
                 }
@@ -354,124 +330,53 @@ struct WeekPotatoRow: View {
     }
 }
 
-/// 一天的盤子。跟原本七片葉的狀態一對一：
-/// 餵了＝空盤留一片地瓜皮；回來那天＝一樣的空盤，旁邊多一朵小花；跳過＝蓋著小蓋子；
-/// 沒餵、已經過去＝整顆烤地瓜還在；還沒到（或不用記的日子）＝淡淡的空盤。
-/// 沒餵的那天不加表情、不用紅色，星期的字也不加粗
+/// 一天的那一滴。跟原本七片葉、七個盤子的狀態一對一：
+/// 做了、回來那天＝實心的果凍（牠的亮色，外面一圈牠的墨色細邊）；跳過＝虛線的空圈（跟月曆的跳過同一個意思）；
+/// 沒做、已經過去＝空圈；還沒到（或不用記的日子）＝淡淡的空圈。
+/// 沒做的那天不加表情、不用紅色，星期的字也不加粗
 struct WeekPlate: View {
     var kind: WeekLeaf.Kind
-    @Environment(\.colorScheme) private var scheme
+    var jelly: Color
+    var ink: Color
 
-    /// 盤子最大多大（欄寬不夠會跟著縮）
-    static let size: CGFloat = 40 // domy-ignore: 插畫尺寸，七個加六個間距在 335 裡放得下
-    /// 還沒到的那幾天整個盤子淡多少
+    /// 一滴多寬（跟月曆格裡的一樣大）；高是寬的 0.9
+    static let size: CGFloat = HomeSize.dropOnCalendar
+    private static let squat: CGFloat = 0.9
+    /// 還沒到的那幾天整個淡多少
     private static let faint: Double = 0.4
-    /// 地瓜佔盤子多寬：整顆的大一點，剩的皮小一點
-    private static let wholeScale: CGFloat = 0.74
-    private static let peelScale: CGFloat = 0.56
-
-    /// 盤子上放什麼；沒有就是空的
-    private var food: PotatoFood.Look? {
-        switch kind {
-        case .done, .back: return PotatoFood.Look.eaten
-        case .missed: return PotatoFood.Look.baked
-        case .none, .skip: return nil
-        }
-    }
-
-    private var foodScale: CGFloat {
-        kind == WeekLeaf.Kind.missed ? WeekPlate.wholeScale : WeekPlate.peelScale
-    }
+    /// 果凍的邊、跳過的虛線多粗
+    private static let thin: CGFloat = Sz.hairline * 1.5
+    private static let dash: [CGFloat] = [4, 3] // domy-ignore: 虛線一段多長、空多少
+    /// 果凍外面那一圈邊：牠的墨色淡一半（白殼那隻在淺色牆上、深殼那隻在深色牆上，靠這一圈才看得出形狀）
+    private static let edgeFade: Double = 0.5
 
     private var fade: Double {
         kind == WeekLeaf.Kind.none ? WeekPlate.faint : 1
     }
 
     var body: some View {
-        let garden: Theme.Garden = Theme.garden(scheme) // domy-garden: 盤子、蓋子、小花是插畫
-        let kind: WeekLeaf.Kind = self.kind
-        ZStack {
-            Canvas { ctx, size in
-                WeekPlate.drawPlate(ctx, size: size, garden: garden) // domy-garden: 盤子是插畫
-            }
-            if let food {
-                PotatoFood(look: food)
-                    .scaleEffect(foodScale)
-            }
-            Canvas { ctx, size in
-                WeekPlate.drawTop(ctx, size: size, kind: kind, garden: garden) // domy-garden: 蓋子、小花是插畫
-            }
-        }
-        .opacity(fade)
-        .aspectRatio(1, contentMode: .fit)
-        .frame(maxWidth: WeekPlate.size)
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
+        mark
+            .frame(width: WeekPlate.size, height: WeekPlate.size * WeekPlate.squat)
+            .opacity(fade)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
     }
 
-    // 下面的座標一律是「盤子那一格邊長的 1/100」，原點在左上角
-
-    private static func scaled(_ ctx: GraphicsContext, size: CGSize) -> GraphicsContext {
-        var g: GraphicsContext = ctx
-        let unit: CGFloat = min(size.width, size.height) / 100
-        g.scaleBy(x: unit, y: unit)
-        return g
-    }
-
-    private static func circle(_ cx: CGFloat, _ cy: CGFloat, _ r: CGFloat) -> Path {
-        Path(ellipseIn: CGRect(x: cx - r, y: cy - r, width: r * 2, height: r * 2))
-    }
-
-    /// 盤子：鬆土色的圓、深土色的邊，裡面一圈淡淡的盤底（跟今天頁那個圓盤同一套顏色）
-    private static func drawPlate(_ ctx: GraphicsContext, size: CGSize, garden: Theme.Garden) {
-        let g: GraphicsContext = scaled(ctx, size: size)
-        g.fill(circle(50, 50, 42), with: .color(garden.looseSoil)) // domy-garden: 盤面
-        g.stroke(circle(50, 50, 40), with: .color(garden.ring), lineWidth: 4) // domy-garden: 盤邊
-        g.stroke(circle(50, 50, 27), with: .color(garden.ring.opacity(0.3)), lineWidth: 2) // domy-garden: 盤底
-    }
-
-    private static func drawTop(_ ctx: GraphicsContext, size: CGSize, kind: WeekLeaf.Kind, garden: Theme.Garden) {
-        let g: GraphicsContext = scaled(ctx, size: size)
+    @ViewBuilder
+    private var mark: some View {
         switch kind {
+        case .done, .back:
+            JellyDrop(color: jelly, size: WeekPlate.size, filled: true)
+                .overlay {
+                    JellyDropShape().stroke(ink.opacity(WeekPlate.edgeFade), lineWidth: WeekPlate.thin)
+                }
         case .skip:
-            drawLid(g, garden: garden) // domy-garden: 蓋子
-        case .back:
-            drawFlower(g, garden: garden) // domy-garden: 小花
-        case .none, .done, .missed:
-            break
+            JellyDropShape()
+                .stroke(Theme.faint, style: StrokeStyle(lineWidth: WeekPlate.thin, dash: WeekPlate.dash))
+                .padding(WeekPlate.thin / 2)
+        case .missed, .none:
+            JellyDrop(color: Theme.faint, size: WeekPlate.size, filled: false)
         }
-    }
-
-    /// 跳過：一個小蓋子蓋在盤子上，上面一顆鈕
-    private static func drawLid(_ g: GraphicsContext, garden: Theme.Garden) {
-        var dome = Path()
-        dome.move(to: CGPoint(x: 20, y: 64))
-        dome.addCurve(to: CGPoint(x: 50, y: 30), control1: CGPoint(x: 20, y: 45), control2: CGPoint(x: 32, y: 30))
-        dome.addCurve(to: CGPoint(x: 80, y: 64), control1: CGPoint(x: 68, y: 30), control2: CGPoint(x: 80, y: 45))
-        dome.closeSubpath()
-        let brim = Path(roundedRect: CGRect(x: 14, y: 62, width: 72, height: 8), cornerSize: CGSize(width: 4, height: 4))
-        g.fill(circle(50, 25, 6), with: .color(garden.ring)) // domy-garden: 蓋子的鈕
-        g.fill(dome, with: .color(garden.skipMark)) // domy-garden: 蓋子，跟月曆的跳過圈同一個深土色
-        g.stroke(dome, with: .color(garden.ring), lineWidth: 3) // domy-garden: 蓋子的邊，深色模式靠它看得清
-        g.fill(brim, with: .color(garden.ring)) // domy-garden: 蓋子的底邊
-        var shine = Path()
-        shine.move(to: CGPoint(x: 30, y: 54))
-        shine.addQuadCurve(to: CGPoint(x: 43, y: 38), control: CGPoint(x: 31, y: 42))
-        let light: Color = garden.potatoRoot.opacity(0.55) // domy-garden: 蓋子上的亮面
-        g.stroke(shine, with: .color(light), style: StrokeStyle(lineWidth: 3, lineCap: .round))
-    }
-
-    /// 回來那天：盤子右上角旁邊一朵五瓣小花（小花用深一階的花瓣色，淺底也看得清）
-    private static func drawFlower(_ g: GraphicsContext, garden: Theme.Garden) {
-        let cx: CGFloat = 84
-        let cy: CGFloat = 16
-        for k in 0..<5 {
-            let a: Double = Double(k) / 5 * 2 * Double.pi - Double.pi / 2
-            let px: CGFloat = cx + CGFloat(cos(a)) * 7
-            let py: CGFloat = cy + CGFloat(sin(a)) * 7
-            g.fill(circle(px, py, 6), with: .color(garden.flowerPetalSmall)) // domy-garden: 花瓣
-        }
-        g.fill(circle(cx, cy, 4.2), with: .color(garden.flowerCore)) // domy-garden: 花心
     }
 }
 
@@ -487,7 +392,7 @@ private struct PlateThinkingDots: View {
             HStack(spacing: Sp.s2) {
                 ForEach(0..<3, id: \.self) { i in
                     Circle()
-                        .fill(Theme.fg2)
+                        .fill(Theme.sub)
                         .opacity(reduceMotion || i == on ? 1 : 0.3)
                         .frame(width: Sp.s2, height: Sp.s2)
                 }
@@ -496,26 +401,5 @@ private struct PlateThinkingDots: View {
         .frame(minHeight: Sp.s6)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("在想")
-    }
-}
-
-/// 土底上的進度條
-private struct PlateEstimateBar: View {
-    /// 0 到 1
-    var value: Double
-
-    var body: some View {
-        let filled: Color = Theme.bakedRim // domy-garden: 土上的進度條，跟原本週報同一個顏色
-        Capsule()
-            .fill(Color.white.opacity(0.3))
-            .frame(height: Sp.s3)
-            .overlay(alignment: .leading) {
-                GeometryReader { geo in
-                    Capsule()
-                        .fill(filled)
-                        .frame(width: geo.size.width * CGFloat(min(1, max(0, value))))
-                }
-            }
-            .accessibilityHidden(true)
     }
 }

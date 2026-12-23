@@ -161,7 +161,7 @@ final class EdgeCaseTests: XCTestCase {
         zone = TimeZone(identifier: "America/Los_Angeles")!
         XCTAssertEqual(s.today, DayKey("2026-11-22"))
         XCTAssertFalse(s.logToday(), "往西飛，同一天第二次不記")
-        XCTAssertEqual(s.shortcutLog(), "今天已經餵過了。")
+        XCTAssertEqual(s.shortcutLog(), "今天已經做過了。")
         XCTAssertEqual(s.state.records.count, 1)
     }
 
@@ -268,7 +268,7 @@ final class EdgeCaseTests: XCTestCase {
         XCTAssertEqual(rows.first?.kind, .bar, "今天回來，這週有紀錄")
         XCTAssertEqual(rows[1].kind, .empty, "停的那週寫沒有紀錄，不寫 0 天")
         XCTAssertEqual(rows[2].kind, .empty)
-        XCTAssertTrue(f.s.longAbsence(today: T.adding(1)) == false, "今天餵了")
+        XCTAssertTrue(f.s.longAbsence(today: T.adding(1)) == false, "今天做了")
     }
 
     func testEdge17PauseByPersonalRhythmMakesAReturnWeek() {
@@ -277,7 +277,7 @@ final class EdgeCaseTests: XCTestCase {
         let l = Ledger(f)
         XCTAssertEqual(l.pauses.count, 1, "5 天 ≥ max(4, 2 × 0)，算停頓")
         XCTAssertTrue(l.isReturnWeek(end: T))
-        XCTAssertEqual(f.s.lineDays(l, end: T, isBack: true), "這週回來了，餵了 2 天。")
+        XCTAssertEqual(f.s.lineDays(l, end: T, isBack: true), "這週回來了，做了 2 天。")
         XCTAssertNil(f.s.weekObservation(today: T), "回來週不出觀察")
 
         var g = Fixture(planted: T.adding(-40))
@@ -294,7 +294,7 @@ final class EdgeCaseTests: XCTestCase {
         var f = Fixture(planted: T.adding(-4))
         f.fill(to: T) { $0 != T.adding(-2) }
         let r = f.s.weekReport(today: T)!
-        XCTAssertEqual(r.lines[0], "開始養第 5 天，餵了 4 天。")
+        XCTAssertEqual(r.lines[0], "開始養第 5 天，做了 4 天。")
         XCTAssertNil(r.observation)
     }
 
@@ -408,8 +408,8 @@ final class MetricTests: XCTestCase {
         f.s.records.removeAll { $0.day == T }
         let nodes = f.s.stats(today: T).nodes
         XCTAssertEqual(WidgetSnapshot.make(state: f.s, today: T).nodes, nodes)
-        XCTAssertEqual(GlanceCopy.todaySub(date: T.long, nodes: nodes), "\(T.long) · 第 \(nodes) 顆")
-        XCTAssertEqual(GlanceCopy.widgetNone(nodes: nodes), "今天還沒餵 · 已吃 \(nodes) 顆")
+        XCTAssertEqual(GlanceCopy.todaySub(date: T.long, nodes: nodes), "\(T.long) · 第 \(nodes) 天")
+        XCTAssertEqual(GlanceCopy.widgetNone(nodes: nodes), "今天還沒做 · 已做 \(nodes) 天")
     }
 
     func testM3WeekCount() {
@@ -421,7 +421,7 @@ final class MetricTests: XCTestCase {
         XCTAssertEqual(w.leave, 1)
         XCTAssertTrue(w.todayPending, "今天還沒記，不算漏")
         XCTAssertEqual(w.considered, 6)
-        XCTAssertEqual(f.s.lineDays(Ledger(f), end: T, isBack: false), "這週餵了 4 天，跳過 1 天（今天還沒餵）。前 3 週都是 7 天。", "種下那週不完整，不算進平常")
+        XCTAssertEqual(f.s.lineDays(Ledger(f), end: T, isBack: false), "這週做了 4 天，跳過 1 天（今天還沒做）。前 3 週都是 7 天。", "種下那週不完整，不算進平常")
     }
 
     func testM4UsualRange() {
@@ -438,7 +438,7 @@ final class MetricTests: XCTestCase {
         var g = Fixture(planted: T.adding(-9))
         g.fill(to: T) { _ in true }
         XCTAssertNil(Ledger(g).usualRange(before: T), "完整週不到 2 週")
-        XCTAssertEqual(g.s.lineDays(Ledger(g), end: T, isBack: false), "這週餵了 7 天。再過 2 週，就有平常的範圍可以比。", "這週要變成「前一週」才算")
+        XCTAssertEqual(g.s.lineDays(Ledger(g), end: T, isBack: false), "這週做了 7 天。再過 2 週，就有平常的範圍可以比。", "這週要變成「前一週」才算")
     }
 
     func testM5LineShapes() {
@@ -509,7 +509,7 @@ final class MetricTests: XCTestCase {
         XCTAssertTrue(s.passes)
         guard case .finding(let x)? = f.s.weekObservation(today: T) else { return XCTFail("旅行中要出觀察") }
         XCTAssertEqual(x.kind, .travel)
-        XCTAssertEqual(f.s.findingText(x), "最近 9 週，旅行中 12 天裡餵了 4 天；在家 49 天裡餵了 49 天。")
+        XCTAssertEqual(f.s.findingText(x), "最近 9 週，旅行中 12 天裡做了 4 天；在家 49 天裡做了 49 天。")
     }
 
     func testM9LeaveRepeat() {
@@ -537,7 +537,7 @@ final class MetricTests: XCTestCase {
         XCTAssertNil(f.s.dueTrial(today: T), "還沒到期")
         let r = f.s.dueTrial(today: T.adding(1))!
         let lines = f.s.trialText(r)
-        XCTAssertEqual(lines[0], "試兩週到了。試的這兩週，週末 \(r.after.days) 天裡餵了 \(r.after.done) 天；試之前 12 天裡餵了 5 天。")
+        XCTAssertEqual(lines[0], "試兩週到了。試的這兩週，週末 \(r.after.days) 天裡做了 \(r.after.done) 天；試之前 12 天裡做了 5 天。")
         XCTAssertEqual(lines[1], "天數還少，這樣的差距可能是剛好。")
         XCTAssertFalse(lines.joined().contains("有效"), "不寫有效、證明")
     }
@@ -577,12 +577,12 @@ final class WeekReportTests: XCTestCase {
         let f = Fixture.weekendGap()
         let r = f.s.weekReport(today: T)!
         XCTAssertEqual(r.lines.count, 3, "三個事實")
-        XCTAssertTrue(r.lines[0].hasPrefix("這週餵了 "))
+        XCTAssertTrue(r.lines[0].hasPrefix("這週做了 "))
         XCTAssertTrue(r.lines[0].contains("前 4 週是"))
         XCTAssertEqual(r.lines[1], "開始四問最近三次差不到半格，線在走平。")
         XCTAssertEqual(r.lines[2], "養成了嗎：三個訊號過了 1 個。")
         guard case .finding(let x)? = r.observation else { return XCTFail("要有一個觀察") }
-        XCTAssertEqual(f.s.findingText(x), "最近 6 週，週末 12 天裡餵了 5 天；平日 30 天裡餵了 27 天。")
+        XCTAssertEqual(f.s.findingText(x), "最近 6 週，週末 12 天裡做了 5 天；平日 30 天裡做了 27 天。")
         XCTAssertTrue(x.askCause)
         XCTAssertEqual(Copy.causes(.weekend, low: x.low).map(\.text),
                        ["週末作息不一樣，時機沒出現", "有出現，但被別的事搶走", "不是這個原因", "不確定"])
@@ -592,7 +592,7 @@ final class WeekReportTests: XCTestCase {
         let f = Fixture.returned()
         let r = f.s.weekReport(today: T)!
         XCTAssertTrue(r.isReturnWeek)
-        XCTAssertEqual(r.lines[0], "這週回來了，餵了 1 天。")
+        XCTAssertEqual(r.lines[0], "這週回來了，做了 1 天。")
         XCTAssertEqual(r.lines[1], Copy.t(.w2skipped), "回來這週還沒做四問")
         XCTAssertNil(r.observation)
         XCTAssertFalse(r.lines.joined().contains("前 "), "不比較")
@@ -630,7 +630,7 @@ final class WeekReportTests: XCTestCase {
         XCTAssertEqual(s.state.observations[0].trial, trial.id)
         XCTAssertEqual(s.state.runningTrial?.id, trial.id)
         XCTAssertEqual(Copy.t(.tryQ, ["end": trial.end.short, "g": "週末"]),
-                       "要不要試兩週？12/6 之後的週回顧，再看一次週末餵了幾天。")
+                       "要不要試兩週？12/6 之後的週回顧，再看一次週末做了幾天。")
     }
 
     func testConcludeAgainOpensANewTrialWithoutOverwriting() {
@@ -699,9 +699,9 @@ final class CopyTests: XCTestCase {
         // W-1 資料不夠／平常／回來
         var first = Fixture(planted: T.adding(-2))
         first.fill(to: T) { _ in true }
-        XCTAssertEqual(first.s.weekReport(today: T)!.lines[0], "開始養第 3 天，餵了 3 天。")
+        XCTAssertEqual(first.s.weekReport(today: T)!.lines[0], "開始養第 3 天，做了 3 天。")
         XCTAssertTrue(Fixture.weekendGap().s.weekReport(today: T)!.lines[0].contains("前 4 週是"))
-        XCTAssertEqual(Fixture.returned().s.weekReport(today: T)!.lines[0], "這週回來了，餵了 1 天。")
+        XCTAssertEqual(Fixture.returned().s.weekReport(today: T)!.lines[0], "這週回來了，做了 1 天。")
         // W-2 資料不夠／平常／回來
         var few = Fixture(planted: T.adding(-20))
         few.fill(to: T) { _ in true }
@@ -716,8 +716,8 @@ final class CopyTests: XCTestCase {
         XCTAssertEqual(Fixture.weekendGap().s.weekReport(today: T)!.lines[2], "養成了嗎：三個訊號過了 1 個。")
         // G-1、G-3 資料不夠／平常
         XCTAssertEqual(GlanceCopy.todaySub(date: "11月22日 星期日", nodes: 0), "11月22日 星期日")
-        XCTAssertEqual(GlanceCopy.widgetNone(nodes: 0), "今天還沒餵")
-        XCTAssertEqual(GlanceCopy.widgetNone(nodes: 12), "今天還沒餵 · 已吃 12 顆")
+        XCTAssertEqual(GlanceCopy.widgetNone(nodes: 0), "今天還沒做")
+        XCTAssertEqual(GlanceCopy.widgetNone(nodes: 12), "今天還沒做 · 已做 12 天")
     }
 
     func testD3GlanceHasAtMostTwoNumbers() {
@@ -753,7 +753,7 @@ final class QuietRuleTests: XCTestCase {
         f.s.records.removeAll { $0.day >= T.adding(-3) }
         XCTAssertFalse(f.s.checkShouldSchedule(today: T), "連漏 3 天以上先不響")
         f.done(T)
-        XCTAssertTrue(f.s.checkShouldSchedule(today: T), "今天餵了，當下就恢復（排明天那一則）")
+        XCTAssertTrue(f.s.checkShouldSchedule(today: T), "今天做了，當下就恢復（排明天那一則）")
         XCTAssertTrue(f.s.checkShouldSchedule(today: T.adding(1)))
     }
 

@@ -91,17 +91,17 @@ struct PostcardFace: View {
             VStack(alignment: .leading, spacing: Sp.s1) {
                 Text(line)
                     .domyType(Ty.title3)
-                    .foregroundStyle(Theme.fg)
+                    .foregroundStyle(Theme.ink)
                     .fixedSize(horizontal: false, vertical: true)
                 Text("\(place)，\(day.long)")
                     .domyType(Ty.subheadline)
-                    .foregroundStyle(Theme.fg2)
+                    .foregroundStyle(Theme.sub)
                     .fixedSize(horizontal: false, vertical: true)
             }
             .padding(.horizontal, Sp.s1)
         }
         .padding(Sp.s3)
-        .background(Theme.sheetInner, in: RoundedRectangle(cornerRadius: Rd.sm, style: .continuous))
+        .background(Theme.paper, in: RoundedRectangle(cornerRadius: Rd.sm, style: .continuous))
         .domyShadow(DomyTokens.Elevation.level1)
         .frame(maxWidth: PostcardFace.widest + Sp.s3 * 2)
         .accessibilityElement(children: .combine)
@@ -157,57 +157,12 @@ struct PostcardRow: View {
         }
         .aspectRatio(3.0 / 4.0, contentMode: .fit)
         .padding(Sp.s1)
-        .background(Theme.sheetInner, in: RoundedRectangle(cornerRadius: Rd.sm, style: .continuous))
+        .background(Theme.paper, in: RoundedRectangle(cornerRadius: Rd.sm, style: .continuous))
         .contentShape(Rectangle())
     }
 }
 
-/// 農場最上面那一塊：最近去過的兩扇窗。一張都沒有就整塊不畫
-struct FarmPostcards: View {
-    @Environment(Store.self) private var store
-    @State private var picked: Postcard? = nil
-
-    var body: some View {
-        let cards: [Postcard] = store.state.postcards(today: store.today)
-        if !cards.isEmpty {
-            let byID: [String: Postcard] = Dictionary(cards.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
-            VStack(alignment: .leading, spacing: Sp.s3) {
-                HStack(spacing: Sp.s3) {
-                    SectionTitle("明信片")
-                    Spacer(minLength: 0)
-                    Button { store.route.append(.postcards) } label: {
-                        Text("看全部 \(cards.count)／\(HomeSpot.all.count)")
-                            .domyType(Ty.callout)
-                            .monospacedDigit()
-                            .foregroundStyle(Theme.strong)
-                            .frame(minHeight: Sz.touch)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(DomyPressStyle())
-                }
-                VStack(spacing: Sp.s3) {
-                    ForEach(FarmPostcards.recent(cards), id: \.self) { view in
-                        PostcardRow(view: view, cards: byID, picked: $picked)
-                    }
-                }
-                .padding(Sp.s4)
-                .background(Theme.soft, in: RoundedRectangle(cornerRadius: Rd.xl, style: .continuous))
-            }
-            .sheet(item: $picked) { card in
-                PostcardSheet(card: card, onKeep: { picked = nil })
-            }
-        }
-    }
-
-    /// 最近收到明信片的兩扇窗，新的在前
-    static func recent(_ cards: [Postcard]) -> [HomeView] {
-        var out: [HomeView] = []
-        for card in cards.reversed() where !out.contains(card.spot.view) { out.append(card.spot.view) }
-        return Array(out.prefix(2))
-    }
-}
-
-/// 全部的明信片：最上面是兩個遠門，下面十扇窗十排
+/// 全部的明信片：最上面是兩個遠門，下面十扇窗十排。從大家頁紙卡的「明信片」那一列、牠的卡的「去過的地方」進來
 struct PostcardsView: View {
     @Environment(Store.self) private var store
     @State private var picked: Postcard? = nil

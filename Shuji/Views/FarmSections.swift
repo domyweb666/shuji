@@ -1,35 +1,32 @@
 import SwiftUI
 
-// 農場下面兩段（docs/史萊姆為主-第二批規格.md 第 1 項）：收起來的、之後想養的。
-// 做法照 BasketView 搬過來，行為一樣；卡片和小籤用 BasketCards.swift 原本那幾個。
+// 大家頁架子下面那幾段（2026-12-23 介面重新規劃）：之後想養的（從紙卡那一列點開的卡）、收起來的、以前養成的。
+// 入口跟原本一樣多，只是從一格一格有插畫的卡換成紙卡裡一列一列的字；小籤用 BasketCards.swift 原本那幾個。
 
-/// 收起來的：養到一半先停下來的，一格一個，虛線框。點了開原本那張卡（種回來、排進排隊）
+/// 收起來的：養到一半先停下來的，一個一列。點了開原本那張卡（現在養回來、排進排隊）
 struct FarmShelved: View {
     var items: [UnfinishedHabit]
     @State private var picked: UnfinishedHabit? = nil
 
     var body: some View {
-        let rows: [[UnfinishedHabit]] = FarmView.chunks(items)
-        VStack(alignment: .leading, spacing: Sp.s3) {
-            SectionTitle("收起來的")
-            VStack(spacing: Sp.s3) {
-                ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
-                    // 同一列兩張一樣高
-                    HStack(alignment: .top, spacing: Sp.s3) {
-                        ForEach(row) { item in
-                            HabitCard(name: item.habit.title, status: "先停下來・做了 \(item.done) 天", dashed: true,
-                                      action: { picked = item }) {
-                                ShelvedSproutArt()
-                            }
-                        }
-                        if row.count == 1 { Color.clear.frame(maxWidth: .infinity) }
-                    }
-                    .fixedSize(horizontal: false, vertical: true)
-                }
+        DomySection(title: "收起來的") {
+            ForEach(Array(items.enumerated()), id: \.offset) { i, item in
+                if i > 0 { RowSep() }
+                RowButton(text: item.habit.title, value: "做了 \(item.done) 天") { picked = item }
             }
         }
         .sheet(item: $picked) { item in
             UnfinishedSheet(item: item)
+        }
+    }
+}
+
+/// 之後想養的那張卡：從大家頁紙卡的「之後想養的」那一列點開。右上有關掉
+struct FarmQueueSheet: View {
+    var body: some View {
+        SheetFrame(close: true) {
+            SheetTitle("之後想養的")
+            FarmQueue()
         }
     }
 }
@@ -50,7 +47,6 @@ struct FarmQueue: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Sp.s3) {
-            SectionTitle("之後想養的")
             WrapChips(spacing: Sp.s2) {
                 ForEach(queueRows) { row in
                     QueueChip(number: row.index + 1, text: row.text) { removing = row }
@@ -59,6 +55,7 @@ struct FarmQueue: View {
             }
             if adding { addField }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .confirmationDialog(Text(verbatim: removeTitle), isPresented: removeShown,
                             titleVisibility: .visible, presenting: removing) { row in
             Button("從之後想養的拿掉", role: .destructive) { remove(row) }
@@ -85,7 +82,7 @@ struct FarmQueue: View {
             DomyButton("加入", size: .compact, disabled: queueText.trimmingCharacters(in: .whitespaces).isEmpty) { addQueue() }
         }
         .padding(Sp.s3)
-        .background(Theme.surface, in: RoundedRectangle(cornerRadius: Rd.xl, style: .continuous))
+        .background(Theme.paper, in: RoundedRectangle(cornerRadius: Rd.xl, style: .continuous))
         .onAppear { queueFocused = true }
     }
 
@@ -131,8 +128,8 @@ struct FarmQueue: View {
     }
 }
 
-/// 以前養成的：沒住進農場的舊紀錄（沒有習慣編號的舊地瓜、同一句養成過好幾次的前幾次、重新種回去的那次）。
-/// 以前在全部習慣頁看得到，搬到農場不能不見。點了開原本那張卡
+/// 以前養成的：沒坐上架子的舊紀錄（沒有習慣編號的舊紀錄、同一句養成過好幾次的前幾次、重新養回去的那次）。
+/// 以前在全部習慣頁看得到，搬到大家頁不能不見。一筆一列，點了開原本那張卡
 struct FarmOlder: View {
     var items: [Older]
     @State private var picked: Older? = nil
@@ -145,22 +142,10 @@ struct FarmOlder: View {
     }
 
     var body: some View {
-        let rows: [[Older]] = FarmView.chunks(items)
-        VStack(alignment: .leading, spacing: Sp.s3) {
-            SectionTitle("以前養成的")
-            VStack(spacing: Sp.s3) {
-                ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
-                    HStack(alignment: .top, spacing: Sp.s3) {
-                        ForEach(row) { item in
-                            HabitCard(name: item.potato.floor, status: "養了 \(item.potato.days) 天",
-                                      action: { picked = item }) {
-                                DugPotatoArt()
-                            }
-                        }
-                        if row.count == 1 { Color.clear.frame(maxWidth: .infinity) }
-                    }
-                    .fixedSize(horizontal: false, vertical: true)
-                }
+        DomySection(title: "以前養成的") {
+            ForEach(Array(items.enumerated()), id: \.offset) { i, item in
+                if i > 0 { RowSep() }
+                RowButton(text: item.potato.floor, value: "養了 \(item.potato.days) 天") { picked = item }
             }
         }
         .sheet(item: $picked) { item in

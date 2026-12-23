@@ -34,14 +34,14 @@ struct AchievementDetailView: View {
             dateCapsule
             Text(AchievementText.shownName(item, got: date != nil))
                 .domyType(Ty.title1)
-                .foregroundStyle(AchievementPalette.cream)
+                .foregroundStyle(Theme.ink)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, Sp.s5)
                 .accessibilityAddTraits(.isHeader)
             Text(AchievementText.shownCondition(item, got: date != nil))
                 .domyType(Ty.body)
-                .foregroundStyle(AchievementPalette.creamSecondary)
+                .foregroundStyle(Theme.sub)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, Sp.s2)
@@ -49,7 +49,7 @@ struct AchievementDetailView: View {
             if !reduceMotion {
                 Text(date != nil ? AchievementText.hintGot : AchievementText.hintLocked)
                     .font(Ty.footnote.font)
-                    .foregroundStyle(AchievementPalette.creamSecondary)
+                    .foregroundStyle(Theme.sub)
                     .padding(.bottom, Sp.s3)
                     .accessibilityHidden(true)
             }
@@ -68,9 +68,10 @@ struct AchievementDetailView: View {
 
     private var backdrop: some View {
         ZStack {
-            AchievementPalette.background
+            Theme.wall
             RadialGradient(
-                colors: [AchievementPalette.glow.opacity(date != nil ? 0.16 : 0.05), .clear],
+                // 貼紙後面一團紙色的光（牆上亮一階）；沒拿到的淡一點
+                colors: [Theme.paper.opacity(date != nil ? 1 : 0.4), Theme.paper.opacity(0)],
                 center: UnitPoint(x: 0.5, y: 0.58),
                 startRadius: 0,
                 endRadius: 260 // domy-ignore: 插畫（光暈大小）
@@ -89,7 +90,7 @@ struct AchievementDetailView: View {
         } else {
             text = AchievementText.notYet
         }
-        let color = date != nil ? AchievementPalette.gold : AchievementPalette.creamSecondary
+        let color = date != nil ? Theme.strong : Theme.sub
         return AchievementPill(text: text, color: color)
     }
 

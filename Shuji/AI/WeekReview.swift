@@ -253,7 +253,7 @@ struct ReviewedWeek: Equatable, Identifiable {
     var id: String { end.string }
     var done: Int { leaves.filter(\.grown).count }
     /// 讀屏念的一句
-    var spoken: String { "第 \(number) 週，餵了 \(done) 天" }
+    var spoken: String { "第 \(number) 週，做了 \(done) 天" }
 }
 
 extension AppState {

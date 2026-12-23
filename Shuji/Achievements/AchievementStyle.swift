@@ -2,37 +2,15 @@ import SwiftUI
 import UIKit
 
 // 成就貼紙的配色、動畫、字，和一張貼紙怎麼擺（拿到／剪影／進度環／問號）。
-// 照豆鍵的成就（E:\豆鍵\.uiux\成就原型-2026-12-09）搬過來：豆鍵是深綠底，習慣史萊姆換成深梅紫到深紫褐，
-// 字一樣是奶油色、重點一樣是金色。色碼只寫在 AchievementPalette；App 其他頁照原本的 Theme。
+// 貼紙的畫法照豆鍵的成就（E:\豆鍵\.uiux\成就原型-2026-12-09）。
+// 2026-12-23 介面重新規劃：原本的深梅紫漸層卡拿掉，成就卡、成就頁、詳情、拿到那一條都跟 App 其他頁同一套
+// （牆 Theme.wall、紙 Theme.paper、字 Theme.ink／sub、重點用梅紫 Theme.strong／accent），顏色直接用 Theme。
+// AchievementPalette 只剩貼紙插畫自己的顏色。
 
-/// 成就卡、成就頁、詳情、拿到那一條的深梅紫配色，和貼紙插畫用的顏色
+/// 貼紙插畫用的顏色（StickerArt 用；淺深色同一組）。介面的顏色不放這裡，用 Theme
 enum AchievementPalette {
-    /// 深梅紫漸層上、下（下面偏紫褐）
-    static let top = Color(domyLight: 0x4A2A3C, domyDark: 0x3E2232) // domy-ignore: 成就配色，色碼只寫在這裡
-    static let bottom = Color(domyLight: 0x26141D, domyDark: 0x1C0E15) // domy-ignore: 成就配色，色碼只寫在這裡
-    static let background = LinearGradient(colors: [top, bottom], startPoint: .top, endPoint: .bottom)
-    /// 奶油色字（對 top 約 10:1；0.66 那一階約 5.5:1，小字用到這階為止；0.44 只給箭頭這種圖示）
-    static let cream = fixed(0xF8EAD2) // domy-ignore: 成就配色，色碼只寫在這裡
-    static let creamSecondary = cream.opacity(0.66)
-    static let creamTertiary = cream.opacity(0.44)
-    /// 金色：日期膠囊、按鈕、進度環、「新」
+    /// 金色（插畫）
     static let gold = fixed(0xF3C969) // domy-ignore: 成就配色，色碼只寫在這裡
-    static let onGold = fixed(0x2A1520) // domy-ignore: 成就配色，色碼只寫在這裡
-    /// 深色底上的淡卡、淡鈕、分隔線
-    static let card = Color.white.opacity(0.07)
-    static let muted = Color.white.opacity(0.11)
-    static let separator = cream.opacity(0.13)
-    /// 沒拿到的剪影、進度環的底
-    static let silhouette = Color.white
-    static let ringTrack = Color.white.opacity(0.16)
-    /// 拿到那一條
-    static let banner = LinearGradient(colors: [fixed(0x5B3449), fixed(0x36192A)], startPoint: .top, endPoint: .bottom) // domy-ignore: 成就配色，色碼只寫在這裡
-    /// 貼紙、那一條底下的影子
-    static let shadow = Color.black
-    /// 詳情頁貼紙後面那團光
-    static let glow = cream
-
-    // MARK: 貼紙插畫（StickerArt 用；淺深色同一組）
 
     /// die-cut 白邊
     static let paper = fixed(0xFFFCF5) // domy-ignore: 成就配色，色碼只寫在這裡
@@ -136,7 +114,7 @@ enum AchievementText {
     }
 }
 
-/// 一張貼紙。拿到的是原圖；沒拿到的是同一張圖壓成半透明白剪影（白邊的輪廓還在），
+/// 一張貼紙。拿到的是原圖；沒拿到的是同一張圖壓成淡色剪影（白邊的輪廓還在，紙上、凹色上、牆上都看得出形狀），
 /// 累積型疊一圈進度環，秘密的疊一個問號。圖不給語音朗讀，名稱和狀態由外面那一層唸
 struct StickerView: View {
     let item: VeggieAchievement
@@ -149,10 +127,10 @@ struct StickerView: View {
         ZStack {
             if got {
                 StickerArt(id: item.id)
-                    .shadow(color: AchievementPalette.shadow.opacity(0.36), radius: size * 0.035, x: 0, y: size * 0.04)
+                    .shadow(color: Theme.shadow.opacity(0.2), radius: size * 0.035, x: 0, y: size * 0.04)
             } else {
-                AchievementPalette.silhouette
-                    .opacity(item.hidden ? 0.1 : 0.15)
+                Theme.faint
+                    .opacity(item.hidden ? 0.24 : 0.36)
                     .mask { StickerArt(id: item.id) }
                 mark
             }
@@ -165,7 +143,7 @@ struct StickerView: View {
         if item.hidden {
             Text(verbatim: "?")
                 .font(.system(size: size * 0.4, weight: .bold, design: .rounded)) // domy-ignore: 插畫
-                .foregroundStyle(AchievementPalette.cream.opacity(0.72))
+                .foregroundStyle(Theme.sub)
                 .offset(y: size * 0.02)
         } else if let progress, progress.goal > 1 {
             StickerProgressRing(percent: progress.percent, size: size)
@@ -182,14 +160,14 @@ private struct StickerProgressRing: View {
         let line = size * 0.06
         ZStack {
             Circle()
-                .stroke(AchievementPalette.ringTrack, lineWidth: line)
+                .stroke(Theme.paper, lineWidth: line)
             Circle()
                 .trim(from: 0, to: CGFloat(percent) / 100)
-                .stroke(AchievementPalette.gold, style: StrokeStyle(lineWidth: line, lineCap: .round))
+                .stroke(Theme.accent, style: StrokeStyle(lineWidth: line, lineCap: .round))
                 .rotationEffect(.degrees(-90))
             Text(verbatim: "\(percent)%")
                 .font(.system(size: size * 0.12, weight: .bold).monospacedDigit()) // domy-ignore: 插畫
-                .foregroundStyle(AchievementPalette.cream)
+                .foregroundStyle(Theme.ink)
                 // 字放大時「100%」不折成兩行
                 .lineLimit(1)
                 .minimumScaleFactor(0.5)
@@ -200,7 +178,7 @@ private struct StickerProgressRing: View {
     }
 }
 
-/// 深色底上的按鈕：金色實心（主要）或淡白（次要）
+/// 成就詳情的按鈕：梅紫實心（主要，高 60）或紙色（次要，放牆上）
 struct AchievementButtonStyle: ButtonStyle {
     var secondary = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -210,11 +188,11 @@ struct AchievementButtonStyle: ButtonStyle {
         return configuration.label
             .font(Ty.headline.font)
             .multilineTextAlignment(.center)
-            .foregroundStyle(secondary ? AchievementPalette.cream : AchievementPalette.onGold)
+            .foregroundStyle(secondary ? Theme.ink : Theme.onAccent)
             .padding(.horizontal, Sp.s4)
             .padding(.vertical, Sp.s2)
-            .frame(maxWidth: .infinity, minHeight: Sz.button)
-            .background(secondary ? AchievementPalette.muted : AchievementPalette.gold, in: Capsule())
+            .frame(maxWidth: .infinity, minHeight: secondary ? Sz.button : Theme.mainButton)
+            .background(secondary ? Theme.paper : Theme.accent, in: Capsule())
             .contentShape(Capsule())
             .scaleEffect(down && !reduceMotion ? DomyTokens.Motion.pressScale : 1)
             .opacity(down && reduceMotion ? DomyTokens.Motion.pressedOpacity : 1)
@@ -222,10 +200,10 @@ struct AchievementButtonStyle: ButtonStyle {
     }
 }
 
-/// 金框小膠囊：日期、數到多少
+/// 細框小膠囊：日期（深梅紫）、數到多少（次字）
 struct AchievementPill: View {
     let text: String
-    var color: Color = AchievementPalette.gold
+    var color: Color = Theme.strong
 
     var body: some View {
         Text(text)
@@ -246,10 +224,10 @@ struct AchievementNewTag: View {
     var body: some View {
         Text(AchievementText.newTag)
             .font(Ty.caption.font.weight(.bold))
-            .foregroundStyle(AchievementPalette.onGold)
+            .foregroundStyle(Theme.onAccent)
             .padding(.horizontal, Sp.s2)
             .padding(.vertical, Sp.s1 / 2)
-            .background(AchievementPalette.gold, in: Capsule())
+            .background(Theme.accent, in: Capsule())
             .padding(Sp.s2)
             .accessibilityHidden(true)
     }

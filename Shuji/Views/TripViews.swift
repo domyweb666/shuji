@@ -246,9 +246,11 @@ struct BalloonSheet: View {
 
 // MARK: - 便當
 
-/// 餵完那一排：挑一樣放進便當，或只放地瓜
+/// 做完那一排：挑一樣放進便當，或只放果凍
 struct LunchPicker: View {
     var items: [Keepsake]
+    /// 「只放果凍」那一滴的顏色：這隻史萊姆的亮色
+    var jelly: Color = Theme.soft
     var onPick: (Keepsake?) -> Void
 
     /// 整塊差不多多高（擺位置用）
@@ -265,10 +267,8 @@ struct LunchPicker: View {
                 ForEach(items, id: \.self) { item in
                     cell(item.name) { KeepsakeImage(item: item, side: LunchPicker.side) } action: { onPick(item) }
                 }
-                cell("只放地瓜") {
-                    PotatoFood(look: .baked, heat: 1)
-                        .frame(width: FeedDish.foodSize.width, height: FeedDish.foodSize.height)
-                        .scaleEffect(LunchPicker.side / max(FeedDish.foodSize.width, FeedDish.foodSize.height))
+                cell("只放果凍") {
+                    JellyDrop(color: jelly, size: HomeSize.dropInButton)
                         .frame(width: LunchPicker.side, height: LunchPicker.side)
                 } action: { onPick(nil) }
             }

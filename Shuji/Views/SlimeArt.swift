@@ -171,7 +171,7 @@ struct SlimeView: View {
         min(width, height / CGFloat(SlimeShape.of(kind).ratio))
     }
 
-    /// 嘴大概在位子裡的哪裡（點，原點在位子左上角）。今天頁按滿之後地瓜飛到這裡
+    /// 嘴大概在位子裡的哪裡（點，原點在位子左上角）。今天頁按滿之後果凍滴飛到這裡
     static func mouth(_ look: SlimeLook, width: CGFloat) -> CGPoint {
         let p = SlimeDraw.mouth(look, shape: SlimeShape.of(look.kind))
         return CGPoint(x: p.x / 100 * width, y: p.y / 100 * width)
@@ -429,7 +429,7 @@ private enum SlimeDraw {
         return CGPoint(x: 50 + (x - 50) * s, y: floor + (y - floor) * s)
     }
 
-    /// 嘴大概在哪（1/100 寬，已經算進體型）：兩眼中間往下一點。牠沒有畫嘴，這裡只是給地瓜一個落點。
+    /// 嘴大概在哪（1/100 寬，已經算進體型）：兩眼中間往下一點。牠沒有畫嘴，這裡只是給果凍滴一個落點。
     /// 蛋就是蛋的正中間
     static func mouth(_ look: SlimeLook, shape: SlimeShape) -> CGPoint {
         let floor = shape.ratio * 100 * shape.bottom
@@ -756,7 +756,8 @@ struct SlimeSqueeze: ViewModifier {
     /// 哪一隻、會哪些動作：有給的話，捏完放開牠從會的裡面輪流做一個（今天頁）
     var look: SlimeLook? = nil
     var moves: [SlimeMove] = []
-    /// 彈出窗外（今天頁餵過之後）：有給就改成拉彈弓，身體跟著手指壓扁、歪過去。
+    /// 彈出窗外（今天頁按了「出去玩」、正在瞄準才給）：有給就改成拉彈弓，身體跟著手指壓扁、歪過去。
+    /// 沒給的時候牠身上只有捏：沒做、做過、蛋都一樣
     /// onPull 拉到哪（沒按住是 nil）；onFling 放手，回 true 就是飛出去了，不做捏完那些事
     var onPull: ((CGSize?) -> Void)? = nil
     var onFling: ((CGSize) -> Bool)? = nil
@@ -772,10 +773,8 @@ struct SlimeSqueeze: ViewModifier {
     @GestureState private var pinch: CGSize? = nil
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    /// 按住多久才算捏。比這個早滑走的是在捲頁面，比這個早放開的是點一下
+    /// 按住多久才算捏（拉彈弓也是同一個）。比這個早滑走的是在捲頁面，比這個早放開的是點一下
     static let delay: Double = 0.15
-    /// 拉彈弓要跟手：按得更短就算。左右滑換頁的手指比這個早滑走
-    static let pullDelay: Double = 0.06
     /// 放開之後笑多久
     private static let smileSeconds: Double = 0.9
 
@@ -856,7 +855,7 @@ struct SlimeSqueeze: ViewModifier {
     /// 先按住一下，接著才跟手指。直接用拖的手勢會把捲動吃掉；
     /// 這樣還沒按住就滑走的，按住那一段先失敗，頁面照樣捲
     private var squeeze: some Gesture {
-        LongPressGesture(minimumDuration: onFling == nil ? SlimeSqueeze.delay : SlimeSqueeze.pullDelay)
+        LongPressGesture(minimumDuration: SlimeSqueeze.delay)
             .sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .global))
             .updating($pinch) { value, state, _ in
                 switch value {

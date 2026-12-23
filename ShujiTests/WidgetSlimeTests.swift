@@ -27,14 +27,14 @@ final class WidgetSlimeTests: XCTestCase {
         let id: String = try XCTUnwrap(s.state.habit?.id)
         let egg: WidgetSnapshot = WidgetSnapshot.make(state: s.state, today: s.today)
         XCTAssertEqual(egg.slimeKind, SlimeKind.diedou.rawValue)
-        XCTAssertEqual(egg.slimeEgg, true, "一顆都還沒吃是蛋")
+        XCTAssertEqual(egg.slimeEgg, true, "一天都還沒做是蛋")
         XCTAssertEqual(egg.slimeName, "蝶豆", "沒取名字是角色名")
         XCTAssertEqual(egg.title, "讀一頁書")
         XCTAssertEqual(egg.status, .none)
 
         _ = s.logToday()
         let fed: WidgetSnapshot = WidgetSnapshot.make(state: s.state, today: s.today)
-        XCTAssertEqual(fed.slimeEgg, false, "吃了第一顆就孵出來")
+        XCTAssertEqual(fed.slimeEgg, false, "做了第一天就孵出來")
         XCTAssertEqual(fed.status, .done)
         XCTAssertEqual(fed.nodes, 1)
 
@@ -99,9 +99,9 @@ final class WidgetSlimeTests: XCTestCase {
 
         let fed = try XCTUnwrap(GlanceCopy.widgetSlime(name: "阿圓", title: "讀一頁書", nodes: 15, status: .done, egg: false))
         XCTAssertEqual(fed.top, "阿圓吃飽了")
-        XCTAssertEqual(fed.bottom, "第 15 顆")
-        XCTAssertTrue(fed.asleep, "餵過了閉眼")
-        XCTAssertEqual(fed.spoken, "阿圓吃飽了，第 15 顆")
+        XCTAssertEqual(fed.bottom, "第 15 天")
+        XCTAssertTrue(fed.asleep, "今天做了閉眼")
+        XCTAssertEqual(fed.spoken, "阿圓吃飽了，第 15 天")
 
         let egg = try XCTUnwrap(GlanceCopy.widgetSlime(name: "芋圓", title: "讀一頁書", nodes: 0, status: .none, egg: true))
         XCTAssertEqual(egg.top, "還沒孵出來")

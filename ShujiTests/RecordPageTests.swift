@@ -55,6 +55,45 @@ final class RecordPageTests: XCTestCase {
         XCTAssertEqual(s.allHabitsCount, 4, "竹籃 1＋種到一半 1＋排隊 2")
     }
 
+    // MARK: 大標題下面那一行（2026-12-23 介面重新規劃：第一行直接講答案）
+
+    func testAnswerLine() {
+        var e = FieldEstimate(dayNumber: 24, done: 20, total: 66, guessed: false, finish: DayKey("2027-02-14")!,
+                              recentDone: 12, recentDays: 14)
+        XCTAssertEqual(RecordWords.answer(e, today: T), "照這個步調，明年 2 月中養成。", "跨年要寫明年")
+        e.finish = DayKey("2026-12-03")!
+        XCTAssertEqual(RecordWords.answer(e, today: T), "照這個步調，12 月初養成。")
+        e.finish = DayKey("2026-12-28")!
+        XCTAssertEqual(RecordWords.answer(e, today: T), "照這個步調，12 月底養成。")
+        XCTAssertEqual([1, 10, 11, 20, 21, 31].map { RecordWords.part($0) }, ["初", "初", "中", "中", "底", "底"])
+
+        e.recentDays = 0
+        XCTAssertNil(RecordWords.answer(e, today: T), "種下第一天還沒有步調，不寫")
+        e.recentDays = 14
+        e.finish = nil
+        XCTAssertNil(RecordWords.answer(e, today: T), "推不出日期，不寫")
+
+        e.done = 66
+        XCTAssertEqual(RecordWords.answer(e, today: T), "預計的 66 天走完了。")
+        e.guessed = true
+        XCTAssertNil(RecordWords.answer(e, today: T), "天數是猜的（舊習慣沒有預估），走完了也不寫")
+    }
+
+    /// 從真的紀錄算出來的那一句：種了 8 週、平日才記，一定推得出日期
+    func testAnswerLineFromRecords() {
+        let s = weekdays().s
+        let e = s.fieldEstimate(today: T)!
+        XCTAssertNotNil(e.finish)
+        let line = RecordWords.answer(e, today: T)
+        XCTAssertEqual(line?.hasPrefix("照這個步調，"), true)
+        XCTAssertEqual(line?.hasSuffix("養成。"), true)
+        for w in Copy.forbidden { XCTAssertEqual(line?.contains(w), false, "有禁用詞「\(w)」") }
+
+        var first = Field(planted: T)
+        first.done(T)
+        XCTAssertNil(RecordWords.answer(first.s.fieldEstimate(today: T)!, today: T), "種下當天不寫")
+    }
+
     // MARK: 分析 B 的大圖
 
     func testRecordChart() {

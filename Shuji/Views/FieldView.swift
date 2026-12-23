@@ -1,7 +1,32 @@
 import SwiftUI
 
+/// 紀錄頁大標題下面那一行：直接講答案（預估什麼時候養成）。純文字，測試在 RecordPageTests
+enum RecordWords {
+    /// 例：「照這個步調，2 月中養成。」隔年寫「明年 2 月中」。
+    /// 資料不夠就不寫（nil）：種下第一天還沒有步調可以算、推不出日期。
+    /// 預計的天數做滿了寫「走完了」；天數是猜的（舊習慣沒有預估）就不寫
+    static func answer(_ e: FieldEstimate, today t: DayKey) -> String? {
+        if e.done >= e.total { return e.guessed ? nil : "預計的 \(e.total) 天走完了。" }
+        guard e.recentDays > 0, let f = e.finish else { return nil }
+        let year: String = f.year > t.year ? "明年 " : ""
+        return "照這個步調，\(year)\(f.month) 月\(part(f.day))養成。"
+    }
+
+    /// 一個月分三段講：預估本來就沒有準到哪一天
+    static func part(_ day: Int) -> String {
+        if day <= 10 { return "初" }
+        return day <= 20 ? "中" : "底"
+    }
+
+    /// 這個月漏掉幾天：過去了、沒做也沒跳過的日子。放手、今天還沒記、種下之前都不算
+    static func missed(_ m: MonthReport) -> Int {
+        m.days.filter { $0.kind == MonthDay.Kind.missed }.count
+    }
+}
+
 /// 紀錄（原本叫「田」，2026-12-13 多米改名）：大標「紀錄」、右邊獎盃和進設定的齒輪（2026-12-22 三頁重排，這頁排第 2 頁）；下面一條系統分段控制「月曆｜分析」。
-/// 月曆照方向 A 整理版：預計縮成一條，月格和三個數字放同一張卡，點日子跳小卡（補記昨天、復原都在小卡裡）。
+/// 2026-12-23 介面重新規劃：大標下面第一行直接講答案（預估什麼時候養成）；月曆一張紙卡，做過的日子是一滴果凍；
+/// 三個數字（做了、跳過、漏掉）另一張紙卡。點日子跳小卡（補記昨天、復原都在小卡裡）。
 /// 分析照方向 B 一張大圖：每週做了幾天的直條和三個數字，再兩張小圖（星期幾、幾點做）。
 /// 三頁左右滑換頁，這頁裡面不能再有橫滑的東西（會搶手勢）：看過的週報改成直排的列，放在分析下面。
 /// 開始四問、長好了嗎不在這裡：時間到了打開 app 自動問（AutoAsk）。
@@ -76,16 +101,33 @@ struct FieldView: View {
                 // 原本這裡是「農場 N」膠囊；農場變成第 0 頁了（2026-12-22 三頁重排），換成進設定的齒輪
                 SettingsGearButton()
             }
+            // 第一行直接講答案；資料不夠就不寫
+            if let line = answerLine { headerLine(line) }
             // 兩個以上習慣才寫是哪一個
-            if let name = store.state.fieldHabitName {
-                Text(name)
-                    .domyType(Ty.subheadline)
-                    .foregroundStyle(Theme.fg2)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
+            if let name = store.state.fieldHabitName { headerLine(name) }
         }
         // DomyScreen 沒有標題時頂端只留 8，這裡補到 pageTop
         .padding(.top, Theme.pageTop - Sp.s2)
+    }
+
+    /// 大標下面的一行字。壓在牆上，用 sub（faint 在牆上不夠深）
+    private func headerLine(_ text: String) -> some View {
+        Text(text)
+            .domyType(Ty.subheadline)
+            .foregroundStyle(Theme.sub)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    /// 預估什麼時候養成，照 fieldEstimate 現成的算法
+    private var answerLine: String? {
+        store.state.fieldEstimate(today: t).flatMap { RecordWords.answer($0, today: t) }
+    }
+
+    /// 現在看的這個習慣的那一隻（還是蛋也有殼色）。月曆的果凍用牠的亮色，上面的日期用牠的墨色
+    private var slimeShape: SlimeShape? {
+        guard let h = store.state.habit else { return nil }
+        guard let profile = store.state.slimeProfile(h.id, today: t) else { return nil }
+        return SlimeShape.of(profile.look.kind)
     }
 
     /// 成就：圓的小鈕，在齒輪左邊
@@ -102,101 +144,50 @@ struct FieldView: View {
         .accessibilityLabel("成就，解鎖了 \(store.achievements.count) 個")
     }
 
-    // MARK: 月曆（方向 A 整理版）
+    // MARK: 月曆（畫板 Record：月曆一張紙卡、三個數字一張紙卡，兩張隔 12）
 
     @ViewBuilder
     private var monthSide: some View {
-        if let e = store.state.fieldEstimate(today: t) { estimateStrip(e) }
-        if let m = store.state.monthReport(today: t, back: back) { monthCard(m) }
-    }
-
-    /// 預計縮成一條：「第 24 天／預計 66 天　約 2/1 走完」加一條進度
-    private func estimateStrip(_ e: FieldEstimate) -> some View {
-        Card {
-            VStack(alignment: .leading, spacing: Sp.s2) {
-                // 字放大放不下時，「約幾號走完」換到下一行
-                ViewThatFits(in: .horizontal) {
-                    HStack(alignment: .firstTextBaseline, spacing: Sp.s2) {
-                        estimateDays(e)
-                        Spacer(minLength: Sp.s2)
-                        estimateFinish(e)
-                    }
-                    VStack(alignment: .leading, spacing: Sp.s1) {
-                        estimateDays(e)
-                        estimateFinish(e)
-                    }
-                }
-                FillBar(value: max(e.progress, 0.02), color: Theme.accent, height: Sp.s2)
-                    .accessibilityHidden(true)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(Sp.s4)
-        }
-        .accessibilityElement(children: .combine)
-    }
-
-    private func estimateDays(_ e: FieldEstimate) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: Sp.s1) {
-            Text("第 \(e.dayNumber) 天")
-                .domyType(Ty.title2)
-                .monospacedDigit()
-                .foregroundStyle(Theme.fg)
-                .contentTransition(.numericText())
-            Text(e.guessed ? "／預計約 \(e.total) 天" : "／預計 \(e.total) 天")
-                .domyType(Ty.subheadline)
-                .monospacedDigit()
-                .foregroundStyle(Theme.fg2)
+        if let m = store.state.monthReport(today: t, back: back) {
+            monthCard(m)
+            DomyStatGrid(items: [
+                DomyStat(value: "\(m.done)", unit: "天", label: "做了"),
+                DomyStat(value: "\(m.leave)", unit: "天", label: "跳過"),
+                DomyStat(value: "\(RecordWords.missed(m))", unit: "天", label: "漏掉"),
+            ], columns: 3)
         }
     }
 
-    @ViewBuilder
-    private func estimateFinish(_ e: FieldEstimate) -> some View {
-        if let f = e.finish {
-            Text("約 \(f.short) 走完")
-                .domyType(Ty.subheadline)
-                .monospacedDigit()
-                .foregroundStyle(Theme.fg2)
-        } else if e.done >= e.total {
-            Text("走完了")
-                .domyType(Ty.subheadline)
-                .foregroundStyle(Theme.fg2)
-        }
-    }
-
-    /// 月格和三個數字同一張卡
+    /// 月曆那張紙卡：上面一列月份與左右箭頭（高 44），下面月格。卡內距 左右 16、上 8、下 16
     private func monthCard(_ m: MonthReport) -> some View {
-        Card {
-            VStack(spacing: Sp.s3) {
+        let shape: SlimeShape? = slimeShape
+        // 對不到是哪一隻：梅紫淡底配深字（籤的那一組，淺深都讀得清楚）
+        let jelly: Color = shape?.shell ?? Theme.soft
+        let jellyInk: Color = shape?.ink ?? Theme.strong
+        return Card {
+            VStack(spacing: Sp.s2) {
                 monthHeader(m)
-                    // 左右箭頭往外推 8，跟月格的邊對齊（畫布 Cal-A）
-                    .padding(.horizontal, -Sp.s2)
-                MonthGrid(month: m, today: t, picked: dayPick?.day) { d in
+                MonthGrid(month: m, today: t, picked: dayPick?.day, jelly: jelly, jellyInk: jellyInk) { d in
                     Haptic.select()
                     dayPick = DayPick(day: d)
                 }
-                Rectangle()
-                    .fill(Theme.separator)
-                    .frame(height: Sz.hairline)
-                    .accessibilityHidden(true)
-                HStack(alignment: .top, spacing: Sp.s3) {
-                    monthNumber(m.done, "做了幾天")
-                    monthNumber(m.back, "斷了又回來")
-                    monthNumber(m.leave, "跳過幾天")
-                }
             }
-            .padding(Sp.s4)
+            .padding(.horizontal, Sp.s4)
+            .padding(.top, Sp.s2)
+            .padding(.bottom, Sp.s4)
         }
     }
 
+    /// 月份靠左，兩個箭頭靠右（畫板 Record）。右箭頭的圖示貼齊月格右緣
     private func monthHeader(_ m: MonthReport) -> some View {
         HStack(spacing: 0) {
-            monthArrow("chevron.left", "上個月", enabled: store.state.monthReport(today: t, back: back + 1) != nil) { back += 1 }
-            Spacer(minLength: 0)
             HStack(spacing: Sp.s2) {
                 Text(verbatim: "\(m.year)年\(m.month)月")
                     .domyType(Ty.headline)
                     .monospacedDigit()
-                    .foregroundStyle(Theme.fg)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                    .foregroundStyle(Theme.ink)
                     .accessibilityAddTraits(.isHeader)
                 // 翻到別的月才出，點了回這個月
                 if back > 0 {
@@ -205,40 +196,27 @@ struct FieldView: View {
                     }
                 }
             }
-            Spacer(minLength: 0)
-            monthArrow("chevron.right", "下個月", enabled: back > 0) { back -= 1 }
+            Spacer(minLength: Sp.s2)
+            monthArrow("chevron.left", "上個月", enabled: store.state.monthReport(today: t, back: back + 1) != nil,
+                       align: .center) { back += 1 }
+            monthArrow("chevron.right", "下個月", enabled: back > 0, align: .trailing) { back -= 1 }
         }
     }
 
-    private func monthArrow(_ icon: String, _ label: String, enabled: Bool, _ action: @escaping () -> Void) -> some View {
+    private func monthArrow(_ icon: String, _ label: String, enabled: Bool, align: Alignment,
+                            _ action: @escaping () -> Void) -> some View {
         Button {
             withAnimation(Feel.change) { action() }
         } label: {
             Image(systemName: icon)
                 .font(Ty.headline.font)
                 .foregroundStyle(enabled ? Theme.strong : Theme.disabled)
-                .frame(width: Sz.touch, height: Sz.touch)
+                .frame(width: Sz.touch, height: Sz.touch, alignment: align)
                 .contentShape(Rectangle())
         }
         .buttonStyle(DomyPressStyle())
         .disabled(!enabled)
         .accessibilityLabel(label)
-    }
-
-    private func monthNumber(_ n: Int, _ label: String) -> some View {
-        VStack(alignment: .leading, spacing: Sp.s1 / 2) {
-            Text("\(n)")
-                .domyType(Ty.title1)
-                .monospacedDigit()
-                .foregroundStyle(Theme.fg)
-                .contentTransition(.numericText())
-            Text(label)
-                .domyType(Ty.footnote)
-                .foregroundStyle(Theme.fg2)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityElement(children: .combine)
     }
 
     // MARK: 分析（方向 B 一張大圖）
@@ -286,7 +264,8 @@ struct FieldView: View {
                 ForEach(Array(weeks.enumerated()), id: \.element.id) { i, w in
                     if i > 0 { RowSep() }
                     RowButton(text: "第 \(w.number) 週", value: "\(w.done) 天") { openWeek = w }
-                        .accessibilityLabel(w.spoken)
+                        // 讀屏的字自己寫（ReviewedWeek.spoken 在 AI/WeekReview.swift，那邊的字不歸這一頁管）
+                        .accessibilityLabel("第 \(w.number) 週，做了 \(w.done) 天")
                 }
             }
         }
@@ -316,7 +295,7 @@ private struct RecordDayCard: View {
 
     private var dayContent: some View {
         let c = store.state.dayCard(day, today: store.today, editable: store.canEdit(day: day))
-        return VStack(alignment: .leading, spacing: Sp.s5) {
+        return VStack(alignment: .leading, spacing: Sp.s6) {
             VStack(alignment: .leading, spacing: Sp.s1) {
                 Text(c.title)
                     .domyType(Ty.subheadline)
@@ -363,24 +342,41 @@ private struct RecordDayCard: View {
     }
 }
 
-/// 月曆：葉子是記了，帶花是回來，空圈是跳過，沙漏是放手；漏掉的留白，種下之前和還沒到的數字淺一階
+/// 月曆（畫板 Record）：做過的日子墊一滴果凍（這隻史萊姆的亮色）、跳過是虛線圈、今天是梅紫圈、放手是日期下面一個沙漏；
+/// 漏掉的只有日期，種下之前和還沒到的日期淡一階。回來那天跟做了同一個樣子（讀屏照樣念「回來」）。
+/// 一格可點的範圍：整欄寬 × 52（44 加上下各 4），列跟列之間不留縫
 struct MonthGrid: View {
     var month: MonthReport
     var today: DayKey
     /// 點開小卡的那一天；沒點是 nil
     var picked: DayKey?
+    /// 果凍的顏色，和壓在果凍上的日期顏色：同一隻史萊姆的殼色與墨色（`SlimeShape.of(kind).shell`／`.ink`）。
+    /// 這兩個是一對，淺深模式同色；日期不能用 Theme.ink（深色模式會變成淺字壓在亮果凍上）
+    var jelly: Color
+    var jellyInk: Color
     var pick: (DayKey) -> Void
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 0), count: 7)
 
     /// 放手的沙漏（第 8 項改法 2）
     static let letgoMark: CGFloat = 10 // domy-ignore: 沙漏 10pt，規格值
+    /// 果凍的高是寬的幾成（跟 HomeKit 的 JellyDrop 一樣）
+    private static let squat: CGFloat = 0.9
+    /// 跳過的虛線圈、今天的梅紫圈的直徑（畫板 32）
+    private static let ring: CGFloat = Sp.s8
+    /// 果凍的邊、跳過的虛線多粗（畫板 1.5）；今天那一圈多粗（畫板 2）
+    private static let thin: CGFloat = Sz.hairline * 1.5
+    private static let bold: CGFloat = Sz.hairline * 2
+    private static let dash: [CGFloat] = [4, 3] // domy-ignore: 虛線一段多長、空多少
+    /// 果凍外面那一圈邊：牠自己的墨色淡一半。每一隻都加：
+    /// 白殼那隻（湯圓）在淺色紙上、深殼那隻（仙草）在深色紙上，都要靠這一圈才看得出形狀
+    private static let edgeFade: Double = 0.5
 
     var body: some View {
-        LazyVGrid(columns: columns, spacing: Sp.s2) {
+        LazyVGrid(columns: columns, spacing: 0) {
             ForEach(0..<7, id: \.self) { i in
                 Text(DayKey.weekNames[i])
                     .domyType(Ty.footnote)
-                    .foregroundStyle(Theme.fg2)
+                    .foregroundStyle(Theme.sub)
                     .accessibilityHidden(true)
             }
             ForEach(0..<month.lead, id: \.self) { i in
@@ -388,6 +384,8 @@ struct MonthGrid: View {
             }
             ForEach(month.days, id: \.day) { d in cell(d) }
         }
+        // 果凍和圈的大小是固定的，字再大也只到這裡（裡面的日期會自己縮）
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
     }
 
     /// 種下那天到今天可以點
@@ -405,80 +403,77 @@ struct MonthGrid: View {
         }
     }
 
+    /// 一格的樣子。做過的日子位子是一滴果凍（34 × 30.6），其他是一個 32 的圈那麼大；外面補到整欄寬、高 52
     private func face(_ d: MonthDay) -> some View {
-        let isToday = d.day == today
-        return VStack(spacing: Sp.s1 / 2) {
-            Text("\(d.day.day)")
-                .domyType(Ty.footnote)
-                .monospacedDigit()
-                .foregroundStyle(d.kind.faint ? Theme.fg2 : Theme.fg)
-            DayMark(kind: d.kind)
-                .frame(width: Sp.s6, height: Sp.s6)
-        }
-        .frame(maxWidth: .infinity, minHeight: Sz.touch)
-        .padding(.vertical, Sp.s1)
-        // 今天格只有淡底，不另加小點
-        .background(isToday ? Theme.soft : Color.clear, in: RoundedRectangle(cornerRadius: Rd.md, style: .continuous))
-        .contentShape(Rectangle())
+        let isToday: Bool = d.day == today
+        let done: Bool = d.kind == .done || d.kind == .back
+        let width: CGFloat = done ? HomeSize.dropOnCalendar : MonthGrid.ring
+        let height: CGFloat = done ? HomeSize.dropOnCalendar * MonthGrid.squat : MonthGrid.ring
+        return dayLabel(d, isToday: isToday)
+            .frame(width: width, height: height)
+            .background(done ? jelly : Color.clear, in: JellyDropShape())
+            .overlay { outline(d.kind, isToday: isToday) }
+            .frame(maxWidth: .infinity, minHeight: Sz.touch)
+            .padding(.vertical, Sp.s1)
+            .contentShape(Rectangle())
     }
-}
 
-/// 月曆格裡的小插畫（座標照藤上的葉子縮小）。跟今天頁、週報同一套畫法
-private struct DayMark: View {
-    var kind: MonthDay.Kind
-    @Environment(\.colorScheme) private var scheme
+    /// 日期；放手的日子下面多一個沙漏（今天頁放手中同一個）
+    @ViewBuilder
+    private func dayLabel(_ d: MonthDay, isToday: Bool) -> some View {
+        if d.kind == .letgo {
+            VStack(spacing: Sp.s1 / 2) {
+                number(d, isToday: isToday)
+                Image(systemName: "hourglass")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(height: MonthGrid.letgoMark)
+                    .foregroundStyle(Theme.sub)
+            }
+        } else {
+            number(d, isToday: isToday)
+        }
+    }
 
-    var body: some View {
+    private func number(_ d: MonthDay, isToday: Bool) -> some View {
+        let done: Bool = d.kind == .done || d.kind == .back
+        let weight: Font.Weight = isToday ? .bold : (done ? .semibold : .regular)
+        return Text("\(d.day.day)")
+            .domyType(Ty.subheadline)
+            .fontWeight(weight)
+            .monospacedDigit()
+            .lineLimit(1)
+            .minimumScaleFactor(0.6)
+            .foregroundStyle(numberColor(d.kind, isToday: isToday))
+    }
+
+    /// 日期的顏色。果凍上用牠的墨色；今天（還沒做）深梅紫；漏掉的照主字；還沒到的最淡
+    private func numberColor(_ kind: MonthDay.Kind, isToday: Bool) -> Color {
         switch kind {
-        case .letgo:
-            // 今天頁放手中同一個沙漏
-            Image(systemName: "hourglass")
-                .resizable()
-                .scaledToFit()
-                .frame(height: MonthGrid.letgoMark)
-                .foregroundStyle(Theme.fg2)
-                .accessibilityHidden(true)
-        case .done, .back, .leave:
-            drawing
-        case .missed, .pending, .before, .future:
-            Color.clear.accessibilityHidden(true)
+        case .done, .back: return jellyInk
+        case .future: return Theme.faint
+        case .before, .leave, .letgo: return isToday ? Theme.strong : Theme.sub
+        case .missed, .pending: return isToday ? Theme.strong : Theme.ink
         }
     }
 
-    private var drawing: some View {
-        let garden = Theme.garden(scheme)
-        return Canvas { ctx, size in
-            var g = ctx
-            g.translateBy(x: size.width / 2, y: size.height / 2)
-            g.scaleBy(x: size.width / 28, y: size.height / 28)
-            if kind == .done || kind == .back {
-                var leaf = Path()
-                leaf.move(to: CGPoint(x: 0, y: 12))
-                leaf.addCurve(to: CGPoint(x: -7, y: -10), control1: CGPoint(x: -12, y: 8), control2: CGPoint(x: -15, y: -7))
-                leaf.addCurve(to: CGPoint(x: 0, y: -6), control1: CGPoint(x: -3, y: -11), control2: CGPoint(x: -1, y: -8))
-                leaf.addCurve(to: CGPoint(x: 7, y: -10), control1: CGPoint(x: 1, y: -8), control2: CGPoint(x: 3, y: -11))
-                leaf.addCurve(to: CGPoint(x: 0, y: 12), control1: CGPoint(x: 15, y: -7), control2: CGPoint(x: 12, y: 8))
-                g.fill(leaf, with: .color(garden.leaf))
-                var rib = Path()
-                rib.move(to: CGPoint(x: 0, y: 11))
-                rib.addLine(to: CGPoint(x: 0, y: -4))
-                g.stroke(rib, with: .color(garden.leafDark), lineWidth: 1)
-            }
-            if kind == .back {
-                // 16pt 以下的小花用深一階的花瓣
-                for k in 0..<5 {
-                    let a = Double(k) / 5 * 2 * Double.pi - Double.pi / 2
-                    let x = 8 + cos(a) * 4, y = 6 + sin(a) * 4
-                    g.fill(Path(ellipseIn: CGRect(x: x - 3.4, y: y - 3.4, width: 6.8, height: 6.8)), with: .color(garden.flowerPetalSmall))
-                }
-                g.fill(Path(ellipseIn: CGRect(x: 5.6, y: 3.6, width: 4.8, height: 4.8)), with: .color(garden.flowerCore))
-            }
-            if kind == .leave {
-                // 空心圈直徑 12、2pt，深土色（梅紫留給能按的）
-                g.stroke(Path(ellipseIn: CGRect(x: -7, y: -7, width: 14, height: 14)), with: .color(garden.skipMark), lineWidth: 2.3)
+    /// 外面那一圈：果凍的細邊（今天做了換成梅紫粗邊）、跳過的虛線圈、今天的梅紫圈
+    @ViewBuilder
+    private func outline(_ kind: MonthDay.Kind, isToday: Bool) -> some View {
+        switch kind {
+        case .done, .back:
+            JellyDropShape()
+                .stroke(isToday ? Theme.accent : jellyInk.opacity(MonthGrid.edgeFade),
+                        lineWidth: isToday ? MonthGrid.bold : MonthGrid.thin)
+        case .leave:
+            Circle()
+                .strokeBorder(isToday ? Theme.accent : Theme.faint,
+                              style: StrokeStyle(lineWidth: isToday ? MonthGrid.bold : MonthGrid.thin, dash: MonthGrid.dash))
+        case .missed, .letgo, .pending, .before, .future:
+            if isToday {
+                Circle().strokeBorder(Theme.accent, lineWidth: MonthGrid.bold)
             }
         }
-        .accessibilityHidden(true)
     }
 }
 
@@ -510,7 +505,7 @@ private struct WeekChartCard: View {
                     labels
                 }
                 Rectangle()
-                    .fill(Theme.separator)
+                    .fill(Theme.line)
                     .frame(height: Sz.hairline)
                     .accessibilityHidden(true)
                 numbers
@@ -524,7 +519,7 @@ private struct WeekChartCard: View {
         ZStack(alignment: .bottom) {
             if let lo = chart.usualLo, let hi = chart.usualHi {
                 RoundedRectangle(cornerRadius: Rd.sm, style: .continuous)
-                    .fill(Theme.soft)
+                    .fill(Theme.sunk)
                     .frame(height: max(Sp.s1, tall(hi) - tall(lo)))
                     .padding(.bottom, tall(lo))
                     .accessibilityHidden(true)
@@ -545,7 +540,7 @@ private struct WeekChartCard: View {
 
     private var line: some View {
         Rectangle()
-            .fill(Theme.separator)
+            .fill(Theme.line)
             .frame(height: Sz.hairline)
             .accessibilityHidden(true)
     }
@@ -683,7 +678,7 @@ private struct ClockCard: View {
                     .foregroundStyle(Theme.fg)
                 ZStack {
                     Circle()
-                        .stroke(Theme.soft, lineWidth: ClockCard.ring)
+                        .stroke(Theme.sunk, lineWidth: ClockCard.ring)
                     arc
                     VStack(spacing: 0) {
                         Text(time.hourLabel)
@@ -726,7 +721,7 @@ private struct ClockCard: View {
     }
 }
 
-/// 淡底一條，左邊填色
+/// 凹色底一條，左邊填色（放在紙卡上用；週報的預估條在用）
 struct FillBar: View {
     /// 0 到 1
     var value: Double
@@ -735,7 +730,7 @@ struct FillBar: View {
 
     var body: some View {
         Capsule()
-            .fill(Theme.soft)
+            .fill(Theme.sunk)
             .frame(height: height)
             .overlay(alignment: .leading) {
                 GeometryReader { geo in

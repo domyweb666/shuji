@@ -1,13 +1,13 @@
 import AppIntents
 import Foundation
 
-/// 「記一節」捷徑：接 Siri、捷徑 app、iPhone 15 Pro 以後的動作按鈕。
+/// 「記今天做了」捷徑：接 Siri、捷徑 app、iPhone 15 Pro 以後的動作按鈕。
 /// 動作按鈕要按住才觸發，手感跟 app 裡的按住一秒半接近，所以這是唯一准許從 app 外面記的入口。
 /// 不開 app、不跳畫面，只回一句話。
 /// 好幾個在養時（5-01）：今天只剩一個沒記就直接記那個；兩個以上照系統的方式問要記哪個。
 struct LogNodeIntent: AppIntent {
-    static let title: LocalizedStringResource = "餵一顆"
-    static let description = IntentDescription("做完最小一步之後餵一顆。今天餵過、跳過、放手測試中都不會重複餵。")
+    static let title: LocalizedStringResource = "記今天做了"
+    static let description = IntentDescription("做完最小一步之後記一次。今天記過、跳過、放手測試中都不會重複記。")
     static let openAppWhenRun = false
 
     @Parameter(title: "習慣")
@@ -23,7 +23,7 @@ struct LogNodeIntent: AppIntent {
             if open.count > 1 {
                 // 參數是可選的：系統的簽名不管是收 [HabitEntity?] 還是 [HabitEntity]，這樣寫都對得上
                 let picked: HabitEntity? = try await $habit.requestDisambiguation(among: open,
-                                                                                  dialog: IntentDialog("要餵哪個？"))
+                                                                                  dialog: IntentDialog("要記哪個？"))
                 id = picked?.id
             }
         }
@@ -67,18 +67,18 @@ struct HabitQuery: EntityQuery {
     }
 }
 
-/// 讓 Siri 聽得懂「習慣史萊姆記一節」，捷徑 app 也會自動列出來
+/// 讓 Siri 聽得懂「習慣史萊姆記今天做了」，捷徑 app 也會自動列出來
 struct ShujiShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
         AppShortcut(
             intent: LogNodeIntent(),
             phrases: [
-                "\(.applicationName)餵一顆",
-                "在\(.applicationName)餵一顆",
-                "用\(.applicationName)餵一顆",
+                "\(.applicationName)記今天做了",
+                "在\(.applicationName)記今天做了",
+                "用\(.applicationName)記今天做了",
             ],
-            shortTitle: "餵一顆",
-            systemImageName: "leaf"
+            shortTitle: "記今天做了",
+            systemImageName: "drop.fill"
         )
     }
 }

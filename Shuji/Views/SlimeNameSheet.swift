@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// 取名字的卡（docs/史萊姆-不無聊五樣-規格.md「取名字」，畫板 Fun-Name）。
-/// 第一顆餵完、孵出來之後彈一次；點牠那張卡的「改名字」開同一張（renaming）。
+/// 第一次做完、孵出來之後彈一次；點牠那張卡的「改名字」開同一張（renaming）。
 /// 不打字也能過：主按鈕會寫「就叫芋圓」。第一次的卡不管怎麼關都記成問過
 struct SlimeNameSheet: View {
     var habitID: String
@@ -24,7 +24,8 @@ struct SlimeNameSheet: View {
         let slime: SlimeProfile? = self.slime
         let kindName: String = slime?.kindName ?? "牠"
         let typed: String? = SlimeRule.cleanName(text)
-        SheetFrame {
+        // 整張紙底，跟牠的卡同一種（PaperSheetFrame 在 SlimeCard.swift）
+        PaperSheetFrame(spacing: Sp.s4) {
             if let slime {
                 picture(slime.look)
             }
@@ -33,7 +34,7 @@ struct SlimeNameSheet: View {
                 if !renaming {
                     Text("要叫牠什麼？之後隨時可以改。")
                         .domyType(Ty.subheadline)
-                        .foregroundStyle(Theme.fg2)
+                        .foregroundStyle(Theme.sub)
                         .multilineTextAlignment(.center)
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity)

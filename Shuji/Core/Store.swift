@@ -346,7 +346,7 @@ final class Store {
         addRecord(.done, day: day, source: .backfill)
         vineGrow = false
         save()
-        show("昨天那一顆補上了。")
+        show("昨天補上了。")
     }
 
     func leaveToday(reason: String) { skip(day: today, reason: reason) }
@@ -387,7 +387,7 @@ final class Store {
         let far = state.trips.last { $0.habit == id }
         let struck = strike(today)
         guard struck.contains(where: { $0.kind == .done }) else { return }
-        show("撤掉這一顆了", icon: "arrow.uturn.backward", action: "還原") { [weak self] in self?.restore(struck, trips: trips, far: far) }
+        show("撤掉這一天了", icon: "arrow.uturn.backward", action: "還原") { [weak self] in self?.restore(struck, trips: trips, far: far) }
     }
 
     /// 標記，不刪（原則 3）。回傳撤掉的那幾筆（撤掉之前的樣子）
@@ -458,7 +458,7 @@ final class Store {
     /// 今天還能記的：在養、今天還沒記也沒跳過、沒在放手、不是剛挖出來那個（照種下去的先後）
     var loggableHabits: [Habit] { state.loggable(today: today) }
 
-    /// 捷徑「記一節」回給 Siri 的那一句（跟畫面上的狀態機同一個順序）。
+    /// 捷徑「記今天做了」回給 Siri 的那一句（跟畫面上的狀態機同一個順序）。
     /// habitID 不給：現在看的那個還沒記就記它，不然記還沒記的那一個（兩個以上由 LogNodeIntent 先問，5-01）；
     /// 都記了就照現在看的那個回。記別的習慣不會換掉今天頁在看的那個
     func shortcutLog(habitID: String? = nil) -> String {
@@ -480,7 +480,7 @@ final class Store {
         if v.justDug != nil { return "牠剛畢業了。先打開習慣史萊姆養下一個。" }
         if v.letgo != nil { return "放手測試中，照常做就好，不用記。" }
         if let log = v.log(on: t) {
-            return log.t == .leave ? "今天跳過了。" : "今天已經餵過了。"
+            return log.t == .leave ? "今天跳過了。" : "今天已經做過了。"
         }
         addRecord(.done, day: t, source: .shortcut, habit: id)
         let after = state.viewing(id)
@@ -701,10 +701,10 @@ final class Store {
         HomeView.picked(state.settings.homeView, full: Purchases.shared.isFull)
     }
 
-    /// 牠出門了，落在哪裡。今天已經出去過、還沒餵都不算
+    /// 牠出門了，落在哪裡。今天已經出去過、今天還沒做都不算
     func sendOut(_ habitID: String, to spot: HomeSpot) {
         guard state.canFling(habitID, today: today) else { return }
-        state.outings.append(Outing(habit: habitID, day: today, spot: spot.id))
+        state.outings.append(Outing(habit: habitID, day: today, spot: spot.id, leftAt: now().timeIntervalSince1970))
         save()
     }
 
@@ -724,14 +724,14 @@ final class Store {
     /// 氣球來了可以去哪；空的就是沒來
     var tripPlaces: [HomeView] { state.tripPlaces(today: today, outside: homeView) }
 
-    /// 坐上氣球。跟彈出窗外一樣要今天餵過、還沒出去
+    /// 坐上氣球。跟彈出窗外一樣要今天做過、還沒出去
     func startTrip(_ habitID: String, to place: HomeView) {
         guard state.canFling(habitID, today: today), tripPlaces.contains(place) else { return }
         state.trips.append(Trip(habit: habitID, start: today, place: place.rawValue))
         save()
     }
 
-    /// 今天的便當放什麼；nil 是只放地瓜
+    /// 今天的便當放什麼；nil 是只放果凍
     func packLunch(_ habitID: String, _ item: Keepsake?) {
         guard state.lunchWaiting(habitID, today: today),
               item.map({ state.lunchChoices(today: today).contains($0) }) ?? true,
@@ -811,7 +811,7 @@ final class Store {
         vineGrow = false
         lastShelve = ShelveUndo(habit: h, addedToPast: added, markID: markID, trials: trials)
         save()
-        show("收進農場了", icon: "tray.and.arrow.down", action: "復原") { [weak self] in self?.undoShelve() }
+        show("收起來了", icon: "tray.and.arrow.down", action: "復原") { [weak self] in self?.undoShelve() }
     }
 
     /// 提示條「復原」：剛收起的那個回到現在看的，換上來的那個放回一起養的最前面

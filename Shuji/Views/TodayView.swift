@@ -2,9 +2,9 @@ import SwiftUI
 
 /// 主畫面「今天」。狀態照原型 renderMain 的順序：
 /// 挖出來了 → 放手測試 → 停了超過兩週 → 今天做了 → 今天跳過 → 還沒做（按住）。
-/// 版面：日期一行（右邊跳過／復原）→ 習慣那句當大標題 → 坐在窗台上的史萊姆 → 櫃面上的格子和地瓜圓盤（TodayStage、HomeScene）。
-/// 2026-12-22 史萊姆當主角、藤不畫了（docs/史萊姆為主-第一批規格.md）。地瓜圓盤是核心大鈕，按住餵牠；
-/// 記好、跳過、放手時同一個位置換樣子。要讀的字都在牆上。
+/// 版面：日期一行（右邊跳過／復原）→ 習慣那句當大標題 → 坐在窗台上的史萊姆 → 木櫃上的格子和長按鈕（TodayStage、HomeScene）。
+/// 2026-12-22 史萊姆當主角、藤不畫了（docs/史萊姆為主-第一批規格.md）。2026-12-23 介面重新規劃：地瓜圓盤換成木櫃上的長按鈕，
+/// 按住就是「今天做了」；記好、跳過、放手時同一個位置換樣子。要讀的字都在牆上。
 struct TodayView: View {
     @Environment(Store.self) private var store
     @Environment(\.scenePhase) private var scenePhase
@@ -12,7 +12,7 @@ struct TodayView: View {
     @State private var sheet: TodaySheet? = nil
     @State private var adding = false
     @State private var paywall = false
-    /// 下半那塊餵完還在演（取名字的卡、學會動作的卡）：自動問的卡等它演完（TodayStage.busy）
+    /// 下半那塊做完還在演（取名字的卡、學會動作的卡）：自動問的卡等它演完（TodayStage.busy）
     @State private var stageBusy: Bool = false
     /// 該問的時候它還在演，演完補問
     @State private var askWaiting: Bool = false
@@ -189,7 +189,7 @@ struct TodayView: View {
             } else if store.state.longAbsence(today: t) {
                 absence(h)
             } else if let log = store.state.log(on: t) {
-                // 記好、跳過之後只留這句，今天的樣子交給地瓜。窗戶打開了就連這句也收掉
+                // 記好、跳過之後只留這句，今天的樣子交給木櫃上的膠囊。窗戶打開了就連這句也收掉
                 if !(windowOpen && log.t == .done) { Sentence(trigger: h.trigger, floor: floor) }
                 // 規劃時選了犒賞：記好了就提醒去拿（多米 2026-11-26）
                 if log.t == .done, !h.reward.isEmpty { note("給自己：\(h.reward)") }
@@ -280,7 +280,7 @@ struct TodayView: View {
                 SoundPlayer.shared.ping()
             }
         }
-        // 地瓜飛過去、炸開、回來開花都播完，才讓 RootView 跳自動問的卡（03 第 3 項）
+        // 果凍滴飛過去、炸開、回來開花都播完，才讓 RootView 跳自動問的卡（03 第 3 項）
         let s = store
         DispatchQueue.main.asyncAfter(deadline: .now() + max(isReturn ? TodayView.returnAskDelay : TodayView.askDelay, HoldFX.burstDuration)) {
             // 下半那塊還在演（取名字、學會的卡）就先等，演完再問
@@ -288,7 +288,7 @@ struct TodayView: View {
         }
     }
 
-    /// 記好之後等多久才問：地瓜飛到牠嘴邊、牠彈一下閉眼（不到 0.8 秒），再讓人看一下
+    /// 記好之後等多久才問：果凍滴飛到牠嘴邊、牠彈一下閉眼（不到 0.8 秒），再讓人看一下
     private static let askDelay: TimeInterval = 1.6
     /// 回來那一節：等花慢慢開完再多看一下
     private static let returnAskDelay: TimeInterval = VineModel.bloomDelay + FeelMath.bloomSeconds + 0.8
@@ -336,60 +336,129 @@ struct Sentence: View {
     private func strong(_ t: String) -> Text { Text(t).bold().foregroundStyle(Theme.fg) }
 }
 
-/// 畢業那頁（原本叫「挖出來了」）：戴草帽的史萊姆
+/// 畢業那頁（原本叫「挖出來了」；docs/介面重新規劃-規格.md 三、7）：牠戴草帽坐在窗台場景裡，上面大標題「〇〇長大了」；
+/// 木櫃上一張紙卡三個數字、一句話、「孵下一顆蛋」。留下的基因照舊，放在標題下面
 struct DugView: View {
     @Environment(Store.self) private var store
+    @Environment(\.domyBottomInset) private var bottomInset
     var onAdd: () -> Void = {}
 
+    private static let slimeWidth: CGFloat = 160 // domy-ignore: 插畫尺寸
+    /// 窗台線以上最少、最多留多高；腳底在窗台線下面多少；窗台線到櫃面多高（跟 TodayStage 同一組數字）
+    private static let skyMin: CGFloat = 160 // domy-ignore: 插畫畫布高度
+    private static let skyMax: CGFloat = 400 // domy-ignore: 插畫畫布高度
+    private static let foot: CGFloat = 10 // domy-ignore: 插畫位置
+    private static let strip: CGFloat = 36 // domy-ignore: 插畫尺寸
+
     var body: some View {
-        SwitcherScreen(title: heading, sub: store.today.long, canShelve: false, onAdd: onAdd) {
-            if let p = store.state.justDug {
-                let slime = graduate(p)
-                VStack(spacing: Sp.s3) {
-                    if let slime {
-                        // 草帽高出位子，上面多留一截
-                        SlimeView(look: slime.look, width: DugView.slimeWidth,
-                                  moving: store.page == 1 && store.route.isEmpty)
-                            .padding(.top, DugView.slimeWidth * SlimeView.headroom)
-                            .padding(.bottom, Sp.s3)
-                    } else {
-                        PotatoView(width: 140) // domy-ignore: 插畫尺寸
-                            .padding(.vertical, Sp.s4)
-                    }
-                    Text(p.floor)
-                        .domyType(Ty.title2)
-                        .foregroundStyle(Theme.fg)
-                        .multilineTextAlignment(.center)
-                    if let slime, !slime.own.isEmpty { genes(slime) }
+        GeometryReader { geo in
+            ScrollView {
+                VStack(spacing: 0) {
+                    top
+                    Spacer(minLength: Sp.s6)
+                    scene
+                    counter
                 }
-                .frame(maxWidth: .infinity)
+                .frame(minHeight: geo.size.height)
+            }
+            .scrollIndicators(.hidden)
+        }
+        .background(Theme.wall)
+    }
+
+    /// 看著今天頁牠才動
+    private var watched: Bool { store.page == 1 && store.route.isEmpty }
+
+    /// 牆上：切換列（兩個以上才出）、大標題、留下的基因
+    private var top: some View {
+        let slime: SlimeProfile? = store.state.justDug.flatMap { graduate($0) }
+        return VStack(alignment: .leading, spacing: Sp.s2) {
+            if store.state.growing.count > 1 { HabitSwitcher(canShelve: false, onAdd: onAdd) }
+            DomyHeader(title: heading, sub: store.today.long)
+            if let slime, !slime.own.isEmpty { genes(slime) }
+        }
+        .padding(.horizontal, Sz.screenMargin)
+        .padding(.top, Theme.pageTop)
+        .frame(maxWidth: Theme.contentMaxWidth, alignment: .leading)
+        .frame(maxWidth: .infinity)
+    }
+
+    /// 窗、窗台和牠。這一塊的底正好是櫃面的上緣，下面接 counter 自己鋪的木櫃圖
+    private var scene: some View {
+        GeometryReader { geo in
+            let sky: CGFloat = max(0, geo.size.height - DugView.strip)
+            ZStack(alignment: .top) {
+                HomeScene(view: store.homeView, sky: sky, width: geo.size.width, moving: watched)
+                // 舊紀錄對不到是哪一隻就不畫，只留窗台（跟 Sheets.swift 的 PotatoSheet 同一個做法）
+                if let p = store.state.justDug, let slime = graduate(p) {
+                    figure(slime, sky: sky, width: geo.size.width)
+                }
+            }
+            .frame(width: geo.size.width, height: geo.size.height, alignment: .top)
+        }
+        .frame(minHeight: DugView.skyMin + DugView.strip, maxHeight: DugView.skyMax + DugView.strip)
+        .layoutPriority(1)
+    }
+
+    /// 牠坐在窗台上，可以捏。草帽高出位子，連帽子一起要放得進窗台線以上
+    private func figure(_ slime: SlimeProfile, sky: CGFloat, width: CGFloat) -> some View {
+        let kind = slime.look.kind
+        let shape: SlimeShape = SlimeShape.of(kind)
+        let ratio = CGFloat(shape.ratio)
+        let tall: CGFloat = max(Sz.touch, (sky + DugView.foot - Sp.s2) / (1 + SlimeView.headroom / ratio))
+        let wide: CGFloat = max(Sz.touch, min(DugView.slimeWidth, width - Sz.screenMargin * 2))
+        let w: CGFloat = SlimeView.fitted(kind, width: wide, height: tall)
+        let h: CGFloat = SlimeView.height(kind, width: w)
+        let feet = UnitPoint(x: 0.5, y: CGFloat(shape.bottom))
+        return SlimeView(look: slime.look, width: w, moving: watched)
+            .modifier(SlimeSqueeze(width: w, anchor: feet))
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("\(slime.name)，\(slime.look.stage.label)")
+            .padding(.top, max(0, sky + DugView.foot - h * CGFloat(shape.bottom)))
+    }
+
+    /// 木櫃上：三個數字一張紙卡、一句話、孵下一顆蛋
+    private var counter: some View {
+        VStack(alignment: .leading, spacing: Sp.s6) {
+            if let p = store.state.justDug {
                 DomyStatGrid(items: [
-                    DomyStat(value: "\(p.nodes)", unit: "顆", label: "吃了"),
+                    DomyStat(value: "\(p.nodes)", unit: "天", label: "做了"),
                     DomyStat(value: "\(p.ret)", unit: "次", label: "回來"),
                     DomyStat(value: "\(p.days)", unit: "天", label: "養了"),
-                ])
+                ], columns: 3)
             }
-            DomyInfoStrip(text: "時機、東西擺的位置都留著，只是不用再餵了。")
-            DomyButton("孵下一顆蛋" + (store.state.queue.first.map { "：\($0)" } ?? "")) {
+            Text("時機、東西擺的位置都留著，只是不用再記了。")
+                .domyType(Ty.subheadline)
+                .foregroundStyle(Theme.cream)
+                .fixedSize(horizontal: false, vertical: true)
+            PaperButton("孵下一顆蛋" + (store.state.queue.first.map { "：\($0)" } ?? ""), fullWidth: true) {
                 store.plantNext()
             }
         }
+        .padding(.horizontal, Sz.screenMargin)
+        .padding(.top, Sp.s6)
+        .padding(.bottom, Sp.s3 + bottomInset)
+        .frame(maxWidth: Theme.contentMaxWidth)
+        .frame(maxWidth: .infinity)
+        .background {
+            Image("Home-Front")
+                .resizable()
+                .accessibilityHidden(true)
+        }
     }
 
-    private static let slimeWidth: CGFloat = 160 // domy-ignore: 插畫尺寸
-
-    /// 大標「（名字）長大了」，沒取過名字就是角色名。舊地瓜對不到是哪一隻才寫「牠長大了」
+    /// 大標「（名字）長大了」，沒取過名字就是角色名。舊紀錄對不到是哪一隻才寫「牠長大了」
     private var heading: String {
         guard let p: Potato = store.state.justDug, let slime: SlimeProfile = graduate(p) else { return "牠長大了" }
         return "\(slime.name)長大了"
     }
 
-    /// 畢業的那隻，永遠畫牠。舊地瓜對不到習慣才是 nil，退回畫地瓜
+    /// 畢業的那隻，永遠畫牠。舊紀錄對不到習慣才是 nil
     private func graduate(_ p: Potato) -> SlimeProfile? {
         store.state.slimeProfile(p.habit ?? "", today: store.today)
     }
 
-    /// 留下的基因：排得下就一排置中，排不下才換行
+    /// 留下的基因：排得下就一排，排不下才換行
     private func genes(_ slime: SlimeProfile) -> some View {
         let spoken = "留下的基因：" + slime.own.map { "\($0.label)，\($0.why(days: slime.days))" }.joined(separator: "、")
         return ViewThatFits(in: .horizontal) {
@@ -431,7 +500,7 @@ struct LetGoEndView: View {
     }
 }
 
-/// 整頁換掉今天頁的那兩頁（挖出來了、放手兩週到了）：兩個以上習慣時頂上留切換列（1-06）
+/// 整頁換掉今天頁的那一頁（放手兩週到了；畢業頁 2026-12-23 起自己排窗台場景）：兩個以上習慣時頂上留切換列（1-06）
 struct SwitcherScreen<Content: View>: View {
     @Environment(Store.self) private var store
     var title: String
@@ -460,7 +529,7 @@ struct SwitcherScreen<Content: View>: View {
 // MARK: 切換選單
 
 /// 習慣名稱加一個向下箭頭（多米 2026-11-26；5 改法 1–3）。兩個以上習慣才出。
-/// 每列兩行：名稱＋「今天記好了／今天還沒記」，現在看的那個打勾；分隔後「加一個習慣」，最後一段紅字「收起這個習慣」
+/// 每列兩行：名稱＋「今天做了／今天還沒做」，現在看的那個打勾；分隔後「加一個習慣」，最後一段紅字「收起這個習慣」
 struct HabitSwitcher: View {
     @Environment(Store.self) private var store
     /// 剛挖出來那頁不給收起（挖出來的那個已經在竹籃）
@@ -482,7 +551,7 @@ struct HabitSwitcher: View {
                         store.switchHabit(to: h.id)
                     })) {
                         Text(h.title)
-                        Text(store.state.didLog(h.id, on: t) ? "今天餵過了" : "今天還沒餵")
+                        Text(store.state.didLog(h.id, on: t) ? "今天做了" : "今天還沒做")
                     }
                 }
             }
@@ -515,7 +584,7 @@ struct HabitSwitcher: View {
             .frame(minHeight: Sz.touch)
             .contentShape(Rectangle())
         }
-        .accessibilityLabel(waiting > 0 ? "切換習慣，還有 \(waiting) 個今天沒餵" : "切換習慣")
+        .accessibilityLabel(waiting > 0 ? "切換習慣，還有 \(waiting) 個今天沒做" : "切換習慣")
         .accessibilityValue(store.state.habit?.title ?? "")
     }
 

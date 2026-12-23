@@ -20,10 +20,10 @@ struct SlimeFamilyView: View {
                 }
             }
             nextEgg
-            // 有畢業的住在農場才有入口
+            // 有畢業的坐在大家頁的架子上才有入口
             if !store.state.slimeResidents(today: store.today).isEmpty {
-                // 農場是第 0 頁（2026-12-22 三頁重排）：收掉第二層、滑過去，不再多推一層
-                DomyButton("去農場", variant: .secondary) {
+                // 大家是第 0 頁（2026-12-22 三頁重排）：收掉第二層、滑過去，不再多推一層
+                DomyButton("去看大家", variant: .secondary) {
                     store.route = []
                     store.page = 0
                 }
@@ -75,8 +75,9 @@ private enum SlimeFamilySize {
 /// 兩張卡中間的線，對準史萊姆的正中間
 private struct SlimeFamilyLink: View {
     var body: some View {
+        // 線直接畫在牆上：線色（Theme.line）在淺色牆上幾乎看不到，用更淡的字那一階
         Rectangle()
-            .fill(Theme.fieldBorder)
+            .fill(Theme.faint)
             .frame(width: SlimeFamilySize.line, height: Sp.s6)
             .padding(.leading, Sp.s4 + (SlimeFamilySize.slime - SlimeFamilySize.line) / 2)
             .accessibilityHidden(true)
@@ -113,7 +114,8 @@ private struct SlimeFamilyCard: View {
         }
         .padding(Sp.s4)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Theme.surface, in: shape)
+        .background(Theme.paper, in: shape)
+        .environment(\.domyOnPaper, true)
         .overlay {
             if growing { shape.strokeBorder(Theme.accent, lineWidth: Sz.hairline * 2) }
         }
@@ -170,12 +172,13 @@ private struct HeirloomChip: View {
             Text(text)
                 .domyType(Ty.callout)
                 .fontWeight(on ? .semibold : .regular)
-                .foregroundStyle(on ? Theme.onAccent : Theme.fg)
+                .foregroundStyle(on ? Theme.onAccent : Theme.ink)
                 .multilineTextAlignment(.leading)
                 .padding(.horizontal, Sp.s4)
                 .padding(.vertical, Sp.s2)
                 .frame(minHeight: Sz.touch)
-                .background(on ? Theme.accent : Theme.surface, in: Capsule())
+                // 籤直接放在牆上，沒選到的用紙
+                .background(on ? Theme.accent : Theme.paper, in: Capsule())
                 .contentShape(Capsule())
         }
         .buttonStyle(DomyPressStyle())
