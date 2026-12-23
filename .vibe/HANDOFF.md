@@ -2,17 +2,17 @@
 
 > ## ⏭️ 2026-12-23 最新：「帶東西出門」畫面寫完，在 `work/trip-1223`（從 `work/buyout-1223` 開，都沒併 main）
 >
-> **已推、已編過。** 第一輪 run 51237128537 編譯過、23 張新截圖看過，只有兩個測試失敗：出遠門時按復原會閃退（`Store.strike` 在改 state 的閉包裡讀 `today`），已修在 4094c2b。重跑 run 51247884251，結果看那裡。底層 buyout＋fling 的 run 51225679506 全綠。
+> **做完了。** run 51253364710（5f8ea82，含改名「習慣史萊姆」）全綠，503 個測試 0 失敗，截圖看過。
+> TestFlight 1.0（26）由「Game ref 玩法與 MCP」對話從 `release/1.0-26`（5f8ea82）上傳，run 51260395613，結果看那裡。
+> 之後 `work/trip-1223` 又併了支援對話草稿（5ba55e1），沒進 26，留給 27；合起來的版本在 run 51260410226 驗。
 >
 > - 規格 `docs/史萊姆-帶東西出門-規格.md`，節奏試算 `node tools/slime/trip-sim.mjs`。
 > - 規則 `Shuji/Core/Trip.swift`、測試 `ShujiTests/TripTests.swift`。圖 `Shuji/Assets.xcassets/Trip/`。
 > - 畫面 `Shuji/Views/TripViews.swift`（窗台上的東西、牌子、氣球位置、坐氣球、選地方、挑便當、遠門明信片），接在 `TodayStage.swift` 的「出遠門」段、`HomeScene.swift`（窗外的東西與氣球）、`Postcards.swift`。
 > - 位置試排 `.uiux/帶東西出門-2026-12-23/畫面位置試排.jpg`（照程式的算式拼的，不是截圖）。
 > - 截圖總表在 `.uiux/帶東西出門-2026-12-23/截圖-*.jpg`（第一輪的；`Trip-Packed` 的葉子位子之後修了，沒提交）。
-> - 接著做：
->   1. 看 run 51247884251。紅的就修再跑；綠了只要再看 `Trip-Packed`（貝殼放進便當後葉子要留在左邊）。
->   2. 綠了用 SendMessage 回「Game ref 玩法與 MCP」（local_0328c633-238a-48ac-86ed-7556cd168964）「可以出」，附 run 與 commit。TestFlight 1.0（26）由它上傳，這邊不要按。
->   3. 真機看：氣球點不點得到、坐氣球那段順不順、牠兩天不在家空不空（太空就把 `TripRule.lunches` 改 1）。
+> - 等多米真機：氣球點不點得到、坐氣球那段順不順、牠兩天不在家空不空（太空就把 `TripRule.lunches` 改 1）、小工具與 AI 同意頁的新名字。明信片 24 句等他親自看過。
+> - 27 出之前先問，要先看 run 51260410226 是不是綠的。
 > - 我自己定的小事：牠不在家時剛好學會動作，那張卡不出（卡上「牠會的」照樣有）；選了地方可以再點氣球改，或按「今天先不去」；便當沒挑完，自動問的卡先等。
 > - 坑：`state.xxx.removeAll { … }` 的閉包裡不能讀 `today` 或 `state`，會閃退，先存成 let。
 
