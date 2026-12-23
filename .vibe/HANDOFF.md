@@ -3,7 +3,7 @@
 > 2026-12-23：多米玩過網頁粗版說「爽，寫進 app」。「彈出窗外」寫進 app，在 `work/fling-1223`（從 `work/slime-home-1222` 開），沒併 main、沒出 TestFlight（下一版 26，出版先問）。
 >
 > - 規則與算式：`Shuji/Core/Fling.swift`（拉力、整段飛行、出門紀錄 `Outing`、明信片）、`Shuji/Core/HomeSpots.swift`（十扇窗五十個落腳處與句子，**編號進存檔，不准改不准刪**）。
-> - 畫面：`Shuji/Views/Fling.swift`（虛線、飛）、`Shuji/Views/Postcards.swift`（明信片、農場那段、全部明信片頁）、`HomeWindow`（在 HomeScene.swift，窗戶打開的幾何）、`TodayStage` 的「彈出窗外」段。
+> - 畫面：`Shuji/Views/FlingView.swift`（虛線、飛）、`Shuji/Views/Postcards.swift`（明信片、農場那段、全部明信片頁）、`HomeWindow`（在 HomeScene.swift，窗戶打開的幾何）、`TodayStage` 的「彈出窗外」段。
 > - 手勢掛在 `SlimeSqueeze` 的 `onPull`／`onFling`，可以彈的時候長按改 0.06 秒。壓扁與按住的感覺截圖拍不到，要真機。
 > - 規矩：一天一次、沒餵不能彈、不彈也沒事；復原今天那一顆會一起收回出門紀錄；同一個地方第二次去不給卡，隔天講另一句。
 > - 粗版在 `.uiux/彈出窗外-粗版-2026-12-22/`，線上 https://claude.ai/artifact/76iZs4Wbjy4sHM4UjKb31d ，研究報告 `docs/玩法研究-GamRef-2026-12-22.md`。四問間隔 6 天改 4 天，多米還沒點頭，沒動。
