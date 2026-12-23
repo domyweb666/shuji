@@ -23,7 +23,7 @@
 > - 程式：付費頁 `Shuji/Views/PaywallSheet.swift`（承諾句在 `FullPromise`）、挑風景 `HomeViewPicker.swift`、`Shuji/AI/Purchases.swift`、伺服器次數 `server/src/limits.ts`、驗交易 `server/src/storekit.ts`。伺服器測試 145 個全過。
 > - 雲端看 run 51225679506（423b3d0，含另一個對話的四問改 4 天；前兩輪沒排到 Mac 就取消了），全綠，截圖看過：`Paywall`、`Paywall-AI`、`Home-Views` 三組和 `Settings-General`。
 > - 彈出窗外原本編不過（兩個檔都叫 Fling.swift），畫面那個改名 `FlingView.swift`。
-> - 付費頁六句承諾多米確認照用；AI 同意頁那句也換好了（多米選的字）。等多米：App Store Connect 建 `org.domyweb.shuji.full` 定 NT$290。窗景定了：薯記不動，捏捏史萊姆改賣薯記沒有的新窗景。
+> - 付費頁六句承諾多米確認照用；AI 同意頁那句也換好了（多米選的字）。等多米：App Store Connect 建 `org.domyweb.shuji.full` 定 NT$290。窗景定了：照現在這樣，捏捏史萊姆不會上架，不用顧慮。
 > - 上架前查：伺服器 `allowSandbox` 預設收沙盒交易，TestFlight 的假購買也算完整版。
 > - 還沒做：農場裡畢業後那行小字，等 `work/farm-1223` 定了再加。
 
