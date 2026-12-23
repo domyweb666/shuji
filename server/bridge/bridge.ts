@@ -1,4 +1,4 @@
-// 電腦轉接：iPhone 上的薯記把 AI 任務送到這台電腦，這裡組好提示、交給你登入的 claude CLI，檢查完再回給手機。
+// 電腦轉接：iPhone 上的習慣史萊姆把 AI 任務送到這台電腦，這裡組好提示、交給你登入的 claude CLI，檢查完再回給手機。
 // 組提示、檢查輸出、回傳的 body 都跟正式伺服器（src/）同一份程式，app 只要一套解碼。
 // 擋的東西照蘿蔔旅行的 ios/tools/claude-bridge：隨機密碼、一次一句、逾時、環境變數白名單、半形 @ 換全形、空資料夾。
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process';

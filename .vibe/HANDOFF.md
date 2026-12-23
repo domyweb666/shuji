@@ -1,5 +1,43 @@
 # Handoff：習慣地瓜，今天頁換成牠的家（窗台），從捏捏史萊姆搬來
 
+> ## ⏭️ 2026-12-23 最新：「帶東西出門」畫面寫完，在 `work/trip-1223`（從 `work/buyout-1223` 開，都沒併 main）
+>
+> **已推、已編過。** 第一輪 run 51237128537 編譯過、23 張新截圖看過，只有兩個測試失敗：出遠門時按復原會閃退（`Store.strike` 在改 state 的閉包裡讀 `today`），已修在 4094c2b。重跑 run 51247884251，結果看那裡。底層 buyout＋fling 的 run 51225679506 全綠。
+>
+> - 規格 `docs/史萊姆-帶東西出門-規格.md`，節奏試算 `node tools/slime/trip-sim.mjs`。
+> - 規則 `Shuji/Core/Trip.swift`、測試 `ShujiTests/TripTests.swift`。圖 `Shuji/Assets.xcassets/Trip/`。
+> - 畫面 `Shuji/Views/TripViews.swift`（窗台上的東西、牌子、氣球位置、坐氣球、選地方、挑便當、遠門明信片），接在 `TodayStage.swift` 的「出遠門」段、`HomeScene.swift`（窗外的東西與氣球）、`Postcards.swift`。
+> - 位置試排 `.uiux/帶東西出門-2026-12-23/畫面位置試排.jpg`（照程式的算式拼的，不是截圖）。
+> - 截圖總表在 `.uiux/帶東西出門-2026-12-23/截圖-*.jpg`（第一輪的；`Trip-Packed` 的葉子位子之後修了，沒提交）。
+> - 接著做：
+>   1. 看 run 51247884251。紅的就修再跑；綠了只要再看 `Trip-Packed`（貝殼放進便當後葉子要留在左邊）。
+>   2. 綠了用 SendMessage 回「Game ref 玩法與 MCP」（local_0328c633-238a-48ac-86ed-7556cd168964）「可以出」，附 run 與 commit。TestFlight 1.0（26）由它上傳，這邊不要按。
+>   3. 真機看：氣球點不點得到、坐氣球那段順不順、牠兩天不在家空不空（太空就把 `TripRule.lunches` 改 1）。
+> - 我自己定的小事：牠不在家時剛好學會動作，那張卡不出（卡上「牠會的」照樣有）；選了地方可以再點氣球改，或按「今天先不去」；便當沒挑完，自動問的卡先等。
+> - 坑：`state.xxx.removeAll { … }` 的閉包裡不能讀 `today` 或 `state`，會閃退，先存成 let。
+
+> 2026-12-23 **app 改名「習慣史萊姆」**（多米定，不叫薯記了：名字要聯想到培養習慣）。程式、小工具、測試、AI 知識包都改了；鎖定畫面一行的小工具太窄，只留狀態不放名字。識別字 `org.domyweb.shuji`、內購編號、資料夾、repo 名、`docs/` 舊文件不改。副標草案「每天做一件小事，餵牠一顆地瓜」。等多米：App Store Connect 改名稱。
+
+> 2026-12-23 多米點頭改規則：四問間隔 6 天改 4 天（`Logic.swift` 的 `ReviewRule.gap`）、跳得快 77 天改 70 天。已推 `work/buyout-1223`（423b3d0），還沒編譯出結果。副作用：27% 的史萊姆沒到成體就畢業（週末不做的人 51%），成體 45 顆要不要往下調等多米決定。下面寫「四問間隔還沒點頭」的那句作廢。
+
+> 2026-12-23 收費改成單一買斷（多米選的），在 `work/buyout-1223`（從 `work/fling-1223` 開，含彈出窗外）。沒併 main、沒出 TestFlight、伺服器沒部署。
+>
+> - 規格：`docs/完整版買斷-規格.md`。NT$290 一次買斷，拿掉點數，不訂閱。免費 2 隻、送 2 次 AI 規劃、小工具免費；完整版 5 隻、自己挑窗外風景、季稽核。
+> - 程式：付費頁 `Shuji/Views/PaywallSheet.swift`（承諾句在 `FullPromise`）、挑風景 `HomeViewPicker.swift`、`Shuji/AI/Purchases.swift`、伺服器次數 `server/src/limits.ts`、驗交易 `server/src/storekit.ts`。伺服器測試 145 個全過。
+> - 雲端看 run 51225679506（423b3d0，含另一個對話的四問改 4 天；前兩輪沒排到 Mac 就取消了），全綠，截圖看過：`Paywall`、`Paywall-AI`、`Home-Views` 三組和 `Settings-General`。
+> - 彈出窗外原本編不過（兩個檔都叫 Fling.swift），畫面那個改名 `FlingView.swift`。
+> - 付費頁六句承諾多米確認照用；AI 同意頁那句也換好了（多米選的字）。等多米：App Store Connect 建 `org.domyweb.shuji.full` 定 NT$290。窗景定了：照現在這樣，捏捏史萊姆不會上架，不用顧慮。
+> - 上架前查：伺服器 `allowSandbox` 預設收沙盒交易，TestFlight 的假購買也算完整版。
+> - 還沒做：農場裡畢業後那行小字，等 `work/farm-1223` 定了再加。
+
+> 2026-12-23：多米玩過網頁粗版說「爽，寫進 app」。「彈出窗外」寫進 app，在 `work/fling-1223`（從 `work/slime-home-1222` 開），沒併 main、沒出 TestFlight（下一版 26，出版先問）。
+>
+> - 規則與算式：`Shuji/Core/Fling.swift`（拉力、整段飛行、出門紀錄 `Outing`、明信片）、`Shuji/Core/HomeSpots.swift`（十扇窗五十個落腳處與句子，**編號進存檔，不准改不准刪**）。
+> - 畫面：`Shuji/Views/FlingView.swift`（虛線、飛）、`Shuji/Views/Postcards.swift`（明信片、農場那段、全部明信片頁）、`HomeWindow`（在 HomeScene.swift，窗戶打開的幾何）、`TodayStage` 的「彈出窗外」段。
+> - 手勢掛在 `SlimeSqueeze` 的 `onPull`／`onFling`，可以彈的時候長按改 0.06 秒。壓扁與按住的感覺截圖拍不到，要真機。
+> - 規矩：一天一次、沒餵不能彈、不彈也沒事；復原今天那一顆會一起收回出門紀錄；同一個地方第二次去不給卡，隔天講另一句。
+> - 粗版在 `.uiux/彈出窗外-粗版-2026-12-22/`，線上 https://claude.ai/artifact/76iZs4Wbjy4sHM4UjKb31d ，研究報告 `docs/玩法研究-GamRef-2026-12-22.md`。四問間隔 6 天改 4 天，多米還沒點頭，沒動。
+
 > 更新時間：2026-12-22 下午。repo `E:\習慣地瓜\shuji`，現在分支 `work/slime-home-1222`（從 `work/slime-main-1222` 開），都沒併 main。
 > 上一份：`.vibe/handoff/archive/2026-12-22-before-home.md`。
 > 這一段最新，下面是舊的，兩邊不一樣以這段為準。

@@ -160,9 +160,9 @@ final class LogicTests: XCTestCase {
         d.settings.reviewDay = 6
         d.setWeekly([])
         XCTAssertTrue(d.needReview(today: T))
-        d.setWeekly([WeeklyReview(date: T.adding(-6), scores: [4, 4, 4, 4])])
+        d.setWeekly([WeeklyReview(date: T.adding(-4), scores: [4, 4, 4, 4])])
         XCTAssertTrue(d.needReview(today: T))
-        d.setWeekly([WeeklyReview(date: T.adding(-5), scores: [4, 4, 4, 4])])
+        d.setWeekly([WeeklyReview(date: T.adding(-3), scores: [4, 4, 4, 4])])
         XCTAssertFalse(d.needReview(today: T))
         d.settings.reviewDay = 5
         d.setWeekly([])
@@ -181,10 +181,10 @@ final class LogicTests: XCTestCase {
         XCTAssertEqual(d.lastReviewDay(today: T.adding(4)), T)
         XCTAssertEqual(d.lastReviewDay(today: T.adding(7)), T.adding(7))
 
-        d.setWeekly([WeeklyReview(date: T.adding(-6), scores: [4, 4, 4, 4])])
+        d.setWeekly([WeeklyReview(date: T.adding(-4), scores: [4, 4, 4, 4])])
         XCTAssertTrue(d.reviewPending(today: T), "回顧日當天的判斷跟 needReview 相同")
         XCTAssertEqual(d.reviewPending(today: T), d.needReview(today: T))
-        d.setWeekly([WeeklyReview(date: T.adding(-5), scores: [4, 4, 4, 4])])
+        d.setWeekly([WeeklyReview(date: T.adding(-3), scores: [4, 4, 4, 4])])
         XCTAssertFalse(d.reviewPending(today: T))
         XCTAssertEqual(d.reviewPending(today: T), d.needReview(today: T))
 
@@ -193,6 +193,24 @@ final class LogicTests: XCTestCase {
 
         d.habit = nil
         XCTAssertFalse(d.reviewPending(today: T))
+    }
+
+    /// 回顧日固定不做的人（週末不做、星期日回顧）：每週晚兩天才答，還是要每週問到、每週只問一次
+    func testLateReviewIsStillAskedEveryWeek() {
+        for late in 0...3 {
+            var d = demo
+            d.settings.reviewDay = 6   // T 是星期六
+            d.setWeekly([])
+            var asked: [DayKey] = []
+            for i in 0..<42 {
+                let day = T.adding(i)
+                guard i % 7 >= late, d.reviewPending(today: day) else { continue }
+                asked.append(day)
+                d.setWeekly(asked.map { WeeklyReview(date: $0, scores: [5, 5, 5, 5]) })
+                XCTAssertTrue(d.reviewedThisWeek(today: day))
+            }
+            XCTAssertEqual(asked, (0..<6).map { T.adding($0 * 7 + late) }, "晚 \(late) 天答")
+        }
     }
 
     /// 四問與長好了嗎：打開 app 自動問（AutoAsk）
@@ -438,7 +456,7 @@ final class StoreTests: XCTestCase {
         let s = makeStore(backupDir: dir)
         s.state = AppState.demo(today: T)
         s.dig()
-        let url = dir.appendingPathComponent("薯記備份-畢業-2026-11-07.json")
+        let url = dir.appendingPathComponent("習慣史萊姆備份-畢業-2026-11-07.json")
         XCTAssertTrue(FileManager.default.fileExists(atPath: url.path))
         let saved = try JSONDecoder().decode(AppState.self, from: Data(contentsOf: url))
         XCTAssertEqual(saved.logs.count, 38, "備份是挖之前的狀態")
@@ -612,7 +630,7 @@ final class StoreTests: XCTestCase {
 
     func testShortcutReplies() {
         let s = makeStore()
-        XCTAssertEqual(s.shortcutLog(), "還沒開始養。先打開薯記養一個。")
+        XCTAssertEqual(s.shortcutLog(), "還沒開始養。先打開習慣史萊姆養一個。")
         s.plant(floor: "打開檔案寫一句", trigger: "起床喝完第一杯水")
         XCTAssertEqual(s.shortcutLog(), "餵好了。打開檔案寫一句，第 1 顆。")
         XCTAssertEqual(s.state.log(on: T)?.t, .done)

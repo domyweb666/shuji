@@ -202,7 +202,7 @@ export type TaskOutput<T extends TaskId> = z.infer<(typeof OUTPUTS)[T]>;
 
 // ---------- 模型、知識包、次數上限 ----------
 
-export type Window = 'day' | 'week' | 'quarter' | 'habit';
+export type Window = 'day' | 'week' | 'month' | 'quarter' | 'habit';
 
 export interface TaskSpec {
   id: TaskId;
@@ -211,7 +211,7 @@ export interface TaskSpec {
   effort: 'low' | 'medium';
   maxTokens: number;
   pack: keyof typeof PACKS;
-  /** 付費功能：伺服器只擋次數，付費由 app 用 StoreKit 判斷 */
+  /** 只給完整版用：伺服器驗 full_jws，沒過就回 402 needs_full */
   paid: boolean;
   quota: { limit: number; window: Window };
 }

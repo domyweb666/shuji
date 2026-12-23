@@ -393,7 +393,7 @@ extension AppState {
         var last = weekly.last?.date
         var d = max(t.adding(1), l.planted.adding(7))
         for _ in 0..<60 {
-            let due = last.map { DayKey.days(from: $0, to: lastReviewDay(today: d)) >= 6 } ?? true
+            let due = last.map { DayKey.days(from: $0, to: lastReviewDay(today: d)) >= ReviewRule.gap } ?? true
             if due {
                 count += 1
                 last = d

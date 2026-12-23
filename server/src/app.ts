@@ -1,19 +1,19 @@
 import { AttestError, b64, verifyAssertion, verifyAttestation, type AttestEnv, type RegisteredKey } from './attest/appattest';
 import { referralFor, review } from './checks';
-import { CREDIT_PRODUCTS, FREE_CREDITS, StoreKitError, costOf, isAccount, verifyTransaction } from './credits';
+import { FOREVER, FREE_CALLS_PER_MONTH, FREE_PLANS, FULL_CALLS_PER_MONTH, FULL_PLANS_PER_MONTH, isAccount, isPlanStart } from './limits';
 import type { ModelCaller } from './model';
 import type { Storage } from './storage';
+import { FULL_PRODUCT, MAX_JWS, StoreKitError, verifyTransaction } from './storekit';
 import { INPUTS, TASKS, isTaskId, type TaskId, type Window } from './tasks';
 
 // 中繼伺服器的請求處理，不依賴 Cloudflare，測試直接呼叫。
 //
 // POST /v1/attest/challenge   → { challenge }                         發一次性挑戰（五分鐘）
 // POST /v1/attest/register    { keyId, attestation, challenge }        驗 App Attest，存公鑰
-// POST /v1/task/{1-9}         { ts, habit_id?, account?, input }       header 帶 x-shuji-key、x-shuji-assertion
+// POST /v1/task/{1-9}         { ts, habit_id?, account?, full_jws?, input }  header 帶 x-shuji-key、x-shuji-assertion
 //                                                                      （assertion 簽的是整個 body 的原始位元組）
-// POST /v1/credits/balance    { ts, account }                          → { balance }（第一次看到的帳號送 20 點）
-// POST /v1/credits/redeem     { ts, account, jws }                     驗 StoreKit 交易，加點 → { balance, added }
-// 有 account 的任務請求會扣點（credits.ts 的 costOf），回應多一個 credits：扣完剩幾點；不夠回 402 no_credits
+// full_jws 是完整版那筆交易的 jwsRepresentation，每次都驗；沒帶或驗不過就當免費，不擋
+// 要完整版才能用的回 402 needs_full；次數用完回 429 rate_limited
 // 回應一律 JSON：{ ok: true, task, result, referral? } 或 { ok: false, error, message }
 
 export interface Config {
@@ -35,6 +35,14 @@ export interface Config {
   requireAccount?: boolean;
 }
 
+/** 一關次數上限 */
+interface Gate {
+  bucket: string;
+  expiresAt: number;
+  limit: number;
+  blocked: () => Response;
+}
+
 export interface Deps {
   storage: Storage;
   caller: ModelCaller;
@@ -48,6 +56,7 @@ const TS_SKEW = 5 * 60;
 
 const WINDOW_LIMIT_MSG: Record<Window, string> = {
   day: '今天用完了，明天再來。你先自己填就好。',
+  month: '這個月用得差不多了，下個月一號再來。先自己填也可以。',
   week: '這週用完了，下週再來。你先自己改就好。',
   habit: '這個習慣的週回顧建議用完了。',
   quarter: '這一季的稽核用完了。',
@@ -83,6 +92,8 @@ export function windowKey(w: Window, now: Date, habitId?: string): { key: string
         expiresAt: midnightUtc(monday.getUTCFullYear(), monday.getUTCMonth(), monday.getUTCDate() + 7),
       };
     }
+    case 'month':
+      return { key: `${y}-${m + 1}`, expiresAt: midnightUtc(y, m + 1, 1) };
     case 'quarter': {
       const q = Math.floor(m / 3);
       return { key: `${y}Q${q + 1}`, expiresAt: midnightUtc(y, q * 3 + 3, 1) };
@@ -98,9 +109,9 @@ function randomChallenge(): string {
   return b64.encode(b).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
-async function readBody(req: Request): Promise<Uint8Array | null> {
+async function readBody(req: Request, max = MAX_BODY): Promise<Uint8Array | null> {
   const buf = new Uint8Array(await req.arrayBuffer());
-  return buf.length > MAX_BODY ? null : buf;
+  return buf.length > max ? null : buf;
 }
 
 function parseJson(bytes: Uint8Array): any {
@@ -112,7 +123,8 @@ function parseJson(bytes: Uint8Array): any {
 }
 
 export const BAD_OUTPUT_MSG = '現在想不出來，你先自己填，等一下再試。';
-export const NO_CREDITS_MSG = '點數用完了。可以買一包點數，或連電腦的 Claude 免費用。';
+export const PLANS_USED_MSG = '送的兩次用完了。你可以自己填，或看看完整版。';
+export const FULL_ONLY_MSG = '這個要完整版才能用。';
 
 export type Answer = { ok: true; body: Record<string, unknown> } | { ok: false; problems: string[] };
 
@@ -213,13 +225,38 @@ export function createApp(deps: Deps) {
     return { device: keyId };
   }
 
+  /** 驗完整版的交易，回傳用來記次數的交易編號。沒帶、驗不過、別的商品都回 null，當免費 */
+  async function fullOwner(jws: unknown, n: Date): Promise<string | null> {
+    if (jws === undefined || jws === null) return null;
+    // 只記原因，不記 jws 內容
+    const reject = (reason: string) => {
+      log({ ev: 'full_reject', reason });
+      return null;
+    };
+    if (typeof jws !== 'string' || jws.length > MAX_JWS) return reject('格式不對或太長');
+    try {
+      const t = await verifyTransaction(jws, {
+        bundleId: config.bundleId ?? config.appId.replace(/^[A-Z0-9]+\./, ''),
+        now: n,
+        rootPem: config.storeKitRootPem,
+        allowSandbox: config.allowSandbox ?? true,
+      });
+      return t.productId === FULL_PRODUCT ? t.originalTransactionId : reject('不是完整版的商品');
+    } catch (e) {
+      return reject(e instanceof StoreKitError ? e.message : '交易讀不出來');
+    }
+  }
+
   async function task(req: Request, id: TaskId): Promise<Response> {
-    const bytes = await readBody(req);
+    const bytes = await readBody(req, MAX_BODY + MAX_JWS);
     if (!bytes) return fail(413, 'bad_request', '內容太長了。');
     const who = await authenticate(req, bytes);
     if (who instanceof Response) return who;
 
     const body = parseJson(bytes);
+    // 交易簽章很長，另外給它空間；其他內容照原本的上限
+    const jwsLength = typeof body?.full_jws === 'string' ? body.full_jws.length : 0;
+    if (bytes.length - jwsLength > MAX_BODY) return fail(413, 'bad_request', '內容太長了。');
     const n = now();
     if (!body || typeof body.ts !== 'number' || Math.abs(n.getTime() / 1000 - body.ts) > TS_SKEW) {
       return fail(400, 'bad_request', '手機的時間跟伺服器差太多。');
@@ -230,87 +267,49 @@ export function createApp(deps: Deps) {
     const account = isAccount(body.account) ? body.account : undefined;
     if (!account && config.requireAccount) return fail(400, 'bad_request', '請更新 app。');
 
-    // 次數：全站先擋，再擋這台裝置
     const spec = TASKS[id];
-    const day = windowKey('day', n);
-    if ((await storage.incr(`global:${day.key}`, day.expiresAt, n.getTime())) > config.globalDailyCap) {
-      return fail(503, 'unavailable', '現在想不出來，你先自己填，等一下再試。');
-    }
-    const w = windowKey(spec.quota.window, n, habitId);
-    const bucket = `t${id}:${who.device}:${w.key}`;
-    if ((await storage.incr(bucket, w.expiresAt, n.getTime())) > spec.quota.limit) {
-      await storage.decr(`global:${day.key}`);
-      return fail(429, 'rate_limited', WINDOW_LIMIT_MSG[spec.quota.window]);
-    }
+    const full = await fullOwner(body.full_jws, n);
+    if (spec.paid && !full) return fail(402, 'needs_full', FULL_ONLY_MSG);
 
-    // 點數：先扣，模型沒產出東西就退回
-    const cost = account ? costOf(id, parsed.data) : 0;
-    if (account) {
-      await storage.balance(account, FREE_CREDITS, n.getTime());
-      if (cost > 0 && !(await storage.spend(account, cost))) {
-        await storage.decr(bucket);
-        await storage.decr(`global:${day.key}`);
-        return json(402, { ok: false, error: 'no_credits', message: NO_CREDITS_MSG, credits: await storage.balance(account, FREE_CREDITS, n.getTime()) });
+    // 次數：全站、這台裝置的這個任務、規劃、每月總數，照順序一關一關加
+    const day = windowKey('day', n);
+    const month = windowKey('month', n);
+    const w = windowKey(spec.quota.window, n, habitId);
+    // 完整版記在那筆交易（拿去多支手機用也共用），免費的記在帳號，沒帳號就記在裝置
+    const owner = full ? `full:${full}` : account ? `acct:${account}` : `device:${who.device}`;
+    const monthlyBlocked = () => fail(429, 'rate_limited', WINDOW_LIMIT_MSG.month);
+    const gates: Gate[] = [
+      { bucket: `global:${day.key}`, expiresAt: day.expiresAt, limit: config.globalDailyCap, blocked: () => fail(503, 'unavailable', BAD_OUTPUT_MSG) },
+      { bucket: `t${id}:${who.device}:${w.key}`, expiresAt: w.expiresAt, limit: spec.quota.limit, blocked: () => fail(429, 'rate_limited', WINDOW_LIMIT_MSG[spec.quota.window]) },
+    ];
+    if (isPlanStart(id, parsed.data)) {
+      gates.push(
+        full
+          ? { bucket: `plan:${owner}:${month.key}`, expiresAt: month.expiresAt, limit: FULL_PLANS_PER_MONTH, blocked: monthlyBlocked }
+          : { bucket: `plan:${owner}:life`, expiresAt: FOREVER, limit: FREE_PLANS, blocked: () => fail(402, 'needs_full', PLANS_USED_MSG) },
+      );
+    }
+    gates.push({ bucket: `all:${owner}:${month.key}`, expiresAt: month.expiresAt, limit: full ? FULL_CALLS_PER_MONTH : FREE_CALLS_PER_MONTH, blocked: monthlyBlocked });
+
+    // 擋下的那一關剛剛也加了一次，一起退
+    const counted: string[] = [];
+    const refund = async () => {
+      for (const bucket of counted) await storage.decr(bucket);
+    };
+    for (const g of gates) {
+      const count = await storage.incr(g.bucket, g.expiresAt, n.getTime());
+      counted.push(g.bucket);
+      if (count > g.limit) {
+        await refund();
+        return g.blocked();
       }
     }
 
     const a = await askModel(deps.caller, id, parsed.data, log);
-    if (a.ok) {
-      if (!account) return json(200, a.body);
-      return json(200, { ...a.body, credits: await storage.balance(account, FREE_CREDITS, n.getTime()) });
-    }
-    if (account && cost > 0) await storage.credit(account, cost);
-    await storage.decr(bucket);
-    await storage.decr(`global:${day.key}`);
+    if (a.ok) return json(200, a.body);
+    await refund();
     log({ ev: 'bad_output', task: id, problems: a.problems });
     return fail(502, 'bad_output', BAD_OUTPUT_MSG);
-  }
-
-  /** 點數的兩個請求共用：驗裝置、時間、帳號 */
-  async function creditsRequest(req: Request): Promise<{ body: any; account: string } | Response> {
-    const bytes = await readBody(req);
-    if (!bytes) return fail(413, 'bad_request', '內容太長了。');
-    const who = await authenticate(req, bytes);
-    if (who instanceof Response) return who;
-    const body = parseJson(bytes);
-    if (!body || typeof body.ts !== 'number' || Math.abs(now().getTime() / 1000 - body.ts) > TS_SKEW) {
-      return fail(400, 'bad_request', '手機的時間跟伺服器差太多。');
-    }
-    if (!isAccount(body.account)) return fail(400, 'bad_request', '缺少帳號。');
-    return { body, account: body.account };
-  }
-
-  async function balance(req: Request): Promise<Response> {
-    const r = await creditsRequest(req);
-    if (r instanceof Response) return r;
-    return json(200, { ok: true, balance: await storage.balance(r.account, FREE_CREDITS, now().getTime()) });
-  }
-
-  async function redeem(req: Request): Promise<Response> {
-    const r = await creditsRequest(req);
-    if (r instanceof Response) return r;
-    if (typeof r.body.jws !== 'string' || r.body.jws.length > 6000) return fail(400, 'bad_request', '缺少交易。');
-    const n = now();
-    let t;
-    try {
-      t = await verifyTransaction(r.body.jws, {
-        bundleId: config.bundleId ?? config.appId.replace(/^[A-Z0-9]+\./, ''),
-        now: n,
-        rootPem: config.storeKitRootPem,
-        allowSandbox: config.allowSandbox ?? true,
-      });
-    } catch (e) {
-      log({ ev: 'redeem_fail', reason: (e as Error).message });
-      return fail(400, 'bad_transaction', e instanceof StoreKitError ? '這筆購買驗證不過，等一下再試，或從設定恢復購買。' : '這筆購買驗證不過。');
-    }
-    const add = CREDIT_PRODUCTS[t.productId];
-    if (!add) return fail(400, 'bad_transaction', '這不是點數商品。');
-    await storage.balance(r.account, FREE_CREDITS, n.getTime());
-    // 同一筆交易只加一次：app 重送（沒收到回應又送一次）時回現在的點數，不重複加
-    const fresh = await storage.markRedeemed(t.transactionId, r.account, t.productId, n.getTime());
-    if (fresh) await storage.credit(r.account, add);
-    log({ ev: 'redeem', product: t.productId, env: t.environment, fresh });
-    return json(200, { ok: true, balance: await storage.balance(r.account, FREE_CREDITS, n.getTime()), added: fresh ? add : 0 });
   }
 
   return async function handle(req: Request): Promise<Response> {
@@ -319,8 +318,6 @@ export function createApp(deps: Deps) {
     if (req.method !== 'POST') return fail(405, 'bad_request', '只收 POST。');
     if (url.pathname === '/v1/attest/challenge') return challenge(req);
     if (url.pathname === '/v1/attest/register') return register(req);
-    if (url.pathname === '/v1/credits/balance') return balance(req);
-    if (url.pathname === '/v1/credits/redeem') return redeem(req);
     const m = url.pathname.match(/^\/v1\/task\/(\d)$/);
     if (m && isTaskId(Number(m[1]))) return task(req, Number(m[1]) as TaskId);
     return fail(404, 'bad_request', '沒有這個路徑。');

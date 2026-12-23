@@ -1,12 +1,17 @@
+import { verifyTransaction } from '../src/storekit';
 import { describe, expect, it } from 'vitest';
 import { createApp, windowKey, type Config } from '../src/app';
 import type { ModelCaller, ModelResult } from '../src/model';
 import { MemoryStorage } from '../src/storage';
 import { FakeApple, FakeStoreKit } from './fakeApple';
-import { costOf } from '../src/credits';
+import { isPlanStart } from '../src/limits';
 
 const APP = 'ABCDE12345.org.domyweb.shuji';
 const apple = new FakeApple();
+const kit = new FakeStoreKit();
+const FULL = 'org.domyweb.shuji.full';
+const tx = (over: Record<string, unknown> = {}) =>
+  kit.jws({ bundleId: 'org.domyweb.shuji', productId: FULL, transactionId: '2000000123', originalTransactionId: '2000000100', environment: 'Sandbox', ...over });
 const NOW = new Date('2026-11-08T06:00:00Z'); // 台灣 14:00，週日
 
 const good1 = {
@@ -30,16 +35,17 @@ function setup(outputs: unknown[] = [good1], configOver: Partial<Config> = {}) {
     return { parsed: out as any, stopReason: 'end_turn', usage: { input: 1, output: 1, cacheRead: 0, cacheWrite: 0 } } satisfies ModelResult<any>;
   };
   const logs: Record<string, unknown>[] = [];
+  const clock = { now: NOW };
   const app = createApp({
     storage,
     caller,
-    config: { appId: APP, allowEnvs: ['development', 'production'], globalDailyCap: 1000, rootPem: apple.rootPem, ...configOver },
-    now: () => NOW,
+    config: { appId: APP, allowEnvs: ['development', 'production'], globalDailyCap: 1000, rootPem: apple.rootPem, storeKitRootPem: kit.rootPem, ...configOver },
+    now: () => clock.now,
     log: (e) => logs.push(e),
   });
   const post = (path: string, body: unknown, headers: Record<string, string> = {}) =>
     app(new Request(`https://x${path}`, { method: 'POST', body: typeof body === 'string' ? body : JSON.stringify(body), headers }));
-  return { storage, app, post, calls, logs };
+  return { storage, app, post, calls, logs, clock };
 }
 
 async function registeredDevice(s: ReturnType<typeof setup>) {
@@ -48,7 +54,7 @@ async function registeredDevice(s: ReturnType<typeof setup>) {
   const r = await s.post('/v1/attest/register', { keyId: d.keyId, attestation: d.attest(ch.challenge), challenge: ch.challenge });
   expect(r.status).toBe(200);
   const send = (task: number, input: unknown, extra: Record<string, unknown> = {}) => {
-    const body = JSON.stringify({ ts: NOW.getTime() / 1000, input, ...extra });
+    const body = JSON.stringify({ ts: s.clock.now.getTime() / 1000, input, ...extra });
     const bytes = new TextEncoder().encode(body);
     return s.post(`/v1/task/${task}`, body, { 'x-shuji-key': d.keyId, 'x-shuji-assertion': d.assert(bytes) });
   };
@@ -185,9 +191,10 @@ describe('任務請求', () => {
     const s = setup([out5]);
     const { send } = await registeredDevice(s);
     const input = { trigger: 't', floor: 'f', planted_days: 30, weeks: [], last14: Array(14).fill('done'), last14_weekdays: [1, 2, 3, 4, 5, 6, 0, 1, 2, 3, 4, 5, 6, 0], leaves: [], travel: false };
-    for (let i = 0; i < 3; i++) expect((await send(5, input, { habit_id: '2026-09-23' })).status).toBe(200);
-    expect((await send(5, input, { habit_id: '2026-09-23' })).status).toBe(429);
-    expect((await send(5, input, { habit_id: '2026-11-08' })).status).toBe(200);
+    const full_jws = tx();
+    for (let i = 0; i < 3; i++) expect((await send(5, input, { habit_id: '2026-09-23', full_jws })).status).toBe(200);
+    expect((await send(5, input, { habit_id: '2026-09-23', full_jws })).status).toBe(429);
+    expect((await send(5, input, { habit_id: '2026-11-08', full_jws })).status).toBe(200);
   });
 });
 
@@ -216,6 +223,12 @@ describe('時間窗（台灣時間）', () => {
   it('週從週一開始', () => {
     expect(windowKey('week', new Date('2026-11-08T06:00:00Z')).key).toBe('w2026-11-2'); // 週日 → 那週的週一 11/2
     expect(windowKey('week', new Date('2026-11-09T06:00:00Z')).key).toBe('w2026-11-9');
+  });
+  it('月從一號開始，跨年也對', () => {
+    expect(windowKey('month', new Date('2026-11-30T15:59:00Z')).key).toBe('2026-11');
+    const dec = windowKey('month', new Date('2026-11-30T16:01:00Z'));
+    expect(dec.key).toBe('2026-12');
+    expect(dec.expiresAt).toBe(Date.parse('2026-12-31T16:00:00Z'));
   });
   it('季', () => {
     expect(windowKey('quarter', new Date('2026-11-08T06:00:00Z')).key).toBe('2026Q4');
@@ -283,8 +296,11 @@ describe('對話引導（任務 7）', () => {
     const { send } = await registeredDevice(s);
     expect((await send(7, { turns: Array(11).fill({ q: 'q', a: 'a' }) })).status).toBe(400);
     expect((await send(7, { turns: [] })).status).toBe(400);
-    for (let i = 0; i < 40; i++) expect((await send(7, { turns: [turn('a')] })).status).toBe(200);
-    expect((await send(7, { turns: [turn('a')] })).status).toBe(429);
+    const second = { turns: [turn('a'), turn('b')] }; // 第二輪，不算規劃
+    for (let i = 0; i < 40; i++) expect((await send(7, second)).status).toBe(200);
+    const r = await send(7, second);
+    expect(r.status).toBe(429);
+    expect(((await r.json()) as any).message).toContain('今天用完了');
   });
 
   it('對話中途出現不適合的訊號，一樣附轉介文字', async () => {
@@ -304,7 +320,7 @@ describe('規劃習慣、每週看紀錄（任務 8、9）', () => {
 
   it('任務 8 一天 60 次、任務 9 一天 10 次', async () => {
     for (const [id, out, input, n] of [
-      [8, ok8, in8, 60],
+      [8, ok8, { ...in8, exclude: ['甲'] }, 60], // 換一批，不算規劃
       [9, ok9, in9, 10],
     ] as const) {
       const s = setup([out]);
@@ -368,91 +384,215 @@ describe('規劃習慣、每週看紀錄（任務 8、9）', () => {
   });
 });
 
-describe('AI 點數', () => {
-  const kit = new FakeStoreKit();
+describe('完整版與用量上限', () => {
   const ACC = '3F2504E0-4F89-11D3-9A0C-0305E82C3301';
+  const ACC2 = '3F2504E0-4F89-11D3-9A0C-0305E82C3302';
   const plan = { type: 'options', lead: '先從這個開始', options: ['換上球鞋', '走到巷口', '倒一杯水'], difficulty: null, category: null, message: null };
+  const ask = { type: 'ask', say: '', question: '最糟的一天做得到哪一個？', options: ['換上球鞋', '走到巷口'], plans: [], difficulty: null, weeks_min: 0, weeks_max: 0, reason: '', category: null, message: null };
+  const audit = { type: 'ok', path: 'keep', change: '', why: '這一季很穩', warn: '', category: null, message: null };
   const in8 = { step: 'floor', goal: '每天運動', floor: '', trigger: '', exclude: [] as string[] };
-  const tx = (over: Record<string, unknown> = {}) =>
-    kit.jws({ bundleId: 'org.domyweb.shuji', productId: 'org.domyweb.shuji.credits30', transactionId: '2000000123', environment: 'Sandbox', ...over });
+  const again8 = { ...in8, exclude: ['甲'] };
+  const in5 = { trigger: 't', floor: 'f', planted_days: 30, weeks: [], last14: Array(14).fill('done'), last14_weekdays: [1, 2, 3, 4, 5, 6, 0, 1, 2, 3, 4, 5, 6, 0], leaves: [], travel: false };
+  const in6 = { floor: 'f', trigger: 't', why: '', status: 'growing', quarter: { done_rate: 0.8, weekly_avg: [5], leaves: 0, returns: 0 }, user: { satisfied: '', context_change: '' } };
 
   async function withDevice(outputs: unknown[] = [plan], over: Partial<Config> = {}) {
-    const s = setup(outputs, { storeKitRootPem: kit.rootPem, ...over });
-    const dev = await registeredDevice(s);
-    const signed = (path: string, extra: Record<string, unknown>) => {
-      const body = JSON.stringify({ ts: NOW.getTime() / 1000, account: ACC, ...extra });
-      const bytes = new TextEncoder().encode(body);
-      return s.post(path, body, { 'x-shuji-key': dev.d.keyId, 'x-shuji-assertion': dev.d.assert(bytes) });
-    };
-    return { s, ...dev, signed };
+    const s = setup(outputs, over);
+    return { s, ...(await registeredDevice(s)) };
   }
+  type Setup = ReturnType<typeof setup>;
+  const count = (s: Setup, prefix: string) => [...s.storage.quota].filter(([k]) => k.startsWith(prefix)).reduce((sum, [, q]) => sum + q.count, 0);
+  /** 註冊挑戰以外的全部計數 */
+  const counts = (s: Setup) => Object.fromEntries([...s.storage.quota].filter(([k]) => !k.startsWith('ch:')).map(([k, q]) => [k, q.count]));
+  const setCount = (s: Setup, bucket: string, n: number) => s.storage.quota.set(bucket, { count: n, expiresAt: Date.UTC(9999, 0, 1) });
+  const expectError = async (r: Response, status: number, error: string, message?: string) => {
+    expect(r.status).toBe(status);
+    const j: any = await r.json();
+    expect(j).toMatchObject({ ok: false, error });
+    if (message) expect(j.message).toBe(message);
+  };
 
-  it('新帳號送 20 點；規劃開始扣 3、換一批不扣、問對手扣 2', async () => {
-    const { send, signed } = await withDevice();
-    expect(((await (await signed('/v1/credits/balance', {})).json()) as any).balance).toBe(20);
-    const r: any = await (await send(8, in8, { account: ACC })).json();
-    expect(r.credits).toBe(17);
-    expect(((await (await send(8, { ...in8, exclude: ['甲'] }, { account: ACC })).json()) as any).credits).toBe(17);
-    const rival = { ...plan, lead: '下班最想做的通常是這些', options: ['滑手機', '躺沙發', '開電視'] };
-    const t = await withDevice([rival]);
-    const r2: any = await (await t.send(8, { ...in8, step: 'rival', floor: '換上球鞋', trigger: '進家門' }, { account: ACC })).json();
-    expect(r2.credits).toBe(18);
+  it('免費規劃送兩次，第三次回 402，不呼叫模型；換手機、隔很多年都一樣', async () => {
+    const { s, send } = await withDevice();
+    for (let i = 0; i < 2; i++) {
+      const r = await send(8, in8, { account: ACC });
+      expect(r.status).toBe(200);
+      expect(await r.json()).not.toHaveProperty('credits');
+    }
+    await expectError(await send(8, in8, { account: ACC }), 402, 'needs_full', '送的兩次用完了。你可以自己填，或看看完整版。');
+    expect(s.calls.length).toBe(2);
+    const other = await registeredDevice(s);
+    expect((await other.send(8, in8, { account: ACC })).status).toBe(402);
+    s.clock.now = new Date('2031-01-05T06:00:00Z');
+    expect((await send(8, in8, { account: ACC })).status).toBe(402);
   });
 
-  it('點數不夠回 402，不呼叫模型；模型出錯退點', async () => {
-    const { s, send } = await withDevice([new Error('boom')]);
-    s.storage.credits.set(ACC, 3);
-    expect((await send(8, in8, { account: ACC })).status).toBe(502);
-    expect(s.storage.credits.get(ACC)).toBe(3);
-    s.storage.credits.set(ACC, 2);
-    const before = s.calls.length;
-    const r = await send(8, in8, { account: ACC });
-    expect(r.status).toBe(402);
-    expect(((await r.json()) as any).error).toBe('no_credits');
-    expect(s.calls.length).toBe(before);
+  it('換一批、後面幾步不算規劃，兩次用完還能做完', async () => {
+    const { s, send } = await withDevice();
+    expect((await send(8, in8, { account: ACC })).status).toBe(200);
+    expect((await send(8, again8, { account: ACC })).status).toBe(200);
+    expect(count(s, 'plan:')).toBe(1);
+    expect((await send(8, in8, { account: ACC })).status).toBe(200);
+    expect((await send(8, again8, { account: ACC })).status).toBe(200);
+    expect(count(s, 'plan:')).toBe(2);
+    expect(count(s, 'all:')).toBe(4);
+    for (const step of ['trigger', 'rival', 'block', 'reward', 'estimate']) expect(isPlanStart(8, { ...in8, step }), step).toBe(false);
   });
 
-  it('沒帶帳號（舊版 app）照舊不扣點；requireAccount 打開就擋', async () => {
-    const a = await withDevice();
-    const r: any = await (await a.send(8, in8)).json();
-    expect(r.ok).toBe(true);
-    expect(r.credits).toBeUndefined();
+  it('任務 7 只有第一輪算，跟任務 8 共用兩次', async () => {
+    const { s, send } = await withDevice([ask, ask, plan]);
+    const first = { turns: [{ q: 'q', a: '每天運動' }] };
+    expect((await send(7, first, { account: ACC })).status).toBe(200);
+    expect((await send(7, { turns: [...first.turns, { q: 'q', a: 'a' }] }, { account: ACC })).status).toBe(200);
+    expect(count(s, 'plan:')).toBe(1);
+    expect((await send(8, in8, { account: ACC })).status).toBe(200);
+    await expectError(await send(7, first, { account: ACC }), 402, 'needs_full');
+  });
+
+  it('沒帶帳號（舊版 app）記在裝置；requireAccount 打開就擋', async () => {
+    const { s, send } = await withDevice();
+    expect((await send(8, in8)).status).toBe(200);
+    expect((await send(8, in8)).status).toBe(200);
+    await expectError(await send(8, in8), 402, 'needs_full');
+    const other = await registeredDevice(s);
+    expect((await other.send(8, in8)).status).toBe(200);
     const b = await withDevice([plan], { requireAccount: true });
     expect((await b.send(8, in8)).status).toBe(400);
   });
 
-  it('買點數：驗過加 30，同一筆重送不重複加', async () => {
-    const { signed } = await withDevice();
-    const r: any = await (await signed('/v1/credits/redeem', { jws: tx() })).json();
-    expect(r).toMatchObject({ ok: true, balance: 50, added: 30 });
-    const again: any = await (await signed('/v1/credits/redeem', { jws: tx() })).json();
-    expect(again).toMatchObject({ ok: true, balance: 50, added: 0 });
-    const big: any = await (await signed('/v1/credits/redeem', { jws: tx({ transactionId: '2000000999', productId: 'org.domyweb.shuji.credits100' }) })).json();
-    expect(big.balance).toBe(150);
+  it('免費每月總共 60 次，下個月重算', async () => {
+    const { s, send } = await withDevice();
+    setCount(s, `all:acct:${ACC}:2026-11`, 59);
+    expect((await send(8, again8, { account: ACC })).status).toBe(200);
+    await expectError(await send(8, again8, { account: ACC }), 429, 'rate_limited', '這個月用得差不多了，下個月一號再來。先自己填也可以。');
+    s.clock.now = new Date('2026-11-30T16:01:00Z'); // 台灣 12/1
+    expect((await send(8, again8, { account: ACC })).status).toBe(200);
   });
 
-  it('假的、別的 app、退款、沙盒關掉、非點數商品都不加', async () => {
-    const { signed } = await withDevice();
-    const bad = async (jws: string) => (await signed('/v1/credits/redeem', { jws })).status;
-    const stranger = new FakeStoreKit();
-    expect(await bad(stranger.jws({ bundleId: 'org.domyweb.shuji', productId: 'org.domyweb.shuji.credits30', transactionId: '1', environment: 'Sandbox' }))).toBe(400);
-    expect(await bad(tx({ bundleId: 'com.other.app' }))).toBe(400);
-    expect(await bad(tx({ revocationDate: 1 }))).toBe(400);
-    expect(await bad(tx({ productId: 'org.domyweb.shuji.full' }))).toBe(400);
-    expect(await bad(kit.jws({ bundleId: 'org.domyweb.shuji', productId: 'org.domyweb.shuji.credits30', transactionId: '7', environment: 'Sandbox' }, { noMark: true }))).toBe(400);
+  it('完整版過了兩次還能規劃，但每月 20 次，下個月重算', async () => {
+    const { s, send } = await withDevice();
+    const extra = { account: ACC, full_jws: tx() };
+    for (let i = 0; i < 20; i++) expect((await send(8, in8, extra)).status).toBe(200);
+    await expectError(await send(8, in8, extra), 429, 'rate_limited', '這個月用得差不多了，下個月一號再來。先自己填也可以。');
+    expect((await send(8, again8, extra)).status).toBe(200); // 規劃用完，手上這個還能做完
+    expect(count(s, `plan:acct:${ACC}`)).toBe(0); // 免費的兩次沒動到
+    s.clock.now = new Date('2026-11-30T16:01:00Z');
+    expect((await send(8, in8, extra)).status).toBe(200);
+  });
+
+  it('完整版每月總共 200 次', async () => {
+    const { s, send } = await withDevice();
+    const extra = { account: ACC, full_jws: tx() };
+    setCount(s, 'all:full:2000000100:2026-11', 199);
+    expect((await send(8, again8, extra)).status).toBe(200);
+    await expectError(await send(8, again8, extra), 429, 'rate_limited');
+  });
+
+  it('同一筆交易給兩個帳號、兩支手機用，共用上限；沒有 originalTransactionId 就用 transactionId', async () => {
+    const { s, send } = await withDevice();
+    const other = await registeredDevice(s);
+    expect((await send(8, in8, { account: ACC, full_jws: tx() })).status).toBe(200);
+    setCount(s, 'plan:full:2000000100:2026-11', 19);
+    // 恢復購買：transactionId 換了，originalTransactionId 一樣
+    expect((await other.send(8, in8, { account: ACC2, full_jws: tx({ transactionId: '2000000777' }) })).status).toBe(200);
+    expect((await send(8, in8, { account: ACC, full_jws: tx() })).status).toBe(429);
+    expect((await other.send(8, in8, { account: ACC2, full_jws: tx() })).status).toBe(429);
+    expect((await send(8, in8, { account: ACC, full_jws: tx({ transactionId: '2000000555', originalTransactionId: undefined }) })).status).toBe(200);
+    expect(count(s, 'plan:full:2000000555:')).toBe(1);
+  });
+
+  it('憑證現在過期了，但交易是在效期內簽的：還是完整版', async () => {
+    const later = new Date(NOW.getTime() + 3 * 365 * 86400e3);
+    const opt = { bundleId: 'org.domyweb.shuji', now: later, rootPem: kit.rootPem, allowSandbox: true };
+    await expect(verifyTransaction(tx({ signedDate: NOW.getTime() }), opt)).resolves.toMatchObject({ productId: FULL });
+    await expect(verifyTransaction(tx(), opt)).rejects.toThrow('憑證過期');
+  });
+
+  it('假簽章、別的商品、別的 app、退款、沙盒關掉、太長：都當免費，log 不留 jws', async () => {
     const parts = tx().split('.');
-    expect(await bad(`${parts[0]}.${Buffer.from(JSON.stringify({ bundleId: 'org.domyweb.shuji', productId: 'org.domyweb.shuji.credits100', transactionId: '8', environment: 'Sandbox' })).toString('base64url')}.${parts[2]}`)).toBe(400);
-    expect(await bad('not.a.jws')).toBe(400);
-    const prod = await withDevice([plan], { allowSandbox: false });
-    expect((await prod.signed('/v1/credits/redeem', { jws: tx() })).status).toBe(400);
+    const forged = Buffer.from(JSON.stringify({ bundleId: 'org.domyweb.shuji', productId: FULL, transactionId: '8', environment: 'Sandbox' })).toString('base64url');
+    const cases: [string, unknown, Partial<Config>?][] = [
+      ['別人簽的', new FakeStoreKit().jws({ bundleId: 'org.domyweb.shuji', productId: FULL, transactionId: '1', environment: 'Sandbox' })],
+      ['內容被換過', `${parts[0]}.${forged}.${parts[2]}`],
+      ['沒有 Apple 標記', kit.jws({ bundleId: 'org.domyweb.shuji', productId: FULL, transactionId: '7', environment: 'Sandbox' }, { noMark: true })],
+      ['別的商品', tx({ productId: 'org.domyweb.shuji.other' })],
+      ['別的 app', tx({ bundleId: 'com.other.app' })],
+      ['退款', tx({ revocationDate: 1 })],
+      ['簽在憑證生效之前', tx({ signedDate: 1 })],
+      ['簽在未來', tx({ signedDate: NOW.getTime() + 86400e3 })],
+      ['沙盒關掉', tx(), { allowSandbox: false }],
+      ['不是 jws', 'not.a.jws'],
+      ['不是字串', 123],
+      ['太長', 'x'.repeat(6001)],
+    ];
+    for (const [name, full_jws, over] of cases) {
+      const { s, send } = await withDevice([plan], over);
+      const extra = { account: ACC, full_jws };
+      expect((await send(8, in8, extra)).status, name).toBe(200);
+      expect(count(s, `plan:acct:${ACC}:life`), name).toBe(1);
+      expect(count(s, 'plan:full:'), name).toBe(0);
+      expect((await send(6, in6, extra)).status, name).toBe(402);
+      const rejected = s.logs.filter((l) => l.ev === 'full_reject');
+      expect(rejected.length, name).toBe(2);
+      expect(JSON.stringify(s.logs), name).not.toContain(String(full_jws));
+    }
   });
 
-  it('扣點規則：對話引導第一輪 3、季稽核 5、其他 1', () => {
-    expect(costOf(7, { turns: [{ q: '', a: 'x' }], queue: [] } as any)).toBe(3);
-    expect(costOf(7, { turns: [{ q: '', a: 'x' }, { q: 'q', a: 'y' }], queue: [] } as any)).toBe(0);
-    expect(costOf(6, {} as any)).toBe(5);
-    expect(costOf(9, {} as any)).toBe(1);
-    expect(costOf(8, { ...in8, step: 'block' } as any)).toBe(0);
-    expect(costOf(8, { ...in8, step: 'estimate' } as any)).toBe(0);
+  it('任務 5、6 只給完整版，被擋不算次數', async () => {
+    const { s, send } = await withDevice([audit]);
+    for (const [id, input] of [[5, in5], [6, in6]] as const) {
+      await expectError(await send(id, input, { account: ACC }), 402, 'needs_full', '這個要完整版才能用。');
+    }
+    expect(s.calls.length).toBe(0);
+    expect(counts(s)).toEqual({});
+    expect((await send(6, in6, { account: ACC, full_jws: tx() })).status).toBe(200);
+  });
+
+  it('完整版也要過 App Attest', async () => {
+    const { s } = await withDevice();
+    const r = await s.post('/v1/task/8', { ts: NOW.getTime() / 1000, input: in8, account: ACC, full_jws: tx() });
+    expect(r.status).toBe(401);
+    expect(s.calls.length).toBe(0);
+  });
+
+  it('模型失敗：四個計數都退回，免費和完整版都是', async () => {
+    for (const extra of [{ account: ACC }, { account: ACC, full_jws: tx() }]) {
+      const { s, send } = await withDevice([new Error('boom')]);
+      expect((await send(8, in8, extra)).status).toBe(502);
+      const c = counts(s);
+      expect(Object.keys(c).length).toBe(4);
+      expect(Object.values(c)).toEqual([0, 0, 0, 0]);
+    }
+  });
+
+  it('每一關擋下時，計數都跟送之前一樣', async () => {
+    const cases: [string, (s: Setup, device: string) => [string, number], number][] = [
+      ['全站', () => ['global:2026-11-8', 1000], 503],
+      ['任務', (_s, device) => [`t8:${device}:2026-11-8`, 60], 429],
+      ['規劃', () => [`plan:acct:${ACC}:life`, 2], 402],
+      ['每月', () => [`all:acct:${ACC}:2026-11`, 60], 429],
+    ];
+    for (const [name, full, status] of cases) {
+      const t = await withDevice();
+      const [bucket, n] = full(t.s, t.d.keyId);
+      setCount(t.s, bucket, n);
+      for (let i = 0; i < 2; i++) expect((await t.send(8, in8, { account: ACC })).status, name).toBe(status);
+      const { [bucket]: blocked, ...rest } = counts(t.s);
+      expect(blocked, name).toBe(n);
+      expect(Object.values(rest).every((v) => v === 0), name).toBe(true);
+      expect(t.s.calls.length, name).toBe(0);
+    }
+  });
+
+  it('full_jws 不佔原本 8KB 的額度，其他內容照舊限制', async () => {
+    const { send } = await withDevice();
+    const full_jws = tx();
+    expect((await send(8, again8, { full_jws, pad: 'x'.repeat(8 * 1024 - 600) })).status).toBe(200);
+    expect((await send(8, again8, { full_jws, pad: 'x'.repeat(8 * 1024) })).status).toBe(413);
+    expect((await send(8, again8, { pad: 'x'.repeat(8 * 1024) })).status).toBe(413);
+  });
+
+  it('點數的路徑拿掉了', async () => {
+    const { s } = await withDevice();
+    for (const p of ['balance', 'redeem']) expect((await s.post(`/v1/credits/${p}`, {})).status).toBe(404);
   });
 });

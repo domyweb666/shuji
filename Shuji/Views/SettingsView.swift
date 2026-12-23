@@ -115,7 +115,7 @@ struct SettingsView: View {
 
     // MARK: 這個習慣
 
-    /// 沒有習慣時只留「跳過的理由」（03 第 1 項改法 4；AI 那列 2026-12-10 拿掉，成就 2026-12-13 移到最上面那張卡）
+    /// 沒有習慣時只留「窗外風景」「跳過的理由」（03 第 1 項改法 4；AI 那列 2026-12-10 拿掉，成就 2026-12-13 移到最上面那張卡）
     private var habitSection: some View {
         DomySection {
             if let habit {
@@ -126,6 +126,10 @@ struct SettingsView: View {
                 pushRow("arrow.triangle.2.circlepath", "重新規劃習慣") { replanning = true }
                 RowSep()
             }
+            pushRow("photo", "窗外風景", value: store.pickedHomeView?.title ?? HomeViewPicker.autoTitle) {
+                store.route.append(.homeView)
+            }
+            RowSep()
             pushRow("forward", "跳過的理由", value: "\(store.state.settings.skipReasons.count) 個") { store.route.append(.skipReasons) }
             if habit != nil {
                 RowSep()
@@ -137,7 +141,7 @@ struct SettingsView: View {
             }
             // 史萊姆的開關 2026-12-22 拿掉（史萊姆永遠在）；settings.slimeOn 欄位照樣讀寫
             // 原本最後一列是「AI」，多米 2026-12-10 拿掉（AI 的建議混在我的習慣的選項裡，
-            // 連電腦、點數從對話規劃的「⋯」進得去）；之後換成「成就」，2026-12-13 成就改成最上面那張卡
+            // 連電腦從對話規劃的「⋯」進得去）；之後換成「成就」，2026-12-13 成就改成最上面那張卡
         }
     }
 
@@ -237,9 +241,14 @@ struct SettingsView: View {
     private func restore() async {
         restoring = true
         defer { restoring = false }
-        await purchases.restore()
-        purchases.message = nil
-        store.show(purchases.owned ? VeggieText.restored : VeggieText.restoreNothing)
+        let result: Purchases.Restored = await purchases.restore()
+        purchases.notice = nil
+        switch result {
+        case .found: store.show(VeggieText.restored)
+        case .nothing: store.show(VeggieText.restoreNothing)
+        case .unknown: store.show(VeggieText.restoreFailed)
+        case .cancelled: break
+        }
     }
 
     // MARK: 支援與關於

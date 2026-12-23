@@ -31,7 +31,7 @@ final class UpdateNoticeTests: XCTestCase {
         _ fake: Fake, version: String = "2.3.0", entries: [WhatsNewEntry] = [], storeID: String = "6829151838"
     ) throws -> UpdateNotice {
         let config = UpdateNoticeConfig(
-            bundleID: "org.domyweb.shuji", country: "tw", storeID: storeID, appName: "薯記", version: version,
+            bundleID: "org.domyweb.shuji", country: "tw", storeID: storeID, appName: "習慣史萊姆", version: version,
             keyPrefix: "test.update", seenKey: "test.seen"
         )
         return try UpdateNotice(config: config, entries: entries, defaults: defaults(), now: { fake.date }, load: { _ in
@@ -203,7 +203,7 @@ final class UpdateNoticeTests: XCTestCase {
         XCTAssertEqual(second.found?.version, "2.3.1")
     }
 
-    /// 薯記還沒上架、沒有數字 ID：測試鈕照樣要有地方去（App Store 首頁），不能組出壞網址
+    /// 習慣史萊姆還沒上架、沒有數字 ID：測試鈕照樣要有地方去（App Store 首頁），不能組出壞網址
     func testPretendUpdateWithoutAStoreIDOpensTheStoreFront() throws {
         let unlisted = try launch(Fake(), storeID: "")
         unlisted.pretendUpdate()

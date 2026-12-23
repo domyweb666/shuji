@@ -2,19 +2,31 @@ import Foundation
 import Observation
 import StoreKit
 
-/// 完整版：一次買斷，不訂閱（ai/AI交接.md 第二節）。
-/// 同時養到 5 個習慣（免費 2 個），也解鎖季稽核、小工具。AI 另外用點數（Credits.swift）。
-/// 商品要先在 App Store Connect 建好：非消耗型，Product ID 跟下面一樣。
+/// 完整版：一次買斷，不訂閱（docs/完整版買斷-規格.md）。整個 app 只賣這一個。
+/// 商品要先在 App Store Connect 建好：非消耗型，Product ID 跟下面一樣。價格只用 Apple 回傳的字串。
+/// 買了沒不存在手機上，每次問 Apple；沒問到過就當沒買，問到過的先維持原樣。
 @MainActor
 @Observable
 final class Purchases {
     static let shared = Purchases()
     static let productID = "org.domyweb.shuji.full"
 
+    /// 付費頁上要講的一句
+    enum Notice: Equatable {
+        case info(String)
+        case problem(String)
+    }
+
+    enum Restored { case found, nothing, unknown, cancelled }
+
     private(set) var owned = false
+    /// 完整版那筆驗證過的交易，AI 走伺服器時帶著（信封的 full_jws）。沒買、退款是 nil
+    private(set) var jws: String?
     private(set) var product: Product?
+    /// 價格讀不到（試了兩次）：按鈕改成「點一下重試」
+    private(set) var priceMissing = false
     private(set) var busy = false
-    var message: String?
+    var notice: Notice?
 
     /// 測試區「假裝買了完整版」，只有 Debug 建置有用
     var debugFull: Bool = UserDefaults.standard.bool(forKey: "shuji.debugFull") {
@@ -32,82 +44,196 @@ final class Purchases {
         #endif
     }
 
-    /// 完整版狀態變了（買了、退款），小工具要重畫
+    /// 完整版狀態變了（買了、退款），小工具的快照跟著重寫
     @ObservationIgnored var onChange: ((Bool) -> Void)?
     @ObservationIgnored private var updates: Task<Void, Never>?
+    @ObservationIgnored private var first: Task<Void, Never>?
+    @ObservationIgnored private var loading = false
+    /// 買成功、退款時直接改過幾次。查到一半被改過，那次查的結果就不算
+    @ObservationIgnored private var settled = 0
 
     private init() {
         updates = Task { [weak self] in
             for await result in Transaction.updates {
                 guard case .verified(let t) = result else { continue }
-                // 點數要等伺服器加完才 finish，不然沒加到也不會再送
-                if Credits.packs[t.productID] != nil {
-                    await Credits.shared.redeem(t, jws: result.jwsRepresentation)
-                    continue
-                }
                 await t.finish()
-                await self?.refresh()
+                await self?.received(t, jws: result.jwsRepresentation)
             }
         }
+        first = Task { [weak self] in
+            _ = await self?.refresh()
+        }
         Task { [weak self] in
-            await self?.refresh()
             await self?.loadProduct()
-            await Credits.shared.redeemUnfinished()
-            await Credits.shared.refresh()
         }
     }
 
-    func refresh() async {
-        var has = false
+    // MARK: 買了沒
+
+    /// 等打開 app 那一次問完（最多 10 秒），買過的人才不會被當成沒買
+    func ready() async {
+        await first?.value
+    }
+
+    /// 別台買的、家長核准的、退款都從這裡進來
+    private func received(_ t: Transaction, jws: String) async {
+        guard t.productID == Self.productID else { return }
+        notice = nil
+        settle(t.revocationDate == nil ? jws : nil)
+        // 退款了還可能有家人共享的那一筆，再問一次
+        if t.revocationDate != nil { await refresh() }
+    }
+
+    private struct Entitlement {
+        var jws: String?
+    }
+
+    /// 問 Apple 買了沒。問到了回 true；10 秒沒讀完回 false，維持原樣
+    @discardableResult
+    func refresh() async -> Bool {
+        let before: Int = settled
+        let answer: Entitlement? = await withTimeout(seconds: 10) { await Purchases.readEntitlement() }
+        guard let answer else { return false }
+        if before == settled { apply(answer.jws) }
+        return true
+    }
+
+    /// 只認驗證過、沒退款的那一筆
+    private static func readEntitlement() async -> Entitlement {
+        var found: String?
         for await result in Transaction.currentEntitlements {
-            if case .verified(let t) = result, t.productID == Self.productID, t.revocationDate == nil {
-                has = true
-            }
+            guard case .verified(let t) = result else { continue }
+            if t.productID == productID, t.revocationDate == nil { found = result.jwsRepresentation }
         }
-        let changed = has != owned
+        return Entitlement(jws: found)
+    }
+
+    private func settle(_ jws: String?) {
+        settled += 1
+        apply(jws)
+    }
+
+    private func apply(_ jws: String?) {
+        let has: Bool = jws != nil
+        let changed: Bool = has != owned
+        self.jws = jws
         owned = has
         if changed { onChange?(isFull) }
     }
 
+    // MARK: 價格
+
+    /// 一次最多等 10 秒，沒拿到再試一次
     func loadProduct() async {
-        guard product == nil else { return }
-        product = try? await Product.products(for: [Self.productID]).first
+        guard product == nil, !loading else { return }
+        loading = true
+        priceMissing = false
+        defer { loading = false }
+        let id: String = Self.productID
+        for _ in 0..<2 {
+            let found: [Product]? = await withTimeout(seconds: 10) {
+                (try? await Product.products(for: [id])) ?? []
+            }
+            if let p = found?.first {
+                product = p
+                return
+            }
+        }
+        priceMissing = true
     }
 
+    // MARK: 買、恢復
+
     func buy() async {
-        message = nil
-        if product == nil { await loadProduct() }
-        guard let product else {
-            message = "現在連不到 App Store，等一下再試。"
+        guard !busy, let product else { return }
+        notice = nil
+        guard AppStore.canMakePayments else {
+            notice = .problem("沒有扣款。這支手機關掉了 App 內購買，到「螢幕使用時間」打開再試。")
             return
         }
         busy = true
         defer { busy = false }
         do {
-            switch try await product.purchase() {
+            let result: Product.PurchaseResult = try await product.purchase()
+            switch result {
             case .success(let verification):
-                if case .verified(let t) = verification {
-                    await t.finish()
-                    await refresh()
-                } else {
-                    message = "這筆購買驗證不過，沒有解鎖。"
+                guard case .verified(let t) = verification, t.revocationDate == nil else {
+                    notice = .problem("沒有完成購買，這筆交易驗證不過。如果已經扣款，按「恢復購買」。")
+                    return
                 }
-            case .userCancelled, .pending:
+                settle(verification.jwsRepresentation)
+                notice = .info("買好了，現在是完整版。")
+                await t.finish()
+            case .pending:
+                notice = .info("還沒扣款，在等核准。核准後會自動變成完整版。")
+            case .userCancelled:
                 break
             @unknown default:
                 break
             }
         } catch {
-            message = "沒買成，等一下再試。"
+            notice = .problem("沒有完成購買。如果已經扣款，按「恢復購買」。")
         }
     }
 
-    func restore() async {
-        message = nil
+    /// 同步可能要使用者登入，不設時限；後面讀紀錄那一步有
+    @discardableResult
+    func restore() async -> Restored {
+        guard !busy else { return .cancelled }
+        notice = nil
         busy = true
         defer { busy = false }
-        try? await AppStore.sync()
-        await refresh()
-        if !owned { message = "這個 Apple ID 沒有買過完整版。" }
+        var synced = true
+        do {
+            try await AppStore.sync()
+        } catch StoreKitError.userCancelled {
+            return .cancelled
+        } catch {
+            synced = false
+        }
+        let answered: Bool = await refresh()
+        if owned {
+            notice = .info("恢復好了，現在是完整版。")
+            return .found
+        }
+        guard synced, answered else {
+            notice = .problem("現在讀不到購買紀錄，等一下再試。")
+            return .unknown
+        }
+        notice = .info("這個 Apple 帳號沒有買過完整版。用別的帳號買的話，先到 App Store 換成那個帳號再試。")
+        return .nothing
+    }
+}
+
+// MARK: 時限
+
+/// 最多等幾秒，逾時回 nil。StoreKit 不理會取消，用 task group 等於沒設時限，
+/// 所以兩個各自跑的工作搶著回覆，先到的算數（多米 iOS 開發準則 6-10，搬自豆鍵）
+private func withTimeout<T>(seconds: Double, _ work: @escaping () async -> T) async -> T? {
+    await withCheckedContinuation { (continuation: CheckedContinuation<T?, Never>) in
+        let reply = ReplyOnce<T>(continuation)
+        Task { await reply.send(work()) }
+        Task {
+            try? await Task.sleep(for: .seconds(seconds))
+            reply.send(nil)
+        }
+    }
+}
+
+/// 只讓第一個回覆送出去（continuation 回覆兩次會閃退）
+private final class ReplyOnce<T>: @unchecked Sendable {
+    private let lock = NSLock()
+    private var continuation: CheckedContinuation<T?, Never>?
+
+    init(_ continuation: CheckedContinuation<T?, Never>) {
+        self.continuation = continuation
+    }
+
+    func send(_ value: T?) {
+        lock.lock()
+        let pending = continuation
+        continuation = nil
+        lock.unlock()
+        pending?.resume(returning: value)
     }
 }

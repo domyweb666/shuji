@@ -30,8 +30,12 @@ enum Route: Hashable {
     /// 史萊姆的苗圃、家譜（2026-12-21）
     case nursery
     case slimeFamily
+    /// 全部的明信片（2026-12-23）
+    case postcards
     /// 畢業的史萊姆住的農場（2026-12-22）
     case farm
+    /// 窗外風景：自己挑一扇（2026-12-23）
+    case homeView
     /// 設定（2026-12-22 三頁重排：設定不再是一頁，從農場、紀錄右上角的齒輪推進來）
     case settings
 }
@@ -156,12 +160,12 @@ final class Store {
         FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first
     }
 
-    /// 寫一份備份檔：薯記備份-<tag>-<日期>.json。回傳寫到哪，失敗回 nil。
+    /// 寫一份備份檔：習慣史萊姆備份-<tag>-<日期>.json。回傳寫到哪，失敗回 nil。
     @discardableResult
     func writeBackup(tag: String) -> URL? {
         guard let dir = backupDir, let data = try? JSONEncoder().encode(state) else { return nil }
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        let url = dir.appendingPathComponent("薯記備份-\(tag)-\(today.string).json")
+        let url = dir.appendingPathComponent("習慣史萊姆備份-\(tag)-\(today.string).json")
         guard (try? data.write(to: url, options: .atomic)) != nil else { return nil }
         return url
     }
@@ -262,7 +266,7 @@ final class Store {
     /// 「加一個習慣」那頁開著：種下去時現在這個不收掉，放進 others 一起養。不存檔
     var addingHabit = false
 
-    /// 同時最多養幾個：免費 2 個，完整版 5 個（docs/規劃-點數收費-多習慣-AI對手與犒賞-2026-11-26.md）
+    /// 同時最多養幾個：免費 2 個，完整版 5 個（docs/完整版買斷-規格.md）
     static let freeHabits = 2
     static let fullHabits = 5
     var maxHabits: Int { Purchases.shared.isFull ? Store.fullHabits : Store.freeHabits }
@@ -378,9 +382,12 @@ final class Store {
 
     /// 今天頁右上「復原」。撤掉的是記好的一節，提示條給「還原」，還原用原本的時間（3-08）
     func undoToday() {
+        let id = state.habit?.id
+        let trips = state.outings.filter { $0.habit == id && $0.day == today }
+        let far = state.trips.last { $0.habit == id }
         let struck = strike(today)
         guard struck.contains(where: { $0.kind == .done }) else { return }
-        show("撤掉這一顆了", icon: "arrow.uturn.backward", action: "還原") { [weak self] in self?.restore(struck) }
+        show("撤掉這一顆了", icon: "arrow.uturn.backward", action: "還原") { [weak self] in self?.restore(struck, trips: trips, far: far) }
     }
 
     /// 標記，不刪（原則 3）。回傳撤掉的那幾筆（撤掉之前的樣子）
@@ -393,13 +400,30 @@ final class Store {
             struck.append(state.records[i])
             state.records[i].deletedAt = at
         }
+        // 那天出的門一起收回
+        state.outings.removeAll { $0.habit == h.id && $0.day == day }
+        // 出遠門也是：出發那天撤掉就當沒去，之後的只收回那天的便當
+        state.trips.removeAll { $0.habit == h.id && $0.start == day }
+        for i in state.trips.indices where state.trips[i].habit == h.id {
+            state.trips[i].packs.removeAll { $0.day == day }
+            // 收回的那張看過了的話，補上來的那張還是要跳
+            let start: DayKey = state.trips[i].start
+            let cards: Int = state.farCards(today: today).filter { $0.habit == h.id && $0.start == start }.count
+            state.trips[i].seen = min(state.trips[i].seen ?? 0, cards)
+        }
+        // 撤掉最後一個便當，牠就還沒到家：今天彈出去的那次不算
+        // today 會讀 state，不能在改 state 的閉包裡叫（會閃退），先存起來
+        let now: DayKey = today
+        if state.isTraveling(h.id, today: now) {
+            state.outings.removeAll { $0.habit == h.id && $0.day == now }
+        }
         save()
         return struck
     }
 
     /// 提示條「還原」：撤掉的那幾筆照原本的時間、來源再加回去（撤銷的那筆留著，原則 3）。
     /// 那天已經又記了就不動
-    func restore(_ records: [DayRecord]) {
+    func restore(_ records: [DayRecord], trips: [Outing] = [], far: Trip? = nil) {
         var changed = false
         for r in records {
             guard !state.records.contains(where: { $0.habit == r.habit && $0.day == r.day && $0.isActive }) else { continue }
@@ -410,6 +434,16 @@ final class Store {
             changed = true
         }
         guard changed else { return }
+        for trip in trips where !state.outings.contains(where: { $0.habit == trip.habit && $0.day == trip.day }) {
+            state.outings.append(trip)
+        }
+        if let far {
+            if let i = state.trips.firstIndex(where: { $0.habit == far.habit && $0.start == far.start }) {
+                state.trips[i] = far
+            } else if state.currentTrip(today: today) == nil {
+                state.trips.append(far)
+            }
+        }
         vineGrow = false
         save()
     }
@@ -440,10 +474,10 @@ final class Store {
             picked = open.first?.id ?? current
         }
         guard let id = picked, let h = state.growing.first(where: { $0.id == id }) else {
-            return "還沒開始養。先打開薯記養一個。"
+            return "還沒開始養。先打開習慣史萊姆養一個。"
         }
         let v = state.viewing(id)
-        if v.justDug != nil { return "牠剛畢業了。先打開薯記養下一個。" }
+        if v.justDug != nil { return "牠剛畢業了。先打開習慣史萊姆養下一個。" }
         if v.letgo != nil { return "放手測試中，照常做就好，不用記。" }
         if let log = v.log(on: t) {
             return log.t == .leave ? "今天跳過了。" : "今天已經餵過了。"
@@ -648,6 +682,69 @@ final class Store {
         guard let i: Int = state.slimes.firstIndex(where: { $0.habit == habitID }) else { return }
         guard state.slimes[i].asked != true else { return }
         state.slimes[i].asked = true
+        save()
+    }
+
+    // MARK: 彈出窗外（Fling.swift）
+
+    /// 帶回來的明信片正開著：自動問的卡先等它收掉。不存檔
+    var postcardOpen: Bool = false
+
+    /// 今天頁窗外畫哪一扇（HomeView.shown）
+    var homeView: HomeView {
+        let out: HomeSpot? = state.habit.flatMap { state.outSpot($0.id, today: today) }
+        return HomeView.shown(today, picked: state.settings.homeView, full: Purchases.shared.isFull, out: out)
+    }
+
+    /// 現在有效的那一扇：沒挑、沒買、退款都是 nil（每週自動換）
+    var pickedHomeView: HomeView? {
+        HomeView.picked(state.settings.homeView, full: Purchases.shared.isFull)
+    }
+
+    /// 牠出門了，落在哪裡。今天已經出去過、還沒餵都不算
+    func sendOut(_ habitID: String, to spot: HomeSpot) {
+        guard state.canFling(habitID, today: today) else { return }
+        state.outings.append(Outing(habit: habitID, day: today, spot: spot.id))
+        save()
+    }
+
+    /// 明信片看過了：以前帶回來的一起算看過
+    func markPostcardSeen(_ habitID: String) {
+        var changed = false
+        for i in state.outings.indices
+        where state.outings[i].habit == habitID && state.outings[i].day < today && state.outings[i].seen != true {
+            state.outings[i].seen = true
+            changed = true
+        }
+        if changed { save() }
+    }
+
+    // MARK: 出遠門（Trip.swift）
+
+    /// 氣球來了可以去哪；空的就是沒來
+    var tripPlaces: [HomeView] { state.tripPlaces(today: today, outside: homeView) }
+
+    /// 坐上氣球。跟彈出窗外一樣要今天餵過、還沒出去
+    func startTrip(_ habitID: String, to place: HomeView) {
+        guard state.canFling(habitID, today: today), tripPlaces.contains(place) else { return }
+        state.trips.append(Trip(habit: habitID, start: today, place: place.rawValue))
+        save()
+    }
+
+    /// 今天的便當放什麼；nil 是只放地瓜
+    func packLunch(_ habitID: String, _ item: Keepsake?) {
+        guard state.lunchWaiting(habitID, today: today),
+              item.map({ state.lunchChoices(today: today).contains($0) }) ?? true,
+              let trip = state.currentTrip(today: today),
+              let i = state.trips.lastIndex(where: { $0.habit == habitID && $0.start == trip.start }) else { return }
+        state.trips[i].packs.append(Lunch(day: today, item: item))
+        save()
+    }
+
+    /// 遠門的明信片看過了
+    func markFarCardSeen(_ card: FarCard) {
+        guard let i = state.trips.lastIndex(where: { $0.habit == card.habit && $0.start == card.start }) else { return }
+        state.trips[i].seen = state.farCards(today: today).filter { $0.habit == card.habit && $0.start == card.start }.count
         save()
     }
 

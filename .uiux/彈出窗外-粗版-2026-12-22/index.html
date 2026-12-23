@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>彈出窗外</title>
+<meta name="claude:search" content="A one-finger toy prototype for a habit app. Hold the sweet potato to feed a soft purple slime, pull it down and let go to fling it out of a window, then collect the postcard it brings back the next day. Illustrated wooden windowsill with three window scenes.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<style>
+:root{color-scheme:light;--wall:#f1e8dd;--ink:#2b211c;--soft:#7a6a60;--plum:#865c70}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none;background:var(--wall);color:var(--ink);
+  font:16px/1.5 -apple-system,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;
+  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+#stage{position:relative;height:100%;max-width:430px;margin:auto;overflow:hidden;touch-action:none}
+canvas#c{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:3px solid #fff;outline-offset:2px;box-shadow:0 0 0 6px var(--plum)}
+#head{position:absolute;left:20px;right:20px;top:12px;pointer-events:none}
+#date{font-size:14px;color:var(--soft);line-height:44px}
+#rule{margin:6px 0 0;font-size:24px;line-height:1.35;font-weight:400;color:var(--soft);transition:opacity .35s}
+#rule b{color:var(--ink)}
+#wallBtn{position:absolute;right:20px;top:12px;height:44px;padding:0 18px;border-radius:22px;background:#fff;color:var(--plum);font-weight:600;font-size:15px}
+#feed{position:absolute;left:50%;width:96px;height:96px;margin-left:-48px;border-radius:50%;touch-action:none;
+  background:conic-gradient(#ffcf6b var(--p,0%),#c9ad8a 0);transition:opacity .25s,transform .15s}
+#feed::before{content:"";position:absolute;inset:5px;border-radius:50%;background:#e4cfac}
+#feed svg{position:absolute;inset:0;width:100%;height:100%}
+#feed.held{transform:scale(1.06)}
+#stage.boot *{transition:none!important}
+#feed.off{opacity:0;pointer-events:none}
+#say{position:absolute;left:16px;right:16px;text-align:center;color:#fff;font-weight:600;pointer-events:none;text-shadow:0 1px 3px #0006}
+#test{position:absolute;left:12px;right:12px;bottom:10px;display:flex;gap:8px;align-items:center}
+#test span{color:#fffb;font-size:13px;flex:none}
+#test button{flex:1;height:44px;border:1.5px dashed #fff9;border-radius:22px;color:#fff;font-size:14px;background:#0002}
+#test button.now{background:#fff;color:var(--plum);border-color:#fff;font-weight:700}
+#test button:disabled{opacity:.4}
+#bub{position:absolute;padding:10px 18px;border-radius:20px;background:#fff;font-size:16px;transform:translate(-50%,-100%);white-space:nowrap;opacity:0;transition:opacity .25s;pointer-events:none}
+#bub::after{content:"";position:absolute;left:50%;bottom:-7px;margin-left:-8px;border:8px solid transparent;border-top-color:#fff;border-bottom:0}
+#bub.on{opacity:1}
+#night{position:absolute;inset:0;background:#2a2545;opacity:0;pointer-events:none;transition:opacity .4s}
+#night.on{opacity:1}
+.over{position:absolute;inset:0;display:none;background:#2b211ccc;z-index:5}
+.over.on{display:flex}
+#card{align-items:center;justify-content:center;flex-direction:column;gap:22px;padding:24px}
+.pc{background:#fffdf8;padding:12px 12px 14px;border-radius:4px;box-shadow:0 14px 34px #0006;width:min(100%,330px);animation:drop .5s cubic-bezier(.2,1.4,.4,1) both}
+.pc canvas{display:block;width:100%;border-radius:2px}
+.pc p{margin:12px 4px 2px;font-size:20px;line-height:1.4}
+.pc small{margin:0 4px;font-size:14px;color:var(--soft)}
+@keyframes drop{from{transform:translateY(-120%) rotate(9deg)}to{transform:rotate(var(--r,-2deg))}}
+.main{height:52px;padding:0 34px;border-radius:26px;background:#fff;color:var(--plum);font-weight:700}
+#wall{background:var(--wall);flex-direction:column;padding:12px 20px 20px;overflow-y:auto;touch-action:pan-y}
+#wall header{display:flex;align-items:center;justify-content:space-between}
+#wall h1{font-size:28px;margin:0;line-height:44px}
+#wall h2{font-size:17px;margin:22px 0 8px}
+.row{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.row button,.row div{aspect-ratio:3/4;border-radius:3px;overflow:hidden;background:#fffdf8;padding:4px;box-shadow:0 2px 6px #5a3c2030}
+.row canvas{width:100%;height:100%;object-fit:cover;display:block}
+.row div{box-shadow:none;background:#e6d9ca}
+.row div canvas{filter:grayscale(1) contrast(.55) brightness(1.35);opacity:.45}
+.quiet{color:var(--soft);height:44px;font-size:14px;text-decoration:underline;align-self:center;margin-top:24px;flex:none}
+@media(prefers-reduced-motion:reduce){.pc{animation:none;transform:rotate(-2deg)}}
+</style>
+</head>
+<body>
+<div id="stage" class="boot">
+  <canvas id="c" aria-label="窗台上的史萊姆。餵過之後，按住牠往下拉再放手"></canvas>
+  <div id="head"><div id="date"></div><p id="rule">如果<b>咖啡端上桌，</b><br>我就<b>打開檔案寫一句。</b></p></div>
+  <button id="wallBtn">明信片 <span id="n">0</span></button>
+  <div id="bub"></div>
+  <button id="feed" aria-label="按住，餵一顆地瓜">
+    <svg viewBox="0 0 96 96"><g id="pot"><path d="M19 50c0-11 13-17 30-17s29 5 29 15-12 17-30 17S19 61 19 50z" fill="#865c70"/><path d="M27 48c1-7 11-10 22-10s21 3 21 9-9 11-21 11-23-3-22-10z" fill="#fff0cf"/><path d="M32 48c2-4 9-6 17-6s16 2 16 5-7 7-16 7-18-2-17-6z" fill="#efaa45"/></g></svg>
+  </button>
+  <div id="say"></div>
+  <div id="test"><span>試玩用</span><button id="again">再彈一次</button><button id="next">換明天</button><button id="view">換窗景</button></div>
+  <div id="night"></div>
+  <div id="card" class="over"><div class="pc"><canvas width="640" height="480"></canvas><p></p><small></small></div><button class="main" id="keep">收好</button></div>
+  <div id="wall" class="over"><header><h1>明信片</h1><button class="main" id="shut" style="height:44px;padding:0 22px">關閉</button></header><div id="rows"></div><button class="quiet" id="reset">全部清掉，從第一天開始</button></div>
+</div>
+<script>
+{
+// ---- 可以調的手感數字 ----
+const K={
+  pull:150,      // 拉多遠算拉滿（點）
+  min:26,        // 拉不到這麼遠就放手，算捏一下，不飛
+  g:1250,        // 重力，小一點飛比較慢
+  high:1.14,      // 拉滿時飛多高（窗景高度的幾倍）
+  side:.85,      // 左右飛多遠
+  dots:.62,      // 虛線預告畫到最高點的幾成
+  catch:.1,    // 落腳處抓得住的半寬（窗景寬的幾倍）
+};
+// 落腳處：x、y 是窗景寬高的比例（腳踩的地方），k 是牠在那裡的大小，rot 是姿勢歪幾度
+const VIEWS=[
+ {id:'Jingyu',name:'鯨魚經過',floor:.94,spots:[
+  {id:'whale',wide:0.19,name:'鯨魚背上',x:.23,y:.197,k:.15,rot:-6,eye:'happy',a:'牠不知道我在上面。',b:'今天牠唱歌，背會震。'},
+  {id:'fish',wide:0.14,name:'魚群裡',x:.40,y:.52,k:.14,rot:8,eye:'open',a:'排隊排到一半，牠們轉彎了。',b:'我現在是第六隻。'},
+  {id:'jelly',wide:0.12,name:'水母頭上',x:.815,y:.39,k:.14,rot:0,eye:'open',a:'不能摸。我摸了。',b:'跟牠學漂，學不會。'},
+  {id:'coral',name:'珊瑚裡',x:.13,y:.79,k:.17,rot:-12,eye:'shut',a:'裡面有人在睡午覺。',b:'卡住一下下，已經好了。'},
+  {id:'star',name:'海星旁邊',x:.66,y:.945,k:.18,rot:0,eye:'shut',a:'牠一整天沒動，我也沒動。',b:'牠今天換了位置，差一點點。'}]},
+ {id:'Baobing',name:'剉冰山',floor:.84,spots:[
+  {id:'cherry',name:'櫻桃頂',x:.47,y:.14,k:.14,rot:7,eye:'open',a:'上面很滑，我抓著梗。',b:'今天有蜜蜂來問路。'},
+  {id:'flag',name:'冰旗上',x:.155,y:.375,k:.13,rot:-9,eye:'happy',a:'有人以為我在賣冰。',b:'風一吹，我跟著轉了三圈。'},
+  {id:'pudding',wide:0.11,name:'布丁上',x:.865,y:.575,k:.16,rot:0,eye:'shut',a:'躺下去就陷進去了。',b:'我把洞補好了，看不出來。'},
+  {id:'taro',name:'芋圓堆',x:.34,y:.61,k:.14,rot:5,eye:'open',a:'這幾顆都不理我。',b:'找到一顆跟我一樣紫的。'},
+  {id:'pearl',name:'珍珠旁邊',x:.70,y:.90,k:.18,rot:-4,eye:'happy',a:'牠們滾，我也滾。',b:'數到第九顆就睡著了。'}]},
+ {id:'Haibian',name:'夏天的海',floor:.90,spots:[
+  {id:'light',name:'燈塔頂',x:.168,y:.225,k:.13,rot:4,eye:'open',a:'看得到家裡的窗戶。',b:'燈亮的時候，我變成黃的。'},
+  {id:'cloud',wide:0.17,name:'大雲上',x:.60,y:.32,k:.16,rot:-5,eye:'shut',a:'踩下去沒有底，我坐邊邊。',b:'有一塊長得像地瓜。'},
+  {id:'boat',name:'帆船上',x:.63,y:.605,k:.11,rot:9,eye:'squeeze',a:'坐船會暈，下次還要坐。',b:'船長是一隻海鷗。'},
+  {id:'umb',name:'陽傘上',x:.12,y:.755,k:.16,rot:14,eye:'happy',a:'滑下來兩次。',b:'今天曬得有點QQ的。'},
+  {id:'shell',name:'貝殼旁邊',x:.73,y:.935,k:.18,rot:0,eye:'open',a:'敲門，沒人在。',b:'撿到沙子，掉了一路。'}]}];
+
+const $=i=>document.getElementById(i), c=$('c'), x=c.getContext('2d'), stage=$('stage');
+const lerp=(a,b,t)=>a+(b-a)*t, clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), ease=t=>1-(1-t)**3;
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+
+// ---- 存檔 ----
+const KEY='shuji-fling-1';
+let S={day:0,shift:0,got:{},trip:null};
+try{S={...S,...JSON.parse(localStorage.getItem(KEY)||'{}')}}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const start=new Date();
+const dateOf=d=>{const t=new Date(start);t.setDate(t.getDate()+d);return `${t.getMonth()+1}月${t.getDate()}日`};
+const view=()=>VIEWS[(Math.floor(S.day/7)+S.shift)%VIEWS.length];
+const spotOf=id=>{for(const v of VIEWS)for(const s of v.spots)if(s.id===id)return{v,s}};
+
+// ---- 圖與聲音 ----
+const I={}, names={Jingyu:'jpg',Baobing:'jpg',Haibian:'jpg',Front:'jpg',Frame:'png',Sill:'png',Cloth:'png',Candle:'png',Jar:'png',Bell:'png',taro:'png'};
+const loaded=Promise.all(Object.entries(names).map(([n,e])=>new Promise(r=>{const i=I[n]=new Image;i.onload=i.onerror=r;i.src=`a/${n}.${e}`})));
+let A=null;const buf={};
+function audio(){
+  if(!A){const C=window.AudioContext||window.webkitAudioContext;if(!C)return;A=new C;
+    for(const k of['press','release'])for(const n of[1,2,3])fetch(`a/${k}${n}.wav`).then(r=>r.arrayBuffer()).then(b=>A.decodeAudioData(b,d=>buf[k+n]=d,()=>{})).catch(()=>{})}
+  if(A.state==='suspended')A.resume()}
+function wav(k,v=.7,rate=1){const b=buf[k+(1+Math.floor(Math.random()*3))];if(!A||!b)return;const s=A.createBufferSource(),g=A.createGain();s.buffer=b;s.playbackRate.value=rate;g.gain.value=v;s.connect(g).connect(A.destination);s.start()}
+function tone(f0,f1,d,v,type='sine',delay=0){if(!A)return;const t=A.currentTime+delay,o=A.createOscillator(),g=A.createGain();o.type=type;o.frequency.setValueAtTime(f0,t);o.frequency.exponentialRampToValueAtTime(f1,t+d);g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(v,t+.008);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g).connect(A.destination);o.start(t);o.stop(t+d+.02)}
+const ding=()=>{tone(1568,1560,1.3,.13);tone(2637,2630,.9,.06);tone(3951,3940,.5,.03)};
+const plop=v=>{tone(420,130,.13,.22*v);wav('press',.35*v,1.3)};
+const boing=p=>{wav('release',.8);tone(180+p*80,520+p*380,.24,.13)};
+
+// ---- 版面 ----
+let W=390,H=760,D=2,F={};
+function size(){
+  W=stage.clientWidth;H=stage.clientHeight;D=Math.min(3,devicePixelRatio||1);c.width=W*D;c.height=H*D;
+  const sill=H-196, fw=Math.min(W-28,(sill-62)*765/926), s=fw/765;
+  F={sill,fw,s,fx:(W-fw)/2,fh:926*s,sw:679*s,sh:679*s*994/816};
+  F.sx=F.fx+42*s;F.sb=sill-53*s;F.sy=F.sb-F.sh;F.home=fw*.37;F.foot=sill+20;
+  $('feed').style.top=sill+40+'px';$('say').style.top=sill+68+'px';
+}
+addEventListener('resize',size);
+const px=s=>F.sx+s.x*F.sw, py=s=>F.sb-F.sh+s.y*F.sh;
+
+// ---- 史萊姆：身體切成橫條來壓、來歪，看起來才軟 ----
+const off=document.createElement('canvas');off.width=473;off.height=385;const o=off.getContext('2d');
+function face(eye){
+  o.clearRect(0,0,473,385);o.drawImage(I.taro,0,0,473,385);
+  const R=.449*473*.88*1.35,hw=R*.056,hh=R*.08;
+  o.strokeStyle=o.fillStyle='#2E2350';o.lineWidth=R*.034;o.lineCap=o.lineJoin='round';
+  [[.335,.528,1],[.573,.516,-1]].forEach(([ex,ey,side])=>{
+    const X=ex*473,Y=ey*385;o.beginPath();
+    if(eye==='open'){o.ellipse(X,Y,hw,hh,0,0,7);o.fill();o.fillStyle='#fff';o.beginPath();o.arc(X-hw*.32,Y-hh*.4,hw*.34,0,7);o.fill();o.fillStyle='#2E2350'}
+    else if(eye==='squeeze'){const m=hw*1.25*side;o.moveTo(X-m,Y-hh*.75);o.lineTo(X+m,Y);o.lineTo(X-m,Y+hh*.75);o.stroke()}
+    else{const u=eye==='happy'?-1:1;o.moveTo(X-hw*1.4,Y);o.quadraticCurveTo(X,Y+u*hh*1.25,X+hw*1.4,Y);o.stroke()}
+  });
+}
+function slime(g,X,foot,w,{sy=1,sx=1/Math.sqrt(clamp(sy,.3,2.5)),bend=0,rot=0,eye='open',shadow=.2}={}){
+  if(shadow){g.fillStyle=`rgba(50,30,40,${shadow})`;g.beginPath();g.ellipse(X,foot,w*.4*sx,w*.055,0,0,7);g.fill()}
+  face(eye);const h=w*385/473,n=77,b=.97;
+  g.save();g.translate(X,foot);g.rotate(rot);
+  for(let i=0;i<n;i++){
+    const t=b-i/n, y=-t*h*sy, wide=w*sx*(1+(1-sy)*.22*(1-t)*(sy<1?1:0)), lean=bend*Math.max(0,t)**1.6;
+    g.drawImage(off,0,i*5,473,5,lean-wide/2,y,wide,h*sy/n+.7);
+  }
+  g.restore();
+}
+
+// ---- 狀態 ----
+// idle 還沒餵、chew 在吃、ready 可以彈、fly、hop、away 在外面、busy 換天
+let st='idle',open=0,openTo=0,bell={a:0,v:0,hit:0},rings=[],trail=[],eyeHold=null,blinkAt=2,now=0,last=0;
+const M={x:0,y:0,w:0,vx:0,vy:0,rot:0,sy:1,vsy:0,bend:0,vb:0,t:0,up:1,spot:null,hops:[]};
+let P=null; // 手指 {x0,y0,dx,dy}
+const homeX=()=>W/2;
+function goHome(){M.x=homeX();M.y=F.foot;M.w=F.home;M.rot=0;M.spot=null;M.hops=[]}
+function pull(){
+  if(!P)return null;
+  const L=Math.min(K.pull,Math.hypot(P.dx,P.dy)),a=clamp(Math.atan2(-P.dx,Math.max(P.dy,.001)),-1.05,1.05),down=P.dy>0;
+  return{L,a,f:down?L*Math.cos(a)/K.pull:0,down};
+}
+function shot(p){const Hh=p.f*F.sh*K.high,vy=Math.sqrt(2*K.g*Hh)||1,tUp=vy/K.g;return{vy:-vy,vx:Math.tan(p.a)*Hh*K.side/tUp,tUp}}
+function fling(p){
+  const s=shot(p);st='fly';goHome();M.vx=s.vx;M.vy=s.vy;M.up=s.tUp;M.t=0;M.vsy=9;trail=[];bell.hit=0;
+  boing(p.f);$('say').textContent='';ui();
+}
+function touch(power){M.sy=1-.42*power;M.vsy=0;rings.push({x:M.x,y:M.y,t:0,w:M.w});plop(power)}
+function settle(sp){
+  M.spot=sp;const X=px(sp),Y=py(sp);
+  M.hops=[{x:M.x,y:M.y,X,Y,h:F.sh*.05,d:.3},{x:X,y:Y,X,Y,h:F.sh*.022,d:.2}];M.t=0;st='hop';touch(1);
+}
+function nearest(){let b=null,m=1e9;for(const s of view().spots){const d=Math.hypot(px(s)-M.x,(py(s)-M.y)*.6);if(d<m){m=d;b=s}}return b}
+function landed(){
+  st='away';const sp=M.spot;S.trip={id:sp.id,again:!!S.got[sp.id]};save();
+  $('say').textContent=`今天在${sp.name}`;ui();
+}
+function step(dt){
+  open+=(openTo-open)*Math.min(1,dt*7);
+  bell.v+=(-bell.a*38-bell.v*1.6)*dt;bell.a+=bell.v*dt;
+  // 身體的彈簧
+  let ty=1,tb=0;const p=pull();
+  if(p&&P.body){ty=p.down?1-.46*Math.min(1,p.L/K.pull)**.8-.06:1+.3*p.L/K.pull;tb=clamp(P.dx,-K.pull,K.pull)*.42}
+  if(st==='fly')ty=1+clamp(Math.abs(M.vy)/1600,0,.3);
+  const stiff=P&&P.body?900:st==='fly'?200:330, damp=P&&P.body?46:st==='fly'?14:9.5;
+  M.vsy+=((ty-M.sy)*stiff-M.vsy*damp)*dt;M.sy=clamp(M.sy+M.vsy*dt,.36,1.7);
+  M.vb+=((tb-M.bend)*stiff-M.vb*damp)*dt;M.bend+=M.vb*dt;
+  if(st==='fly'){
+    M.t+=dt;const y0=M.y;M.vy+=K.g*dt;M.x+=M.vx*dt;M.y+=M.vy*dt;
+    M.w=lerp(F.home,F.fw*.15,ease(clamp(M.t/(M.up*1.15),0,1)));
+    M.rot=lerp(M.rot,clamp(M.vx/900,-.6,.6)*(M.vy<0?1:-1),dt*8);
+    trail.push({x:M.x,y:M.y-M.w*.35,w:M.w,t:0});
+    const l=F.sx+M.w*.4,r=F.sx+F.sw-M.w*.4;
+    if(M.t>.12&&(M.x<l&&M.vx<0||M.x>r&&M.vx>0)){M.vx*=-.62;M.x=clamp(M.x,l,r);M.bend=-M.vx*.05;M.sy=1.25;plop(.6)}
+    const bx=F.sx+F.sw*.93,by=F.sy+F.sh*.13;
+    if(!bell.hit&&Math.hypot(M.x-bx,M.y-M.w*.35-by)<M.w*.4+15){bell.hit=1;bell.v=M.vx*.012+4;M.vx=-Math.abs(M.vx)*.6-40;ding()}
+    if(M.vy>0){
+      for(const s of view().spots){const Y=py(s);if(y0<=Y&&M.y>=Y&&Math.abs(M.x-px(s))<F.sw*(s.wide||K.catch)){M.y=Y;settle(s);return}}
+      const fl=F.sy+view().floor*F.sh;
+      if(M.y>=fl){M.y=fl;const s=nearest(),n=clamp(Math.round(Math.hypot(px(s)-M.x,py(s)-fl)/(F.sw*.2)),1,4);
+        M.hops=[];let a=M.x,b=fl;for(let i=1;i<=n;i++){const X=lerp(M.x,px(s),i/n),Y=lerp(fl,py(s),i/n);M.hops.push({x:a,y:b,X,Y,h:F.sh*.09,d:.36});a=X;b=Y}
+        M.spot=s;M.t=0;st='hop';touch(1)}
+    }
+  }else if(st==='hop'){
+    const h=M.hops[0];M.t+=dt;const q=clamp(M.t/h.d,0,1);
+    M.x=lerp(h.x,h.X,q);M.y=lerp(h.y,h.Y,q)-Math.sin(q*Math.PI)*h.h;
+    M.w=lerp(M.w,F.fw*M.spot.k,dt*6);M.rot=lerp(M.rot,0,dt*9);
+    if(q>=1){M.t=0;M.hops.shift();touch(M.hops.length?.7:.45);if(!M.hops.length)landed()}
+  }else if(st==='away'){
+    M.t+=dt;const s=M.spot;M.x=px(s);M.w=lerp(M.w,F.fw*s.k,dt*6);M.rot=lerp(M.rot,s.rot*Math.PI/180,dt*4);
+    const j=(M.t%5)-4.4;M.y=py(s)-(j>0&&j<.36?Math.sin(j/.36*Math.PI)*F.sh*.03:0);
+    if(j>=.36&&!M.j){M.j=1;M.vsy=-4}if(j<0)M.j=0;
+  }else{M.x=homeX();M.y=F.foot;M.w=F.home;M.rot=0;
+    if(st==='ready'&&!P){M.t+=dt;if(M.t>1.9){M.t=0;M.vsy=-5.5}}}
+  rings=rings.filter(r=>(r.t+=dt)<.4);trail=trail.filter(r=>(r.t+=dt)<.28);
+}
+
+// ---- 畫 ----
+function draw(){
+  x.setTransform(D,0,0,D,0,0);x.fillStyle='#f1e8dd';x.fillRect(0,0,W,H);
+  const s=F.s,fh=F.fh*lerp(.6,1,open),ft=F.sill-fh;
+  // 窗外
+  x.save();x.beginPath();x.rect(F.sx-1,ft+44*s,F.sw+2,F.sb-ft-44*s+1);x.clip();
+  x.drawImage(I[view().id],F.sx,F.sy,F.sw,F.sh);
+  const out=st==='away'||st==='hop';
+  for(const r of rings)if(out||st==='fly'){x.strokeStyle=`rgba(255,255,255,${.8*(1-r.t/.4)})`;x.lineWidth=2;x.beginPath();x.ellipse(r.x,r.y,r.w*(.4+r.t*1.6),r.w*(.12+r.t*.5),0,0,7);x.stroke()}
+  if(out)me();
+  x.restore();
+  // 風鈴掛在窗框上
+  x.save();x.translate(F.sx+F.sw*.93,ft+40*s);x.rotate(bell.a*.5+Math.sin(now*1.1)*.03);x.drawImage(I.Bell,-17,0,34,85);x.restore();
+  // 窗框：上下兩段不變形，中間拉長
+  const e=130;x.drawImage(I.Frame,0,0,765,e,F.fx,ft,F.fw,e*s);
+  x.drawImage(I.Frame,0,e,765,926-2*e,F.fx,ft+e*s-.5,F.fw,fh-2*e*s+1);
+  x.drawImage(I.Frame,0,926-e,765,e,F.fx,F.sill-e*s,F.fw,e*s);
+  // 櫃面與窗台
+  const sh=W*106/768;x.drawImage(I.Front,0,0,880,900,0,F.sill+sh-14,W,W*900/880);x.drawImage(I.Sill,0,F.sill-6,W,sh);
+  const side=open*70;x.drawImage(I.Candle,10-side*1.3,F.sill+22-52,50,52);x.drawImage(I.Jar,W-62+side*1.3,F.sill+24-62,52,62);
+  const cw=F.home*1.45;x.drawImage(I.Cloth,homeX()-cw/2,F.foot+6-cw*.436,cw,cw*.436);
+  // 預告虛線
+  const p=P&&P.body&&pull();
+  if(st==='ready'&&p&&p.down&&p.L>=K.min){const q=shot(p);
+    for(let i=1;i<=9;i++){const t=q.tUp*K.dots*i/9;x.fillStyle=`rgba(255,255,255,${.95-i*.07})`;x.strokeStyle='rgba(90,50,80,.35)';x.lineWidth=1;x.beginPath();x.arc(homeX()+q.vx*t,F.foot-F.home*.4+q.vy*t+K.g*t*t/2,5-i*.3,0,7);x.fill();x.stroke()}}
+  for(const r of trail){x.fillStyle=`rgba(200,185,240,${.45*(1-r.t/.28)})`;x.beginPath();x.arc(r.x,r.y,r.w*.28*(1-r.t),0,7);x.fill()}
+  if(!out)me();
+}
+function me(){
+  let eye='open';const held=P&&P.body;
+  if(held)eye='squeeze';else if(eyeHold)eye=eyeHold;else if(st==='fly')eye=M.vy<0?'squeeze':'open';
+  else if(st==='away'&&M.spot.eye==='shut'&&M.t>3)eye='shut';
+  else if((now%4.1)<.13)eye='shut';
+  const br=st==='fly'||held?0:Math.sin(now*1.9)*.014;
+  slime(x,M.x,M.y,M.w,{sy:M.sy+br,bend:M.bend*M.w/F.home,rot:M.rot,eye,shadow:st==='fly'?0:.18});
+}
+function loop(t){t/=1000;let dt=Math.min(.05,t-last||.016);last=t;now=t;for(;dt>0;dt-=.008)step(Math.min(.008,dt));draw();requestAnimationFrame(loop)}
+
+// ---- 明信片 ----
+function paint(cv,v,s,withMe){
+  const g=cv.getContext('2d'),w=cv.width,h=cv.height,im=I[v.id],cwid=816*.56,chei=cwid*h/w;
+  const cx=clamp(s.x*816-cwid*(s.x<.5?.42:.58),0,816-cwid),cy=clamp(s.y*994-chei*.64,0,994-chei),z=w/cwid;
+  g.drawImage(im,cx,cy,cwid,chei,0,0,w,h);
+  if(withMe)slime(g,(s.x*816-cx)*z,(s.y*994-cy)*z,816*s.k*1.2*z,{sy:s.eye==='shut'?.82:s.eye==='happy'?1.1:1,rot:s.rot*1.4*Math.PI/180,eye:s.eye,shadow:.15});
+}
+function showCard(id){const{v,s}=spotOf(id),k=$('card');paint(k.querySelector('canvas'),v,s,true);k.querySelector('p').textContent=s.a;
+  k.querySelector('small').textContent=`${v.name}，${s.name}　${S.got[id]}`;const pc=k.querySelector('.pc');pc.style.setProperty('--r',(s.rot>0?2:-2)+'deg');pc.style.animation='none';pc.offsetWidth;pc.style.animation='';k.classList.add('on')}
+function wall(){
+  const box=$('rows');box.replaceChildren();
+  for(const v of VIEWS){const h=document.createElement('h2');h.textContent=v.name;const r=document.createElement('div');r.className='row';
+    r.replaceChildren(...v.spots.map(s=>{const has=S.got[s.id],b=document.createElement(has?'button':'div'),cv=document.createElement('canvas');cv.width=180;cv.height=240;paint(cv,v,s,!!has);b.append(cv);
+      if(has){b.setAttribute('aria-label',s.name);b.onclick=()=>showCard(s.id)}else b.setAttribute('aria-label','還沒去過');return b}));
+    // .row 裡的 div 樣式只給格子用
+    box.append(h,r)}
+  $('wall').classList.add('on')}
+
+// ---- 介面 ----
+function ui(){
+  $('date').textContent=`${dateOf(S.day)}・第 ${S.day+13} 顆`;$('n').textContent=Object.keys(S.got).length;
+  $('rule').style.opacity=openTo?0:1;$('feed').classList.toggle('off',st!=='idle');
+  $('again').disabled=st!=='away';$('next').disabled=!['away','ready'].includes(st);$('next').classList.toggle('now',st==='away');$('view').disabled=!['idle','ready'].includes(st);
+}
+let bubT;function bubble(t){const b=$('bub');b.textContent=t;b.style.left=W/2+'px';b.style.top=F.foot-F.home*.86+'px';b.classList.add('on');clearTimeout(bubT);bubT=setTimeout(()=>b.classList.remove('on'),3200)}
+function ready(){st='ready';openTo=1;M.t=0;$('say').textContent=S.day<2?'按住牠往下拉，放手':'';ui()}
+async function eat(){
+  st='chew';ui();const pot=$('pot').cloneNode(true),f=$('feed').getBoundingClientRect(),z=stage.getBoundingClientRect();
+  const v=document.createElementNS('http://www.w3.org/2000/svg','svg');v.setAttribute('viewBox','0 0 96 96');v.append(pot);
+  v.style.cssText=`position:absolute;width:96px;height:96px;left:${f.left-z.left}px;top:${f.top-z.top}px;pointer-events:none`;stage.append(v);
+  const up=f.top-z.top+48-(F.foot-F.home*.32);
+  await v.animate([{transform:'none'},{transform:`translateY(${-up*1.25}px) scale(.8)`,offset:.6},{transform:`translateY(${-up}px) scale(.25)`}],{duration:420,easing:'ease-out'}).finished;v.remove();
+  eyeHold='happy';for(let i=0;i<3;i++){M.vsy=-6;wav('press',.5,1.1+i*.1);await wait(200)}
+  await wait(250);eyeHold=null;ready();
+}
+let feedAt=0,feedRaf;const feed=$('feed');
+feed.addEventListener('pointerdown',e=>{if(st!=='idle')return;e.preventDefault();audio();try{feed.setPointerCapture(e.pointerId)}catch(_){}
+  feedAt=performance.now();feed.classList.add('held');const tick=()=>{if(!feedAt)return;const q=clamp((performance.now()-feedAt)/1500,0,1);feed.style.setProperty('--p',q*100+'%');if(q>=1){feedStop();eat()}else feedRaf=requestAnimationFrame(tick)};tick()});
+const feedStop=()=>{feedAt=0;cancelAnimationFrame(feedRaf);feed.classList.remove('held');feed.style.setProperty('--p','0%')};
+for(const n of['pointerup','pointercancel'])feed.addEventListener(n,feedStop);
+feed.addEventListener('contextmenu',e=>e.preventDefault());
+feed.addEventListener('click',e=>{if(e.detail===0&&st==='idle'){audio();eat()}}); // 鍵盤
+
+const at=e=>{const r=stage.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
+c.addEventListener('pointerdown',e=>{audio();if(P)return;const[X,Y]=at(e),w=Math.max(M.w,56);
+  if(Math.abs(X-M.x)>w*.65||Y>M.y+24||Y<M.y-w)return;
+  if(st==='away'){M.vsy=-7;wav('press',.5,1.4);eyeHold='happy';setTimeout(()=>eyeHold=null,700);return}
+  if(st!=='idle'&&st!=='ready')return;
+  try{c.setPointerCapture(e.pointerId)}catch(_){}
+  P={id:e.pointerId,x0:X,y0:Y,dx:0,dy:0,body:true};wav('press')});
+c.addEventListener('pointermove',e=>{if(!P||e.pointerId!==P.id)return;const[X,Y]=at(e);P.dx=X-P.x0;P.dy=Y-P.y0});
+const up=(e,ok)=>{if(!P||e.pointerId!==P.id)return;const p=pull();P=null;
+  if(ok&&st==='ready'&&p.down&&p.f*K.pull>=K.min)fling(p);else{wav('release',.6);M.t=0}};
+c.addEventListener('pointerup',e=>up(e,true));c.addEventListener('pointercancel',e=>up(e,false));
+stage.addEventListener('touchmove',e=>{if(!e.target.closest('#wall'))e.preventDefault()},{passive:false});
+
+$('again').onclick=()=>{audio();S.trip=null;save();goHome();ready()};
+$('view').onclick=()=>{S.shift=(S.shift+1)%VIEWS.length;save()};
+$('next').onclick=async()=>{
+  audio();const trip=S.trip;st='busy';ui();$('say').textContent='';$('night').classList.add('on');await wait(650);
+  S.day++;S.trip=null;openTo=open=0;goHome();st='idle';
+  if(trip&&!S.got[trip.id])S.got[trip.id]=dateOf(S.day-1);
+  save();ui();$('say').textContent='';$('night').classList.remove('on');await wait(450);
+  if(trip){const{s}=spotOf(trip.id);trip.again?bubble(s.b):showCard(trip.id)}
+};
+$('keep').onclick=()=>{$('card').classList.remove('on');wav('release',.4,1.2)};
+$('wallBtn').onclick=()=>{audio();wall()};$('shut').onclick=()=>$('wall').classList.remove('on');
+$('reset').onclick=()=>{S={day:0,shift:0,got:{},trip:null};save();$('wall').classList.remove('on');openTo=0;goHome();st='idle';$('say').textContent='';ui()};
+
+size();goHome();
+if(S.trip){const f=spotOf(S.trip.id);if(f&&view().spots.includes(f.s)){M.spot=f.s;st='away';open=openTo=1;M.w=F.fw*f.s.k;$('say').textContent=`今天在${f.s.name}`}}
+ui();loaded.then(()=>{requestAnimationFrame(loop);setTimeout(()=>stage.classList.remove('boot'),200)});
+window.dbg={step,draw,px,py,show(i){S.shift=(i-Math.floor(S.day/7)%3+3)%3;open=openTo=1;draw();for(const s of view().spots)slime(x,px(s),py(s),F.fw*s.k,{rot:s.rot*Math.PI/180,eye:s.eye,shadow:.18})},M,K,F:()=>F,st:()=>st,ready,fling,pull,view,spots:()=>view().spots,go:(f,a)=>{goHome();ready();open=1;fling({f,a,L:f*K.pull,down:true})}};
+}
+</script>
+</body>
+</html>

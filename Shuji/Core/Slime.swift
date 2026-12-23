@@ -206,7 +206,7 @@ enum SlimeRule {
     static let easeHigh = ComebackRule.easeMin
     static let maxFlowers = 6
     /// 養了幾天以內算跳得快
-    static let quickDays = 77
+    static let quickDays = 70
 
     static func stage(nodes: Int) -> SlimeStage {
         if nodes >= adultNodes { return .adult }

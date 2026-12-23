@@ -24,7 +24,7 @@ struct WidgetSnapshot: Codable, Equatable {
     /// 這份快照算的是哪一天（YYYY-MM-DD，凌晨四點換日）
     var day: String
     var updated: Date
-    /// 小工具是完整版的功能。舊快照沒有這欄，讀成 nil，當沒買
+    /// 買了完整版沒。小工具 2026-12-23 起免費，不看這欄了；留著讀寫，舊快照沒有就是 nil
     var full: Bool? = nil
     // 下面四個是畫牠要的（docs/史萊姆-不無聊五樣-規格.md 第三節）。舊快照沒有，讀成 nil，小工具就照舊只有字。
     // 今天餵了沒看 status，第幾顆看 nodes

@@ -55,13 +55,13 @@ async function main() {
 
   server.listen(PORT, '0.0.0.0', () => {
     const urls = lanIps().map((x) => ({ url: `http://${x.ip}:${PORT}/shuji?t=${token}`, name: x.name }));
-    console.log('\n薯記 × 電腦的 Claude');
+    console.log('\n習慣史萊姆 × 電腦的 Claude');
     console.log(`Claude CLI：${cli || '取不到版本，確認 claude 有裝好、有登入'}\n`);
     if (!urls.length) {
       console.log(`找不到區網 IP，這台電腦有連上 Wi-Fi 嗎？埠號 ${PORT}，密碼 ${token}`);
       return;
     }
-    console.log('在薯記的「設定 → AI → 連電腦的 Claude」掃這個：');
+    console.log('在習慣史萊姆的「設定 → AI → 連電腦的 Claude」掃這個：');
     qrcode.generate(urls[0].url, { small: true }, (q) => console.log(q));
     for (const u of urls) console.log(`${u.url}   （${u.name}）`);
     console.log('\n手機跟電腦要連同一個 Wi-Fi。按 Ctrl+C 結束。\n');

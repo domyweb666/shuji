@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 3-9 C（.analytics/09-驗證/計畫.md）：從薯記匯出的備份算多米自己要看的數字。
+// 3-9 C（.analytics/09-驗證/計畫.md）：從習慣史萊姆匯出的備份算多米自己要看的數字。
 // 只讀檔、不上傳。只有一個人在用，數字只能當故事，不能當證據。
-// 用法：node tools/analytics-c-report.mjs 薯記備份-2026-12-31.json
+// 用法：node tools/analytics-c-report.mjs 習慣史萊姆備份-2026-12-31.json
 import { readFileSync } from 'node:fs';
 
 const file = process.argv[2];
@@ -62,5 +62,5 @@ const asked = obs.filter((o) => o.kind !== 'leaveReason' && o.cause != null);
 const skipped = asked.filter((o) => o.cause === 'unanswered').length;
 const chose = obs.filter((o) => o.action && !['unanswered', 'none'].includes(o.action)).length;
 console.log(`\n觀察 ${obs.length} 次；原因題跳過 ${skipped}／${asked.length}；選了做法 ${chose}；答應試兩週 ${trials.length}`);
-console.log('分析類通知：0 則（薯記沒有分析類通知）');
+console.log('分析類通知：0 則（習慣史萊姆沒有分析類通知）');
 console.log('\n提醒：觀察只在差很多時出現，之後本來就容易回來（回歸平均）。前後比較不是效果。');

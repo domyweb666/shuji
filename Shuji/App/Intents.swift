@@ -67,7 +67,7 @@ struct HabitQuery: EntityQuery {
     }
 }
 
-/// 讓 Siri 聽得懂「薯記記一節」，捷徑 app 也會自動列出來
+/// 讓 Siri 聽得懂「習慣史萊姆記一節」，捷徑 app 也會自動列出來
 struct ShujiShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
         AppShortcut(

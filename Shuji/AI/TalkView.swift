@@ -292,7 +292,7 @@ struct TalkView: View {
                     // 電腦重開過：直接重新掃描（1-15）
                     DomyButton("重新掃描") { openConnect(scan: true) }
                 } else {
-                    if model.outOfCredits { BuyCreditsButton() }
+                    if model.needsFull { FullVersionButton() }
                     DomyButton("再試一次") { model.retry() }
                 }
                 DomyButton("自己填", variant: .plain) { manual() }

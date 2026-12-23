@@ -392,7 +392,7 @@ final class EdgeCaseTests: XCTestCase {
                       fileURL: nil, backupDir: dir)
         s.state = Fixture.weekendGap().s
         XCTAssertTrue(s.importJSON("{\"habit\":{\"floor\":\"讀一頁書\",\"trigger\":\"刷完牙\",\"planted\":\"2026-11-01\"},\"logs\":{\"2026-11-02\":{\"t\":\"done\"}}}"))
-        let url = dir.appendingPathComponent("薯記備份-還原前-2026-11-22.json")
+        let url = dir.appendingPathComponent("習慣史萊姆備份-還原前-2026-11-22.json")
         XCTAssertTrue(FileManager.default.fileExists(atPath: url.path))
         XCTAssertEqual(s.state.v, 2)
         XCTAssertEqual(s.state.records.first?.source, .imported)

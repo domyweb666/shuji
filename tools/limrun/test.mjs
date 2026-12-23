@@ -1,4 +1,4 @@
-// 薯記 iOS 版：在 Limrun 雲端 iPhone 模擬器走一遍主流程，截圖存到 shots/。
+// 習慣史萊姆 iOS 版：在 Limrun 雲端 iPhone 模擬器走一遍主流程，截圖存到 shots/。
 // 準備：npm install（這個資料夾）；~/.lim/config.yaml 要有 api-key；Limrun 帳號要有點數或訂閱。
 // 用法：node test.mjs <Shuji-simulator.app.zip>
 //   zip 從 GitHub Actions 的 artifact「Shuji-simulator-app」下載（gh run download <run id> -n Shuji-simulator-app）。

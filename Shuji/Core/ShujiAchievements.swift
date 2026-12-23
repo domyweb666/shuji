@@ -1,6 +1,6 @@
 import Foundation
 
-/// 薯記的成就（多米 2026-12-10「加入成就」）。只數做了的、回來的、挖出來的，不數連續天數。
+/// 習慣史萊姆的成就（多米 2026-12-10「加入成就」）。只數做了的、回來的、挖出來的，不數連續天數。
 /// 算法都從存檔算得出來，所以重裝、還原備份也拿得回來。元件在 Achievements/VeggieAchievements.swift（蔬菜家族共用）。
 enum ShujiAchievements {
     static let all: [VeggieAchievement] = [

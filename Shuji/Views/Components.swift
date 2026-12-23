@@ -1,6 +1,6 @@
 import SwiftUI
 
-// 薯記自己的小零件，全部用 Domy 代號組（Theme、Sp、Ty、Sz、Rd）。
+// 習慣史萊姆自己的小零件，全部用 Domy 代號組（Theme、Sp、Ty、Sz、Rd）。
 
 /// 白卡：圓角 20，列之間用 RowSep 分開。放在彈出卡裡時改用卡內格子色（深色 #2C2C2E）
 struct Card<Content: View>: View {

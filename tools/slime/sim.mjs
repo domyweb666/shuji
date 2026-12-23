@@ -28,8 +28,9 @@ const ASSUME = {
   busyWeek: 0.5,    // 問到忙的那週時，剛好有照做的機會
   tryLetgo: 0.7,    // 願意放手兩週的機會
 };
-// app 現在的規則（Logic.swift 的 reviewPending）：上次四問離回顧日滿 6 天，這週才再問
-const REVIEW_GAP = 6;
+// app 現在的規則（Logic.swift 的 reviewPending）：上次四問離回顧日滿幾天，這週才再問
+const REVIEW_GAP = Number(src('Logic.swift').match(/enum ReviewRule \{[\s\S]*?static let gap = (\d+)/)[1]);
+const OLD_GAP = 6; // 2026-12-23 以前
 
 const PEOPLE = [
   { name: '每天都做', p: () => 1 },
@@ -268,13 +269,12 @@ console.table(Object.fromEntries([45, 66, 90].map((m) => {
   const d = simulate({ ...ASSUME, medianDays: m }).flatMap((g) => g.dug);
   return [`中位數 ${m} 天`, { 畢業幾隻: d.length, 畢業天數中位數: median(d.map(grownDays)), 跳得快: share(d, (h) => grownDays(h) <= RULE.quick), 還沒到成體就畢業: share(d, (h) => h.stageDay['成體'] === undefined) }];
 })));
-console.log('\n## 四問改成滿 4 天就再問，會差多少');
-const fixed = simulate(ASSUME, 4);
-console.table(Object.fromEntries(fixed.map((g, i) => {
+console.log(`\n## 四問從滿 ${OLD_GAP} 天改成滿 ${REVIEW_GAP} 天，差多少`);
+const before = simulate(ASSUME, OLD_GAP);
+console.table(Object.fromEntries(groups.map((g, i) => {
   const count = (x) => mean(x.runs.map((r) => r.dug.length)).toFixed(1);
-  const d = g.dug.map(grownDays);
-  return [g.person.name, { 現在一年幾隻: count(groups[i]), 改了一年幾隻: count(g), 現在畢業天數: dash(median(groups[i].dug.map(grownDays))), 改了畢業天數: dash(median(d)), '改了後 77 天內': pct(d.filter((x) => x <= 77).length, d.length) }];
+  const days = (x) => dash(median(x.dug.map(grownDays)));
+  return [g.person.name, { 改之前一年幾隻: count(before[i]), 現在一年幾隻: count(g), 改之前畢業天數: days(before[i]), 現在畢業天數: days(g) }];
 })));
-const fixedDays = fixed.flatMap((g) => g.dug).map(grownDays);
-console.log(`改了之後全部合起來：畢業天數中位數 ${median(fixedDays)} 天，跳得快占 ${pct(fixedDays.filter((x) => x <= RULE.quick).length, fixedDays.length)}`);
+console.log(`現在全部合起來：畢業天數中位數 ${median(all.map(grownDays))} 天`);
 console.log(`\n門檻：少年 ${RULE.teen} 節、成體 ${RULE.adult} 節、跳得快 ${RULE.quick} 天以內`);

@@ -16,6 +16,8 @@ struct TodayView: View {
     @State private var stageBusy: Bool = false
     /// 該問的時候它還在演，演完補問
     @State private var askWaiting: Bool = false
+    /// 窗戶打開了（TodayStage.opened）：開關句今天用不到了，先收掉讓窗戶長高
+    @State private var windowOpen: Bool = false
 
     enum TodaySheet: String, Identifiable {
         case skip
@@ -123,7 +125,7 @@ struct TodayView: View {
                     .fixedSize(horizontal: false, vertical: true)
                     // 字和史萊姆之間至少隔一級；畫面矮的時候 TodayStage 會先縮牠
                     Spacer(minLength: Sp.s5)
-                    TodayStage(watched: slimeWatched, busy: $stageBusy) { recordNode() }
+                    TodayStage(watched: slimeWatched, busy: $stageBusy, opened: $windowOpen) { recordNode() }
                 }
                 .frame(minHeight: geo.size.height)
             }
@@ -187,8 +189,8 @@ struct TodayView: View {
             } else if store.state.longAbsence(today: t) {
                 absence(h)
             } else if let log = store.state.log(on: t) {
-                // 記好、跳過之後只留這句，今天的樣子交給地瓜
-                Sentence(trigger: h.trigger, floor: floor)
+                // 記好、跳過之後只留這句，今天的樣子交給地瓜。窗戶打開了就連這句也收掉
+                if !(windowOpen && log.t == .done) { Sentence(trigger: h.trigger, floor: floor) }
                 // 規劃時選了犒賞：記好了就提醒去拿（多米 2026-11-26）
                 if log.t == .done, !h.reward.isEmpty { note("給自己：\(h.reward)") }
                 if store.state.returnedFromLong(today: t) { textLink("上次卡在哪？") { sheet = .stuck } }

@@ -208,7 +208,7 @@ final class TalkFlowTests: XCTestCase {
         XCTAssertEqual(AIClient.failureMessage(for: URLError(.networkConnectionLost)), AIClient.offlineMessage)
         XCTAssertEqual(AIClient.failureMessage(for: URLError(.badServerResponse)), AIClient.fallbackMessage)
         XCTAssertEqual(AIClient.failureMessage(for: CocoaError(.fileNoSuchFile)), AIClient.fallbackMessage)
-        XCTAssertEqual(AIClient.failureMessage(for: AIClient.Failure(message: "點數用完了")), "點數用完了")
+        XCTAssertEqual(AIClient.failureMessage(for: AIClient.Failure(message: "次數用完了")), "次數用完了")
         XCTAssertNotEqual(AIClient.offlineMessage, AIClient.fallbackMessage)
         XCTAssertFalse(AIClient.rescanMessage.contains("設定"), "對答裡到不了設定，不叫人去設定")
     }
@@ -217,7 +217,7 @@ final class TalkFlowTests: XCTestCase {
         for (scanned, want) in [(true, AIClient.notBridgeMessage), (false, AIClient.notBridgeLinkMessage)] {
             do {
                 _ = try await AIClient.shared.connect("https://example.com", scanned: scanned)
-                XCTFail("不是薯記的網址不能連")
+                XCTFail("不是習慣史萊姆的網址不能連")
             } catch let f as AIClient.Failure {
                 XCTAssertEqual(f.message, want)
             } catch {
