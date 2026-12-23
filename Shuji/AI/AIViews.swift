@@ -115,7 +115,7 @@ struct AIConsentPage: View {
         VStack(alignment: .leading, spacing: Sp.s4) {
             SheetTitle("先說清楚資料去哪")
             Card {
-                RowLabel(text: "送到薯記的伺服器，再交給 Anthropic 的 Claude", mini: "伺服器不存你寫的字，只記這台裝置今天用了幾次")
+                RowLabel(text: "送到薯記的伺服器，再交給 Anthropic 的 Claude", mini: "伺服器不存你寫的字，只記你用了幾次 AI。買過完整版的話，也會用購買紀錄確認")
                 RowSep()
                 RowLabel(text: "只送這一次需要的內容", mini: "例如你的習慣和剛寫的那幾句，不送整份紀錄")
                 RowSep()
