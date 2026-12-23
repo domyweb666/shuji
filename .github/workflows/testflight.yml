@@ -26,8 +26,8 @@ jobs:
   upload:
     name: 建置並上傳 TestFlight
     # Apple 現在只收用 iOS 26 SDK（Xcode 26）編的 app，舊版 Xcode 編的會在上傳驗證被退
-    runs-on: macos-26
-    timeout-minutes: 60
+    runs-on: macos-26-intel
+    timeout-minutes: 75
     env:
       BUILD_NUMBER: ${{ github.run_number }}
     steps:
