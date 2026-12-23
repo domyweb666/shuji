@@ -239,10 +239,10 @@ extension AppState {
         outings.last { $0.habit == habitID && $0.day == today }.flatMap { HomeSpot.find($0.spot) }
     }
 
-    /// 今天可不可以出門：餵過了、今天還沒出去過、還沒畢業。蛋餵了就孵出來，不用另外擋
+    /// 今天可不可以出門：餵過了、今天還沒出去過、還沒畢業、沒在出遠門。蛋餵了就孵出來，不用另外擋
     func canFling(_ habitID: String, today: DayKey) -> Bool {
         guard didLog(habitID, on: today), !basket.contains(where: { $0.habit == habitID }) else { return false }
-        return !outings.contains { $0.habit == habitID && $0.day == today }
+        return !isTraveling(habitID, today: today) && !outings.contains { $0.habit == habitID && $0.day == today }
     }
 
     /// 收到的明信片：一個地方一張，留第一次去的那次。今天去的明天才有

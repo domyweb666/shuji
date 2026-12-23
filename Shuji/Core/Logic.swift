@@ -288,12 +288,14 @@ extension AppState {
         if reviewPending(today: t) { return [.review] }
         var out: [AutoAsk] = []
         let sg = signals(today: t)
+        // 牠在出遠門：畢業和放手等牠到家再問
+        let away = isTraveling(h.id, today: t)
         if sg.grown {
-            out.append(.dig)
+            if !away { out.append(.dig) }
         } else if sg.s1 {
             if pressureDay.map({ DayKey.days(from: $0, to: t) >= AutoAsk.pressure.cooldown }) ?? true {
                 out.append(.pressure)
-            } else if letgoResult?.end.map({ DayKey.days(from: $0, to: t) >= AutoAsk.letgo.cooldown }) ?? true {
+            } else if !away, letgoResult?.end.map({ DayKey.days(from: $0, to: t) >= AutoAsk.letgo.cooldown }) ?? true {
                 out.append(.letgo)
             }
         }

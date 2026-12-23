@@ -564,6 +564,8 @@ struct AppState: Codable, Equatable {
     var nextGene: GeneRef? = nil
     /// 彈出窗外的紀錄，照先後（Fling.swift）。明信片從這裡算
     var outings: [Outing] = []
+    /// 出遠門的紀錄，照先後（Trip.swift）。東西、明信片從這裡和 outings 算
+    var trips: [Trip] = []
     var settings: Settings = Settings()
     /// 測試區「往後 N 天」。正式版永遠是 0。
     var dayOffset: Int = 0
@@ -572,7 +574,7 @@ struct AppState: Codable, Equatable {
 
     enum CodingKeys: String, CodingKey {
         case v, habit, others, pastHabits, records, reviews, marks, changes, observations, trials, seen,
-             gaps, checks, basket, queue, justDug, slimes, nextGene, outings, settings, dayOffset
+             gaps, checks, basket, queue, justDug, slimes, nextGene, outings, trips, settings, dayOffset
     }
 
     init(from decoder: Decoder) throws {
@@ -604,8 +606,10 @@ struct AppState: Codable, Equatable {
         slimes = births?.compactMap(\.value) ?? []
         nextGene = try? c.decodeIfPresent(GeneRef.self, forKey: .nextGene)
         // 舊存檔沒有這欄
-        let trips: [Lenient<Outing>]? = try? c.decodeIfPresent([Lenient<Outing>].self, forKey: .outings)
-        outings = trips?.compactMap(\.value) ?? []
+        let flings: [Lenient<Outing>]? = try? c.decodeIfPresent([Lenient<Outing>].self, forKey: .outings)
+        outings = flings?.compactMap(\.value) ?? []
+        let far: [Lenient<Trip>]? = try? c.decodeIfPresent([Lenient<Trip>].self, forKey: .trips)
+        trips = far?.compactMap(\.value) ?? []
         settings = try c.decodeIfPresent(Settings.self, forKey: .settings) ?? Settings()
         dayOffset = Int(try c.decodeIfPresent(Double.self, forKey: .dayOffset) ?? 0)
     }
