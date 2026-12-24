@@ -7,7 +7,7 @@ import Foundation
 /// 好幾個在養時（5-01）：今天只剩一個沒記就直接記那個；兩個以上照系統的方式問要記哪個。
 struct LogNodeIntent: AppIntent {
     static let title: LocalizedStringResource = "記今天做了"
-    static let description = IntentDescription("做完最小一步之後記一次。今天記過、跳過、放手測試中都不會重複記。")
+    static let description = IntentDescription("做完最小的一步之後記一次。今天記過、跳過，或正在放手試試，都不會重複記。")
     static let openAppWhenRun = false
 
     @Parameter(title: "習慣")

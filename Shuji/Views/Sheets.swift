@@ -260,7 +260,7 @@ struct DaySheet: View {
 
     private var status: String {
         guard let log else {
-            if store.state.ledger(today: store.today).isLetGo(day) { return "放手測試" }
+            if store.state.ledger(today: store.today).isLetGo(day) { return "放手試試" }
             return isToday ? "還沒做" : "沒做"
         }
         if log.t == .done { return "做了" }
@@ -334,8 +334,8 @@ struct TipsSheet: View {
 
     var body: some View {
         SheetFrame(full: true, close: true) {
-            SheetTitle("讓開始更容易")
-            SheetNote("時機到的那一刻，手邊的阻力越小越好。三件前一晚就能做的事：")
+            SheetTitle("先準備好")
+            SheetNote("先把東西準備好，就比較容易開始。前一天晚上可以先做這三件事：")
             Card {
                 ForEach(Array(Phrases.tips.enumerated()), id: \.offset) { i, tip in
                     if i > 0 { RowSep() }
@@ -369,8 +369,8 @@ struct UnfitSheet: View {
 
     var body: some View {
         SheetFrame(full: true, close: true) {
-            SheetTitle("什麼時候不適合用這個 app")
-            SheetNote("這個 app 幫你把一個新行為接到生活裡的固定瞬間。下面這些情況，單靠習慣設計不夠，先找專業的人看：")
+            SheetTitle("有些事，要找大人或醫生幫忙")
+            SheetNote("這個 app 只能幫你養小習慣。如果有下面這些事，先找專業的人幫忙：")
             Card {
                 RowLabel(text: "停不下來的渴望、量控制不了、不做會很難受（菸、酒、賭博、某些網路使用）")
                 RowSep()
@@ -433,11 +433,11 @@ struct ExportSheet: View {
 
     var body: some View {
         SheetFrame {
-            SheetTitle("匯出備份")
-            SheetNote("存成一個檔案，放到 iCloud 雲碟、傳給自己都可以。要還原時用「從備份還原」選這個檔，或把內容貼進去。")
+            SheetTitle("把資料存起來")
+            SheetNote("存成一個檔案，放到 iCloud 雲碟、傳給自己都可以。要拿回來的時候，用「把以前存的拿回來」選這個檔案，或把內容貼進去。")
             if let fileURL {
                 ShareLink(item: fileURL, preview: SharePreview("習慣史萊姆備份", image: Image(systemName: "drop.fill"))) {
-                    Text("分享備份檔")
+                    Text("把檔案存出去")
                         .domyType(Ty.headline)
                         .foregroundStyle(Theme.onAccent)
                         .frame(maxWidth: .infinity)
@@ -450,7 +450,7 @@ struct ExportSheet: View {
                 UIPasteboard.general.string = json
                 store.show("複製好了。")
             }
-            SheetNote("這段文字跟網頁原型的備份是同一種格式，兩邊可以互相還原。")
+            SheetNote("這段字跟網頁版存的是同一種，兩邊可以互相用。")
         }
         .onAppear { prepare() }
     }
@@ -477,8 +477,8 @@ struct RestoreSheet: View {
 
     var body: some View {
         SheetFrame(full: true, close: true) {
-            SheetTitle("從備份還原")
-            SheetNote("貼上之前匯出的那段文字，或選一個備份檔。目前的資料會被取代。")
+            SheetTitle("把以前存的拿回來")
+            SheetNote("貼上以前存的那段字，或選以前存的檔案。現在的資料會被換掉。")
             TextEditor(text: $text)
                 .font(.system(Ty.footnote.textStyle, design: .monospaced))
                 .scrollContentBackground(.hidden)
@@ -489,14 +489,14 @@ struct RestoreSheet: View {
             if failed {
                 HStack(alignment: .top, spacing: Sp.s2) {
                     Image(systemName: "exclamationmark.circle").accessibilityHidden(true)
-                    Text("這段讀不出來，確認是完整複製的那一整段。")
+                    Text("這段字讀不出來。看看是不是沒有全部複製到。")
                 }
                 .domyType(Ty.footnote)
                 .foregroundStyle(Theme.danger)
                 .padding(.horizontal, Sp.s1)
             }
-            DomyButton("選備份檔", variant: .secondary) { picking = true }
-            DomyButton("還原") {
+            DomyButton("選以前存的檔案", variant: .secondary) { picking = true }
+            DomyButton("拿回來") {
                 if store.importJSON(text) {
                     dismiss()
                 } else {
@@ -544,7 +544,7 @@ struct PotatoSheet: View {
                 portrait(slime)
             }
             Card {
-                RowLabel(text: "時機", value: potato.trigger)
+                RowLabel(text: "前面那件事", value: potato.trigger)
                 RowSep()
                 RowLabel(text: "做了", value: "\(potato.nodes) 天")
                 RowSep()
@@ -600,7 +600,7 @@ struct UnfinishedSheet: View {
         SheetFrame {
             SheetTitle(item.habit.floor)
             Card {
-                RowLabel(text: "時機", value: item.habit.trigger)
+                RowLabel(text: "前面那件事", value: item.habit.trigger)
                 RowSep()
                 RowLabel(text: "做了", value: "\(item.done) 天")
                 RowSep()

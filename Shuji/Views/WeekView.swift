@@ -67,7 +67,7 @@ struct WeekDemo: View {
             let d = end.adding(i - 20)
             if d.weekday != 0 && d.weekday != 6 { logs[d.string] = ["t": "done"] }
         }
-        let habit: [String: Any] = ["floor": "坐上蒲團", "trigger": "刷完牙", "planted": end.adding(-20).string, "estimatedDays": 60]
+        let habit: [String: Any] = ["floor": "坐到墊子上", "trigger": "刷完牙", "planted": end.adding(-20).string, "estimatedDays": 60]
         let json: [String: Any] = ["habit": habit, "logs": logs]
         if let data = try? JSONSerialization.data(withJSONObject: json),
            let state = try? JSONDecoder().decode(AppState.self, from: data) {
@@ -99,7 +99,7 @@ struct AskSheet: View {
                 store.dig()
             }, onNo: { dismiss() })
         case .pressure:
-            AskCard(title: "最近有特別忙或累的一週嗎？那週也照做了嗎？", yes: "有，照做了", no: "還沒遇到，或那週掉了", onYes: {
+            AskCard(title: "最近有沒有哪個禮拜特別忙、特別累？那個禮拜也有做嗎？", yes: "有，照做了", no: "沒有遇到，或是那個禮拜沒做", onYes: {
                 store.setPressure(true)
                 dismiss()
             }, onNo: {
@@ -107,7 +107,7 @@ struct AskSheet: View {
                 dismiss()
             })
         case .letgo:
-            AskCard(title: "試試看，接下來兩週照常做，不用記", yes: "試兩週", no: "先不要", onYes: {
+            AskCard(title: "試試看：接下來兩個禮拜一樣做，但是不用來按", yes: "試兩週", no: "先不要", onYes: {
                 store.startLetGo()
                 dismiss()
             }, onNo: { dismiss() })
@@ -244,9 +244,9 @@ struct ReviewQuestions: View {
                             .id("cells-\(step)")
                             .accessibilityIdentifier("review-q\(step + 1)")
                         HStack {
-                            Text("完全不像")
+                            Text("一點都不像我")
                             Spacer()
-                            Text("完全就是")
+                            Text("就是我")
                         }
                         .domyType(Ty.footnote)
                         .foregroundStyle(Theme.fg2)

@@ -149,7 +149,7 @@ try {
     await load(none); await tap('更多', 1200); await shot('talk-more');
     await load(none); await tap('連電腦的 Claude', 1800); await shot('talk-connect');
     await load({ ...none, queue: ['坐上蒲團按計時器'] }); await shot('talk-queue');
-    await load(make()); await tap('設定', 1500); await shot('talk-set'); await tap('重新規劃習慣', 1500); await shot('talk-replan'); await dump('talk-replan');
+    await load(make()); await tap('設定', 1500); await shot('talk-set'); await tap('重新想一個習慣', 1500); await shot('talk-replan'); await dump('talk-replan');
     if (await tap('重新規劃', 1800)) { await shot('talk-replan-open'); await dump('talk-replan-open'); await tap('自己填', 1500); await shot('talk-replan-manual'); }
   }
   log('DONE');

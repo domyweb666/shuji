@@ -369,7 +369,7 @@ final class SlimeTests: XCTestCase {
 
     func testKindFollowsCategory() {
         let cases: [(String, SlimeKind)] = [
-            ("打開檔案寫一句", .taro), ("讀一頁書", .diedou), ("換上球鞋出門", .mint), ("坐上蒲團按計時器", .xiancao),
+            ("打開檔案寫一句", .taro), ("讀一頁書", .diedou), ("換上球鞋出門", .mint), ("坐上蒲團按計時器", .xiancao), ("坐到墊子上按計時器", .xiancao),
             ("背一個單字", .qishui), ("掃地", .peach), ("喝一杯水", .buding), ("摸摸貓", .honey),
         ]
         for (floor, kind) in cases { XCTAssertEqual(SlimeRule.kind(for: habit("a", floor: floor)), kind, floor) }

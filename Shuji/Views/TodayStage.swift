@@ -606,7 +606,7 @@ struct TodayStage: View {
             // 蛋的殼色就是牠孵出來的顏色，同一個欄位
             HoldButton(title: trip == nil ? "按住，今天做了" : "按住，做個便當",
                        jelly: shape?.shell ?? Theme.accent, lite: shape?.lite ?? Theme.soft,
-                       hint: store.state.longAbsence(today: t) ? "從今天再開始" : "做完最小一步，按住一下",
+                       hint: store.state.longAbsence(today: t) ? "從今天再開始" : "做完最小的一步，按住一下",
                        onDrop: { dropFrame = $0 }) { feed() }
         } else if aimingNow {
             HStack(spacing: Sp.s3) {

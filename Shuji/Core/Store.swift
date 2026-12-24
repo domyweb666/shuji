@@ -236,9 +236,9 @@ final class Store {
         if hadData {
             // 蓋掉之前有東西：提示條給「復原」，讀那份還原前的備份回來（4-05）
             beforeImport = (backup, previous)
-            show("還原好了", icon: "square.and.arrow.down", action: "復原") { [weak self] in self?.undoImport() }
+            show("拿回來了", icon: "square.and.arrow.down", action: "復原") { [weak self] in self?.undoImport() }
         } else {
-            show("還原好了")
+            show("拿回來了")
         }
         return true
     }
@@ -305,7 +305,7 @@ final class Store {
         state.nextGene = nil
         if let i = state.queue.firstIndex(of: floor) { state.queue.remove(at: i) }
         save()
-        show("開始養了。做完最小一步，就按住。")
+        show("開始養了。做完最小的一步，就按住。")
     }
 
     // MARK: 記
@@ -478,7 +478,7 @@ final class Store {
         }
         let v = state.viewing(id)
         if v.justDug != nil { return "牠剛畢業了。先打開習慣史萊姆養下一個。" }
-        if v.letgo != nil { return "放手測試中，照常做就好，不用記。" }
+        if v.letgo != nil { return "現在在放手試試。一樣每天做，不用來按。" }
         if let log = v.log(on: t) {
             return log.t == .leave ? "今天跳過了。" : "今天已經做過了。"
         }
@@ -516,7 +516,7 @@ final class Store {
         guard let h = state.habit else { return }
         addMark(.letgoStart, habit: h.id, prior: state.doneInLast14Days(today: today))
         save()
-        show("接下來兩週照常做，不用記。")
+        show("接下來兩個禮拜，一樣每天做，不用來按。")
     }
 
     /// 放手兩週到了，憑感覺回想做了幾天。nil 是「記不清楚」：這次不算過

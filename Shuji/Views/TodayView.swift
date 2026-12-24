@@ -175,7 +175,7 @@ struct TodayView: View {
                 Sentence(trigger: h.trigger, floor: floor)
                 // 拆兩行：重點字不折到第二行（2-17）
                 VStack(alignment: .leading, spacing: Sp.s1) {
-                    note("放手測試中，照常做就好，不用記。")
+                    note("現在在放手試試。一樣每天做，不用來按。")
                     if let end = store.state.letgoEndText {
                         Text(end)
                             .domyType(Ty.subheadline)
@@ -198,11 +198,11 @@ struct TodayView: View {
                 Sentence(trigger: h.trigger, floor: floor)
                 if store.state.consecutiveMissed(today: t) >= 2 {
                     if AIClient.shared.isAvailable {
-                        textLink("連著沒做，找找看哪裡卡住") { sheet = .diagnose }
+                        textLink("好幾天沒做了，找找看是哪裡卡住") { sheet = .diagnose }
                     } else {
-                        textLink("卡住的話，看看時機對不對，或最小一步太大") { goSentence(nil) }
+                        textLink("卡住了嗎？可能是接錯了事情，也可能是那一步太大") { goSentence(nil) }
                     }
-                    if !h.backup.isEmpty { note("不順的時候：\(h.backup)") }
+                    if !h.backup.isEmpty { note("做不到的時候：\(h.backup)") }
                 }
             }
         }
@@ -427,7 +427,7 @@ struct DugView: View {
                     DomyStat(value: "\(p.days)", unit: "天", label: "養了"),
                 ], columns: 3)
             }
-            Text("時機、東西擺的位置都留著，只是不用再記了。")
+            Text("跟以前一樣做就好，只是不用再來按了。")
                 .domyType(Ty.subheadline)
                 .foregroundStyle(Theme.cream)
                 .fixedSize(horizontal: false, vertical: true)
@@ -460,7 +460,7 @@ struct DugView: View {
 
     /// 留下的基因：排得下就一排，排不下才換行
     private func genes(_ slime: SlimeProfile) -> some View {
-        let spoken = "留下的基因：" + slime.own.map { "\($0.label)，\($0.why(days: slime.days))" }.joined(separator: "、")
+        let spoken = "牠留給下一顆蛋的：" + slime.own.map { "\($0.label)，\($0.why(days: slime.days))" }.joined(separator: "、")
         return ViewThatFits(in: .horizontal) {
             HStack(spacing: Sp.s2) {
                 ForEach(Array(slime.own.enumerated()), id: \.offset) { _, trait in
@@ -482,7 +482,7 @@ struct LetGoEndView: View {
     @State private var days: Int? = nil
 
     var body: some View {
-        SwitcherScreen(title: "放手兩週到了", sub: "不用翻紀錄，憑感覺回想就好。", onAdd: onAdd) {
+        SwitcherScreen(title: "兩個禮拜到了", sub: "不用去查，想得起來多少就多少。", onAdd: onAdd) {
             Card {
                 CardBody(spacing: Sp.s3) {
                     Text(Copy.t(.p3, ["floor": store.state.habit?.floor ?? ""]))

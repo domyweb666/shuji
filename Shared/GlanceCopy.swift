@@ -29,7 +29,7 @@ enum GlanceCopy {
         .widgetNone: "今天還沒做 · 已做 {n} 天",
         .widgetNoneFirst: "今天還沒做",
         .widgetLeave: "今天跳過",
-        .widgetLetGo: "放手測試中，不用記",
+        .widgetLetGo: "放手試試，不用來按",
         .widgetDug: "畢業了，養下一個",
         .widgetEmpty: "還沒開始養",
         .siriDone: "記好了。{floor}，第 {n} 天。",

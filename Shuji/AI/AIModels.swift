@@ -23,10 +23,10 @@ enum HabitField: String, Codable {
 
     var label: String {
         switch self {
-        case .trigger: return "如果（時機）"
-        case .floor: return "我就（最小一步）"
-        case .backup, .obstacle: return "不順的時候"
-        case .travelFloor: return "旅行版最小一步"
+        case .trigger: return "如果（前面那件事）"
+        case .floor: return "我就（最小的一步）"
+        case .backup, .obstacle: return "做不到的時候"
+        case .travelFloor: return "出遠門時最小的一步"
         }
     }
 
@@ -124,11 +124,11 @@ struct RivalOutput: Decodable {
 
     var rivalLabel: String {
         switch rival_type {
-        case "temptation": return "誘惑：有想要的拉扯感"
-        case "autopilot": return "手自己動：回過神已經在做"
-        case "internal": return "內在線索：焦慮、無聊或累"
+        case "temptation": return "很想要：忍不住想去碰"
+        case "autopilot": return "手自己動：不知不覺就在做了"
+        case "internal": return "心裡的感覺：緊張、無聊或很累"
         case "social": return "人或場合"
-        default: return "對手"
+        default: return "會跟它搶的"
         }
     }
 }
@@ -151,10 +151,10 @@ struct AuditOutput: Decodable {
 
     var pathLabel: String {
         switch path {
-        case "keep": return "維持"
-        case "scale": return "加量"
-        case "relocate": return "換情境"
-        case "retire": return "退場"
+        case "keep": return "照舊"
+        case "scale": return "多做一點"
+        case "relocate": return "換個時候或地方做"
+        case "retire": return "先不做了"
         default: return path
         }
     }

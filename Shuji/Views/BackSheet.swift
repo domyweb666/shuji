@@ -134,14 +134,14 @@ struct StuckSheet: View {
         SheetFrame(fit: true) {
             SheetTitle("上次卡在哪？")
             Card {
-                RowButton(text: "那個時機沒出現") { pick(.trigger) }
+                RowButton(text: "前面那件事那天沒做") { pick(.trigger) }
                 RowSep()
-                RowButton(text: "最小一步太大") { pick(.floor) }
+                RowButton(text: "那一步太大了") { pick(.floor) }
                 RowSep()
-                RowButton(text: "旁邊有更近的東西搶走了") { pick(.tips) }
+                RowButton(text: "跑去玩別的了") { pick(.tips) }
             }
             if AIClient.shared.isAvailable {
-                DomyButton("回答三題，幫我找哪裡要改", variant: .plain, size: .compact, fullWidth: true) { pick(.diagnose) }
+                DomyButton("回答三題，我幫你找要改哪裡", variant: .plain, size: .compact, fullWidth: true) { pick(.diagnose) }
             }
         }
     }

@@ -111,7 +111,7 @@ final class RedesignTodayTests: XCTestCase {
         let before = s.state.habit!.id
         XCTAssertTrue(s.importJSON("{\"habit\":{\"floor\":\"讀一頁書\",\"trigger\":\"刷完牙\",\"planted\":\"2026-11-01\"},\"logs\":{\"2026-11-02\":{\"t\":\"done\"}}}"))
         XCTAssertEqual(s.state.habit?.floor, "讀一頁書")
-        XCTAssertEqual(s.toast, "還原好了")
+        XCTAssertEqual(s.toast, "拿回來了")
         XCTAssertEqual(s.toastAction, "復原")
         s.tapToastAction()
         XCTAssertEqual(s.state.habit?.id, before, "讀還原前的備份回來")

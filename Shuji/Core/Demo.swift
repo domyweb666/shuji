@@ -30,7 +30,7 @@ extension AppState {
         for (i, a) in av.enumerated() {
             s.weekly.append(WeeklyReview(date: start.adding(6 + i * 7), scores: [a, a, a, a]))
         }
-        s.queue = ["坐上蒲團按計時器", "換上球鞋拿球出門"]
+        s.queue = ["坐到墊子上按計時器", "換上球鞋拿球出門"]
         s.basket = [Potato(floor: "刷完牙做一下伸展", trigger: "刷完牙", nodes: 71, ret: 9, days: 84,
                            planted: start.adding(-90), dug: start.adding(-6))]
         return s.migrated(today: t)

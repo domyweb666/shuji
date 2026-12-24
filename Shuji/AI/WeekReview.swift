@@ -220,7 +220,7 @@ enum WeekWords {
         // 規律過了門檻，而且這週真的全部漏在那一邊，才講「都」
         let weekend: Set<String> = ["星期六", "星期日"]
         if i.pattern == "weekend", missed.allSatisfy({ weekend.contains($0) }) { return "漏的都在週末。" }
-        if i.pattern == "weekday", missed.allSatisfy({ !weekend.contains($0) }) { return "漏的都在平日。" }
+        if i.pattern == "weekday", missed.allSatisfy({ !weekend.contains($0) }) { return "漏的都在星期一到五。" }
         return "這週漏了 \(missed.count) 天。"
     }
 
@@ -282,10 +282,10 @@ enum ReviewScale {
 
     /// 0 是還沒選
     static func spoken(_ n: Int) -> String {
-        guard (1...count).contains(n) else { return "還沒選，從完全不像到完全就是" }
+        guard (1...count).contains(n) else { return "還沒選，從一點都不像我到就是我" }
         let base = "第 \(n) 格，共 \(count) 格"
-        if n == 1 { return base + "，完全不像" }
-        if n == count { return base + "，完全就是" }
+        if n == 1 { return base + "，一點都不像我" }
+        if n == count { return base + "，就是我" }
         return base
     }
 

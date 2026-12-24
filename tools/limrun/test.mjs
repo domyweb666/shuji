@@ -190,7 +190,7 @@ try {
   await shot('02-ob1-typed');
   await tapLabel('下一步', { wait: 900 });
   await shot('03-ob2');
-  check('第二步出現「掛在哪裡」', await has('掛在哪裡'));
+  check('第二步出現「接在哪件事後面」', await has('接在哪件事後面'));
   await tapLabel('起床喝完第一杯水', { wait: 600 }); // 點範例片
   await shot('04-ob2-typed');
   // 鍵盤蓋住「開始養」，按 return（欄位的 onSubmit 也會開始養）；不行再捲下去點
@@ -283,7 +283,7 @@ try {
 
   // 開始四問（田頁或今天頁的連結）
   await goPage('紀錄');
-  if (await tapLabel('做這週的開始四問', { contains: true, wait: 1000 })) {
+  if (await tapLabel('答這週的四個小問題', { contains: true, wait: 1000 })) {
     await shot('18-review');
     await dump('review');
     check('四問沒點之前不能記', await has('四題都點一下才能記'));

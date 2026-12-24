@@ -154,7 +154,7 @@ struct TalkView: View {
         if let onRestore {
             Menu {
                 Button("連電腦的 Claude") { openConnect(scan: false) }
-                Button("從備份還原") { onRestore() }
+                Button("把以前存的拿回來") { onRestore() }
             } label: {
                 Image(systemName: "ellipsis")
                     .font(Ty.headline.font)
@@ -345,14 +345,14 @@ struct TalkView: View {
             return Words(lead: model.offer.lead.isEmpty ? "那個時候，最常把你拉走的是？" : model.offer.lead,
                          big: "誰會跟它搶？", foot: "")
         case .block:
-            return Words(lead: model.offer.lead.isEmpty ? "前一晚做好，那一刻就不用忍" : model.offer.lead,
+            return Words(lead: model.offer.lead.isEmpty ? "前一天晚上先弄好，到時候就不用忍" : model.offer.lead,
                          big: "先把它擋開", foot: "")
         case .reward:
             return Words(lead: model.offer.lead.isEmpty ? "做完馬上就有的" : model.offer.lead,
                          big: "做完給自己什麼？", foot: "")
         case .plan:
             let n = model.days ?? HabitDifficulty.medium.days
-            return Words(lead: "\(model.trigger)，就\(model.floor)。", big: "預估 \(n) 天",
+            return Words(lead: "\(model.trigger)，就\(model.floor)。", big: "大概要 \(n) 天",
                          foot: TalkModel.dueLine(today: store.today, days: n))
         }
     }

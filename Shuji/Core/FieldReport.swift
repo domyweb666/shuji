@@ -27,7 +27,7 @@ extension MonthDay.Kind {
         case .back: return "回來"
         case .leave: return "跳過"
         case .missed: return "沒做"
-        case .letgo: return "放手測試"
+        case .letgo: return "放手試試"
         case .pending: return "還沒做"
         case .before, .future: return ""
         }
@@ -68,7 +68,7 @@ struct WeekBarData: Equatable {
     /// 讀屏念的一句
     var spoken: String {
         let week = current ? "這週" : start.short + "那週"
-        if letgo { return "\(week)，放手測試" }
+        if letgo { return "\(week)，放手試試" }
         return current ? "這週到現在 \(done) 天" : "\(week)，\(done) 天"
     }
 }
