@@ -360,7 +360,7 @@ struct PlantHelper: View {
                 if o.type == "ok" {
                     Card {
                         CardBody(spacing: Sp.s3) {
-                            Eyebrow("最小的一步，挑一個")
+                            Eyebrow("最小一步，挑一個")
                             ChipFlow(items: o.floors, accent: true, selected: trimmed(floor)) { floor = $0 }
                             if !o.note.isEmpty {
                                 Text(o.note).domyType(Ty.footnote).foregroundStyle(Theme.fg2)
@@ -368,7 +368,7 @@ struct PlantHelper: View {
                             }
                         }
                     }
-                    Foot("要接在哪件事後面，下一頁再選。")
+                    Foot("時機的候選放在下一步。")
                 } else if let m = o.message, !m.isEmpty {
                     WarnBox { Text(m) }
                 }
@@ -409,7 +409,7 @@ struct ObstacleSheet: View {
             if call.needsConsent {
                 AIConsentPage(agree: { call.consented() }, decline: { call.declined() })
             } else {
-                SheetTitle(given ? "下次遇到「\(interruptions)」" : "做不到的時候")
+                SheetTitle(given ? "下次遇到「\(interruptions)」" : "不順的時候")
                 if !given { form }
                 if !call.isLoading, !given || asked {
                     DomyButton(call.output == nil ? "幫我想" : "再想一次",
@@ -429,7 +429,7 @@ struct ObstacleSheet: View {
 
     @ViewBuilder
     private var form: some View {
-        SheetNote("這兩個禮拜，你常常因為什麼事沒做？寫一兩個就好。沒有的話可以不寫。")
+        SheetNote("過去兩週，這件事最常怎麼被打斷？挑最常見的一兩個寫就好。沒被打斷過也可以空著。")
         AIInput(placeholder: "早上有時候要趕出門，週末常常睡到中午", text: $interruptions, limit: 300)
         Card {
             DomyToggleRow(label: "最近會出遠門", isOn: $travels)
@@ -447,7 +447,7 @@ struct ObstacleSheet: View {
             SuggestionCard(text: "如果\(p.if)，就\(p.then)。", field: .backup, caption: "被「\(p.if)」擋住的時候")
         }
         if let b = o.backup, !b.isEmpty {
-            SuggestionCard(text: b, field: .backup, caption: "前面那件事沒做的那天")
+            SuggestionCard(text: b, field: .backup, caption: "時機沒出現的那天")
         }
         if let t = o.travel {
             if t.portable, !t.floor.isEmpty {
@@ -468,12 +468,12 @@ struct RivalHelper: View {
     @State private var rival = ""
     @State private var feel = ""
     @State private var call = AICall<RivalOutput>()
-    private static let feels = ["有想要的感覺", "不知不覺就在做了", "緊張、無聊或很累", "跟某個人或場合有關"]
+    private static let feels = ["有想要的感覺", "回過神已經在做", "焦慮、無聊或累", "跟某個人或場合有關"]
 
     var body: some View {
         VStack(alignment: .leading, spacing: Sp.s4) {
-            SectionTitle("誰會跟它搶")
-            AIQuestion(title: "要開始做的時候，你手上常常拿著什麼？") {
+            SectionTitle("那一刻的對手")
+            AIQuestion(title: "時機到的那一刻，你通常手上拿著什麼、或正在做什麼？") {
                 AIInput(placeholder: "手機，會先看一下訊息，常常就滑掉半小時", text: $rival)
             }
             AIQuestion(title: "那時候比較像") {
@@ -490,9 +490,9 @@ struct RivalHelper: View {
                 Card {
                     RowLabel(text: o.rivalLabel)
                     RowSep()
-                    labeled("把它擋開", o.block)
+                    labeled("擋對手", o.block)
                     RowSep()
-                    labeled("讓自己好開始", o.clear)
+                    labeled("拆自己的路", o.clear)
                 }
                 if !o.note.isEmpty { Foot(o.note) }
             }
@@ -531,10 +531,10 @@ struct DiagnoseSheet: View {
                 AIConsentPage(agree: { call.consented() }, decline: { call.declined() })
             } else {
                 SheetTitle("回答三題")
-                SheetNote("想到什麼就寫什麼，一兩句就好。寫完我會告訴你可以改哪裡。")
-                question("前面那件事每天都有做嗎？", chips: ["有，每天都有", "有時候沒有", "很少出現"], text: $q1)
-                question("那一步會不會太大？", chips: ["不會", "累的日子做不到", "太大了"], text: $q2)
-                question("是不是跑去玩別的了？", chips: ["沒有", "手機", "想睡、很累"], text: $q3)
+                SheetNote("照實寫就好，一兩句。答完會給你一個要改的地方。")
+                question("時機有出現嗎？", chips: ["有，每天都有", "有時候沒有", "很少出現"], text: $q1)
+                question("最小一步太大嗎？", chips: ["不會", "累的日子做不到", "太大了"], text: $q2)
+                question("旁邊有更近的東西搶走了嗎？", chips: ["沒有", "手機", "想睡、很累"], text: $q3)
                 if !call.isLoading && call.output == nil {
                     DomyButton("幫我看哪裡要改", disabled: filled == 0) { run() }
                 }
@@ -601,19 +601,19 @@ struct AuditSheet: View {
 
     @ViewBuilder
     private var form: some View {
-        SheetTitle("三個月看一次")
-        SheetNote("每三個月看一次。選一個：照舊、多做一點、換個時候做、先不做了。")
+        SheetTitle("季稽核")
+        SheetNote("一季看一次。只選一條路：維持、加量、換情境或退場。")
         if let why = store.state.habit?.why, !why.isEmpty {
             Card { RowLabel(text: "你說這是為了", mini: why) }
         }
-        AIQuestion(title: "這三個月，它讓你變得怎麼樣？你喜歡嗎？") {
+        AIQuestion(title: "這一季它帶來了什麼？滿意嗎？") {
             AIInput(placeholder: "寫了很多，但大多是零散筆記，沒有一篇發出去", text: $satisfied, limit: 300)
         }
-        AIQuestion(title: "接下來三個月，你的生活會不會變？") {
-            AIInput(placeholder: "會去外地住兩個月", text: $change, limit: 300)
+        AIQuestion(title: "下一季時機、地點、作息會變嗎？") {
+            AIInput(placeholder: "下一季會去外地住兩個月", text: $change, limit: 300)
         }
         if !call.isLoading {
-            DomyButton(call.output == nil ? "開始看" : "再看一次",
+            DomyButton(call.output == nil ? "做稽核" : "再做一次",
                        variant: call.output == nil ? .primary : .secondary,
                        disabled: trimmed(satisfied).isEmpty) {
                 guard let input = store.state.auditInput(today: store.today, satisfied: trimmed(satisfied), contextChange: trimmed(change)) else { return }
@@ -625,7 +625,7 @@ struct AuditSheet: View {
     @ViewBuilder
     private func answer(_ o: AuditOutput) -> some View {
         Card {
-            RowLabel(text: "接下來", value: o.pathLabel)
+            RowLabel(text: "這一季走", value: o.pathLabel)
             RowSep()
             Text(o.change)
                 .domyType(Ty.body)

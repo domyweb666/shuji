@@ -108,7 +108,7 @@ final class FieldReportTests: XCTestCase {
 
         var q = Plot(planted: T.adding(-55))
         q.fill(to: T) { isWeekend($0) || $0.weekday == 1 || $0.weekday == 3 }
-        XCTAssertEqual(q.cards.gap?.answer, "星期一到五")
+        XCTAssertEqual(q.cards.gap?.answer, "平日")
 
         XCTAssertEqual(everyDay().cards.gap?.answer, "看不出差別")
     }
@@ -241,7 +241,7 @@ final class FieldReportTests: XCTestCase {
         XCTAssertEqual(m.days[21].spoken(today: T), "11月22日 星期日，今天，還沒做")
         XCTAssertEqual(m.days[3].spoken(today: T), "11月4日 星期三，回來")
         XCTAssertEqual(m.days[2].spoken(today: T), "11月3日 星期二，沒做")
-        XCTAssertEqual(m.days[10].spoken(today: T), "11月11日 星期三，放手試試")
+        XCTAssertEqual(m.days[10].spoken(today: T), "11月11日 星期三，放手測試")
         XCTAssertEqual(m.days[0].spoken(today: T), "11月1日 星期日", "種下之前只念日期")
         XCTAssertEqual(m.days[25].spoken(today: T), "11月26日 星期四")
     }
@@ -257,7 +257,7 @@ final class FieldReportTests: XCTestCase {
                        "前天以前只寫狀態")
         XCTAssertEqual(p.s.dayCard(d(5), today: T, editable: false).status, "跳過，出門")
         XCTAssertEqual(p.s.dayCard(d(4), today: T, editable: false).status, "回來")
-        XCTAssertEqual(p.s.dayCard(d(11), today: T, editable: false).status, "放手試試")
+        XCTAssertEqual(p.s.dayCard(d(11), today: T, editable: false).status, "放手測試")
         XCTAssertEqual(p.s.dayCard(T, today: T, editable: false).action, .none, "放手測試中、剛挖出來：今天也不給按")
     }
 
@@ -285,11 +285,11 @@ final class FieldReportTests: XCTestCase {
         XCTAssertEqual(rows[6].style, .letgo)
         XCTAssertEqual(rows[0].style, .past)
         XCTAssertEqual(rows.last?.spoken, "這週到現在 7 天")
-        XCTAssertEqual(rows[6].spoken, "11/9那週，放手試試")
+        XCTAssertEqual(rows[6].spoken, "11/9那週，放手測試")
         XCTAssertEqual(rows[5].spoken, "11/2那週，7 天")
         let letgoNow = WeekBarData(start: T.adding(-6), done: 0, current: true, letgo: true)
         XCTAssertEqual(letgoNow.style, .letgo)
-        XCTAssertEqual(letgoNow.spoken, "這週，放手試試")
+        XCTAssertEqual(letgoNow.spoken, "這週，放手測試")
         for r in rows + [letgoNow] {
             for w in Copy.forbidden { XCTAssertFalse(r.spoken.contains(w), "「\(r.spoken)」有禁用詞「\(w)」") }
         }

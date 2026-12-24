@@ -63,7 +63,7 @@ struct SettingsView: View {
         // 「重新規劃習慣？」確認框拿掉：舊的等對答「種下去」那一刻才收（Store.plant），中途取消什麼都沒動
         .fullScreenCover(isPresented: $replanning) { ReplanView() }
         .confirmationDialog("全部清除？", isPresented: $confirmWipe, titleVisibility: .visible) {
-            Button("全部刪掉，救不回來", role: .destructive) {
+            Button("清除全部，不可復原", role: .destructive) {
                 Haptic.remove()
                 // 設定在第二層：清完要回到最外面（首次設定）
                 store.route = []
@@ -71,7 +71,7 @@ struct SettingsView: View {
             }
             Button("取消", role: .cancel) {}
         } message: {
-            Text("史萊姆、紀錄、設定都會不見。先把資料存起來比較好。")
+            Text("史萊姆、紀錄、設定都會刪掉。先匯出備份比較穩。")
         } // 只有 Debug 測試區按得到；正式版照原型，不給清
     }
 
@@ -123,7 +123,7 @@ struct SettingsView: View {
                 // 設定自己就在第二層：往下推用 append，返回才會回到設定
                 pushRow("text.quote", "我的習慣") { store.route.append(.sentence) }
                 RowSep()
-                pushRow("arrow.triangle.2.circlepath", "重新想一個習慣") { replanning = true }
+                pushRow("arrow.triangle.2.circlepath", "重新規劃習慣") { replanning = true }
                 RowSep()
             }
             pushRow("photo", "窗外風景", value: store.pickedHomeView?.title ?? HomeViewPicker.autoTitle) {

@@ -83,9 +83,9 @@ struct FieldEstimate: Equatable {
         switch stage {
         case 0: return "頭一週只求每天出現，做多少不重要。"
         case 1: return "開始會有忘記的日子，漏了就從隔天再開始，不用補。"
-        case 2: return "開始比較不用想了。看看哪裡最常卡住，換掉它。"
-        case 3: return "快要不用想就會做了。試試看沒有人提醒，你會不會自己做。"
-        default: return "說好的天數做完了。接下來看四個小問題，就知道養成了沒。"
+        case 2: return "開始比較不用想了。留意哪個時機最常卡住，換掉它。"
+        case 3: return "快變成自動的了。試試看不靠提醒，時機一到會不會自己做。"
+        default: return "預計的天數走完了。之後開始四問的分數會說它養成了沒。"
         }
     }
 
@@ -97,7 +97,7 @@ struct FieldEstimate: Equatable {
         switch rate {
         case 0.85...: return "\(head)，很穩。"
         case 0.5..<0.85: return "\(head)，大部分的日子都有出現。"
-        case 0.01..<0.5: return "\(head)。少的時候，那一步可以再小一點。"
+        case 0.01..<0.5: return "\(head)。少的時候，最小一步可以再小一點。"
         default: return "\(head)。從今天再開始就好。"
         }
     }

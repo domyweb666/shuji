@@ -5,12 +5,12 @@ import SwiftUI
 
 /// 付費頁上的承諾句。多米逐字確認過才送審，要改先改規格
 enum FullPromise {
-    static let once = "付一次錢就好，不用每個月付。"
-    static let free = "養史萊姆、看週報、放小工具，都不用錢。"
-    static let habits = "可以一起養 5 隻。沒付錢是 2 隻。"
-    static let view = "窗外的風景可以自己選。沒選的話，每個星期一會自己換。"
-    static let plan = "AI 陪你想新習慣。每個月的次數用完，要等下個月。"
-    static let audit = "每三個月，AI 陪你看看這個習慣要不要改。"
+    static let once = "一次買斷，不訂閱。"
+    static let free = "養史萊姆、週報、小工具一直免費。"
+    static let habits = "同時養到 5 隻（免費 2 隻）。"
+    static let view = "窗外的風景自己挑，不挑就每週一自動換。"
+    static let plan = "AI 幫你規劃新習慣，每個月有次數上限。"
+    static let audit = "季稽核：一季一次，看要維持、加量、換情境或退場。"
 
     struct Line: Identifiable, Equatable {
         var icon: String

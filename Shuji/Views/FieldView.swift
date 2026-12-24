@@ -2,14 +2,14 @@ import SwiftUI
 
 /// 紀錄頁大標題下面那一行：直接講答案（預估什麼時候養成）。純文字，測試在 RecordPageTests
 enum RecordWords {
-    /// 例：「照這樣做下去，2 月中會養成。」隔年寫「明年 2 月中」。
+    /// 例：「照這個步調，2 月中養成。」隔年寫「明年 2 月中」。
     /// 資料不夠就不寫（nil）：種下第一天還沒有步調可以算、推不出日期。
     /// 預計的天數做滿了寫「走完了」；天數是猜的（舊習慣沒有預估）就不寫
     static func answer(_ e: FieldEstimate, today t: DayKey) -> String? {
         if e.done >= e.total { return e.guessed ? nil : "預計的 \(e.total) 天走完了。" }
         guard e.recentDays > 0, let f = e.finish else { return nil }
         let year: String = f.year > t.year ? "明年 " : ""
-        return "照這樣做下去，\(year)\(f.month) 月\(part(f.day))會養成。"
+        return "照這個步調，\(year)\(f.month) 月\(part(f.day))養成。"
     }
 
     /// 一個月分三段講：預估本來就沒有準到哪一天
@@ -233,7 +233,7 @@ struct FieldView: View {
         // 季稽核照舊放最底下
         if AIClient.shared.isAvailable && store.state.auditReady(today: t) {
             DomySection {
-                RowButton(text: "三個月看一次", value: purchases.isFull ? nil : "完整版", tone: .action) {
+                RowButton(text: "做這一季的稽核", value: purchases.isFull ? nil : "完整版", tone: .action) {
                     if purchases.isFull { showAudit = true } else { showPaywall = true }
                 }
             }

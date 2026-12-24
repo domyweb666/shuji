@@ -18,8 +18,8 @@ enum ShujiAchievements {
         // 田：習慣長得怎樣
         .init(id: "halfway", title: "走了一半", detail: "做到預計天數的一半", icon: "flag", group: "長大"),
         .init(id: "estimate", title: "走完預計", detail: "做滿預計的天數", icon: "flag.checkered", group: "長大"),
-        .init(id: "review1", title: "四個小問題", detail: "答完一次四個小問題", icon: "checklist", group: "長大"),
-        .init(id: "letgoPass", title: "放手也會做", detail: "放手試試那幾天照樣做了", icon: "hand.thumbsup", group: "長大"),
+        .init(id: "review1", title: "開始四問", detail: "做完一次開始四問", icon: "checklist", group: "長大"),
+        .init(id: "letgoPass", title: "放手也會做", detail: "放手測試那幾天照樣做了", icon: "hand.thumbsup", group: "長大"),
         .init(id: "twoHabits", title: "兩隻一起養", detail: "同時養兩個習慣", icon: "square.split.2x1", group: "長大"),
         // 養成了：挖出來的地瓜（2026-12-13 竹籃改名全部習慣，分組跟著改）
         .init(id: "potato1", title: "第一隻畢業", detail: "第一隻史萊姆畢業了", icon: "basket", group: "養成了"),

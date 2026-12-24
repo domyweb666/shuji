@@ -147,7 +147,7 @@ final class TalkModel {
     /// 種下去那頁的小字：照這樣做大概哪一天，連年份
     static func dueLine(today: DayKey, days: Int) -> String {
         let d = today.adding(days)
-        return "順利的話，大概 \(d.year) 年 \(d.month) 月 \(d.day) 日會養成。有人快，有人慢。我每週都會跟你說走到哪了。"
+        return "順利的話，大約 \(d.year) 年 \(d.month) 月 \(d.day) 日養成。快慢每個人不同，我每週會跟你說走到哪。"
     }
 
     /// 上一步選的那句，靠右的泡泡。偏題退回來時放他剛打的那句
@@ -555,9 +555,9 @@ extension TalkModel {
             return m
         }
         m.arrived(PlanOutput(type: "options", lead: "最累那天也做得到的是？",
-                             options: ["坐到墊子上", "深呼吸三次", "坐著一分鐘"]), at: .floor)
+                             options: ["坐到鋪墊上", "深呼吸三次", "坐著一分鐘"]), at: .floor)
         guard n > 2 else { return m }
-        m.floor = "坐到墊子上"
+        m.floor = "坐到鋪墊上"
         m.arrived(PlanOutput(type: "options", lead: "每天一定會做的是？",
                              options: ["洗完臉", "刷完牙", "泡好咖啡"]), at: .trigger)
         guard n > 3 else { return m }
@@ -566,8 +566,8 @@ extension TalkModel {
                              options: ["拿起手機看訊息", "直接去泡咖啡", "回房間躺一下"]), at: .rival)
         if n == 9 { return m }
         m.rival = "拿起手機看訊息"
-        m.arrived(PlanOutput(type: "options", lead: "前一天晚上先弄好，到時候就不用忍",
-                             options: ["手機放客廳充電", "前一天晚上先把墊子鋪好", "手機開飛航再進浴室"]), at: .block)
+        m.arrived(PlanOutput(type: "options", lead: "前一晚做好，那一刻就不用忍",
+                             options: ["手機放客廳充電", "前一晚把鋪墊鋪好", "手機開飛航再進浴室"]), at: .block)
         if n == 10 { return m }
         m.block = "手機放客廳充電"
         m.arrived(PlanOutput(type: "options", lead: "做完馬上有，才記得住",

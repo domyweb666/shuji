@@ -60,11 +60,11 @@ final class RecordPageTests: XCTestCase {
     func testAnswerLine() {
         var e = FieldEstimate(dayNumber: 24, done: 20, total: 66, guessed: false, finish: DayKey("2027-02-14")!,
                               recentDone: 12, recentDays: 14)
-        XCTAssertEqual(RecordWords.answer(e, today: T), "照這樣做下去，明年 2 月中會養成。", "跨年要寫明年")
+        XCTAssertEqual(RecordWords.answer(e, today: T), "照這個步調，明年 2 月中養成。", "跨年要寫明年")
         e.finish = DayKey("2026-12-03")!
-        XCTAssertEqual(RecordWords.answer(e, today: T), "照這樣做下去，12 月初會養成。")
+        XCTAssertEqual(RecordWords.answer(e, today: T), "照這個步調，12 月初養成。")
         e.finish = DayKey("2026-12-28")!
-        XCTAssertEqual(RecordWords.answer(e, today: T), "照這樣做下去，12 月底會養成。")
+        XCTAssertEqual(RecordWords.answer(e, today: T), "照這個步調，12 月底養成。")
         XCTAssertEqual([1, 10, 11, 20, 21, 31].map { RecordWords.part($0) }, ["初", "初", "中", "中", "底", "底"])
 
         e.recentDays = 0
@@ -85,7 +85,7 @@ final class RecordPageTests: XCTestCase {
         let e = s.fieldEstimate(today: T)!
         XCTAssertNotNil(e.finish)
         let line = RecordWords.answer(e, today: T)
-        XCTAssertEqual(line?.hasPrefix("照這樣做下去，"), true)
+        XCTAssertEqual(line?.hasPrefix("照這個步調，"), true)
         XCTAssertEqual(line?.hasSuffix("養成。"), true)
         for w in Copy.forbidden { XCTAssertEqual(line?.contains(w), false, "有禁用詞「\(w)」") }
 

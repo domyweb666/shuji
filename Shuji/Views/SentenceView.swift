@@ -12,7 +12,7 @@ struct SentenceView: View {
 
     var body: some View {
         DomyScreen {
-            DomySection(title: "我的約定", footer: habit.map { "如果\($0.trigger)，我就\($0.floor)。" }) {
+            DomySection(title: "開關句", footer: habit.map { "如果\($0.trigger)，我就\($0.floor)。" }) {
                 row(.trigger)
                 RowSep()
                 row(.floor)
@@ -204,7 +204,7 @@ struct HabitFieldPicker: View {
         let v = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !v.isEmpty else { return }
         if field == .floor && Wording.isNegative(v) {
-            warning = "「就」後面要寫一個做得到的動作。"
+            warning = "「就」後面要放一個做得出來的動作。"
             return
         }
         Haptic.select()

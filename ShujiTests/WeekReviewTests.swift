@@ -114,7 +114,7 @@ final class WeekReviewTests: XCTestCase {
         var s = state(planted: T.adding(-48))
         fill(&s, to: T) { isWeekend($0) || $0.weekday == 1 }
         XCTAssertEqual(input(s).pattern, "weekday")
-        XCTAssertEqual(WeekWords.fallback(input(s)), "漏的都在星期一到五。")
+        XCTAssertEqual(WeekWords.fallback(input(s)), "漏的都在平日。")
     }
 
     func testPatternWordsOnlyWhenThisWeekMatches() {
@@ -239,10 +239,10 @@ final class WeekReviewTests: XCTestCase {
     // MARK: 開始四問七格的讀屏字（第 9 項改法 3）
 
     func testReviewScaleWords() {
-        XCTAssertEqual(ReviewScale.spoken(0), "還沒選，從一點都不像我到就是我")
-        XCTAssertEqual(ReviewScale.spoken(1), "第 1 格，共 7 格，一點都不像我")
+        XCTAssertEqual(ReviewScale.spoken(0), "還沒選，從完全不像到完全就是")
+        XCTAssertEqual(ReviewScale.spoken(1), "第 1 格，共 7 格，完全不像")
         XCTAssertEqual(ReviewScale.spoken(4), "第 4 格，共 7 格")
-        XCTAssertEqual(ReviewScale.spoken(7), "第 7 格，共 7 格，就是我")
+        XCTAssertEqual(ReviewScale.spoken(7), "第 7 格，共 7 格，完全就是")
         for n in 0...7 {
             let line = ReviewScale.spoken(n)
             if n == 0 { XCTAssertFalse(line.contains { $0.isNumber }, "還沒選不念數字") }

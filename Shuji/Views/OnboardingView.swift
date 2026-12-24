@@ -175,10 +175,10 @@ struct ManualPlantView: View {
             said
             DomyHeader(title: "養一個習慣", sub: "一次只養一個，養成了再養下一個。") { EmptyView() }
             VStack(alignment: .leading, spacing: Sp.s3) {
-                fieldLabel("你每天想做什麼？先寫最小的一步。")
+                fieldLabel("每天想多做的事，最小的那一步是？")
                 bigInput("打開檔案寫一句", text: $floor, limit: 40, field: .floor)
                     .onSubmit { if canGoNext { goNext() } }
-                Foot("要很小很小。很累的那天，兩分鐘也做得完。")
+                Foot("小到最糟的一天也做得到，兩分鐘內做完。")
                 if !store.state.queue.isEmpty {
                     Eyebrow("排隊中").padding(.top, Sp.s2)
                     ChipFlow(items: store.state.queue, accent: true, selected: floorValue) { floor = $0 }
@@ -195,7 +195,7 @@ struct ManualPlantView: View {
             VStack(spacing: Sp.s2) {
                 DomyButton("下一步", disabled: !canGoNext) { goNext() }
                 if let onRestore {
-                    DomyButton("把以前存的拿回來", variant: .quiet, size: .compact) { onRestore() }
+                    DomyButton("從備份還原", variant: .quiet, size: .compact) { onRestore() }
                 }
             }
         }
@@ -213,12 +213,12 @@ struct ManualPlantView: View {
     private var stepTwo: some View {
         DomyScreen {
             said
-            DomyHeader(title: "接在哪件事後面", sub: "找一件你每天一定會做的事。") { EmptyView() }
+            DomyHeader(title: "掛在哪裡", sub: "找一個每天一定會發生的瞬間。") { EmptyView() }
             VStack(alignment: .leading, spacing: Sp.s3) {
-                fieldLabel("「\(floorValue)」要接在哪件事後面？")
+                fieldLabel("「\(floorValue)」要接在每天哪個瞬間後面？")
                 bigInput("起床喝完第一杯水", text: $trigger, limit: 30, field: .trigger)
                     .onSubmit { if !triggerValue.isEmpty { plant() } }
-                Foot("要選一件做得完的事。「刷完牙」可以，「早上有空時」不行。")
+                Foot("一個瞬間，不是一段時間。「早上有空時」不算，「刷完牙」算。")
                 ChipFlow(items: aiTriggers.isEmpty ? Phrases.triggerExamples : aiTriggers,
                          accent: !aiTriggers.isEmpty, selected: triggerValue) { trigger = $0 }
                     .padding(.top, Sp.s2)
