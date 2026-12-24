@@ -336,7 +336,7 @@ struct SettingsView: View {
             RowSep()
             debugField("AI 伺服器網址（空白用 Info.plist 的）", text: $aiBaseURL)
             RowSep()
-            debugField("開發用通行碼（模擬器沒有 App Attest）", text: $devToken)
+            debugField("開發用通行碼（模擬器沒有 App Attest，至少 32 字）", text: $devToken)
         }
     }
 

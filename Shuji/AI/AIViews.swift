@@ -22,6 +22,8 @@ final class AICall<O: Decodable> {
     /// 失敗是因為要完整版才能用：失敗那句下面多一顆「看完整版」
     var needsFull = false
     @ObservationIgnored private var pending: (() async -> Void)?
+    /// 還沒成功的那幾次用的編號，再按一次同樣的內容才不會多扣
+    @ObservationIgnored private let unfinished = OpenRequests()
     /// 還在路上的那一次。畫面關掉時取消，電腦那頭才不會一直想、伺服器也不白扣一次
     @ObservationIgnored private var task: Task<Void, Never>?
 
@@ -85,7 +87,7 @@ final class AICall<O: Decodable> {
         // 取消之後晚到的結果、錯誤都丟掉：不改畫面、不震動
         guard !Task.isCancelled else { return }
         do {
-            let out = try await AIClient.shared.run(task, input: input, habitId: habitId, as: O.self)
+            let out = try await AIClient.shared.run(task, input: input, habitId: habitId, unfinished: unfinished, as: O.self)
             guard !Task.isCancelled else { return }
             switch out {
             case .result(let o): phase = .done(o)

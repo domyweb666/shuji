@@ -65,6 +65,8 @@ final class TalkModel {
 
     @ObservationIgnored private var pending: Step?
     @ObservationIgnored private var task: Task<Void, Never>?
+    /// 還沒成功的那幾次用的編號，「再試一次」才不會多扣
+    @ObservationIgnored private let unfinished = OpenRequests()
     /// 第幾次問。取消、重來之後，晚到的結果對不上就丟掉
     @ObservationIgnored private var round = 0
 
@@ -347,9 +349,10 @@ final class TalkModel {
         let mine = round
         let input = TalkModel.input(for: target, goal: goal, floor: floor, trigger: trigger, rival: rival,
                                     seen: offer.seen)
+        let unfinished = self.unfinished
         task = Task { [weak self] in
             do {
-                let out = try await AIClient.shared.run(.plan, input: input, as: PlanOutput.self)
+                let out = try await AIClient.shared.run(.plan, input: input, unfinished: unfinished, as: PlanOutput.self)
                 self?.finished(out, at: target, round: mine)
             } catch let f as AIClient.Failure {
                 self?.fail(f.message, round: mine, needsFull: f.needsFull)

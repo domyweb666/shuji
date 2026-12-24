@@ -7,14 +7,14 @@ final class AccountTests: XCTestCase {
     /// 伺服器只收這個樣子的帳號
     func testAccountLooksLikeWhatServerAccepts() {
         let id = CreditAccount.id
-        XCTAssertNotNil(id.range(of: "^[A-Fa-f0-9-]{32,40}$", options: .regularExpression))
+        XCTAssertNotNil(id.range(of: "^[A-Fa-f0-9]{8}(-[A-Fa-f0-9]{4}){3}-[A-Fa-f0-9]{12}$", options: .regularExpression))
         XCTAssertEqual(CreditAccount.id, id, "同一次執行要拿到同一個帳號")
     }
 
     private struct Input: Encodable { var goal: String }
 
-    private func keys(account: String?, jws: String?) throws -> Set<String> {
-        let envelope = AIEnvelope(ts: 1, habit_id: nil, account: account, full_jws: jws, input: Input(goal: "寫作"))
+    private func keys(account: String?, id: String?, jws: String?) throws -> Set<String> {
+        let envelope = AIEnvelope(ts: 1, habit_id: nil, account: account, request_id: id, full_jws: jws, input: Input(goal: "寫作"))
         let data: Data = try JSONEncoder().encode(envelope)
         let raw: Any = try JSONSerialization.jsonObject(with: data)
         let json: [String: Any] = try XCTUnwrap(raw as? [String: Any])
@@ -22,9 +22,9 @@ final class AccountTests: XCTestCase {
     }
 
     func testEnvelopeSendsReceiptOnlyWhenBought() throws {
-        XCTAssertEqual(try keys(account: "a", jws: "x.y.z"), ["ts", "account", "full_jws", "input"])
-        XCTAssertEqual(try keys(account: "a", jws: nil), ["ts", "account", "input"], "沒買就整個鍵不送")
-        XCTAssertEqual(try keys(account: nil, jws: nil), ["ts", "input"], "走電腦那條")
+        XCTAssertEqual(try keys(account: "a", id: "b", jws: "x.y.z"), ["ts", "account", "request_id", "full_jws", "input"])
+        XCTAssertEqual(try keys(account: "a", id: "b", jws: nil), ["ts", "account", "request_id", "input"], "沒買就整個鍵不送")
+        XCTAssertEqual(try keys(account: nil, id: nil, jws: nil), ["ts", "input"], "走電腦那條")
     }
 
     func testServerFailureKnowsNeedsFull() {

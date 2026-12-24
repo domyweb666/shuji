@@ -66,6 +66,34 @@
 				<string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>
 			</array>
 		</dict>
+		<dict>
+			<!-- 完整版那筆交易，AI 走伺服器時帶著，用來確認買過和記次數。
+			     跟下面的帳號代碼一起送、一起存，對得到同一個人，所以填連結身分 -->
+			<key>NSPrivacyCollectedDataType</key>
+			<string>NSPrivacyCollectedDataTypePurchaseHistory</string>
+			<key>NSPrivacyCollectedDataTypeLinked</key>
+			<true/>
+			<key>NSPrivacyCollectedDataTypeTracking</key>
+			<false/>
+			<key>NSPrivacyCollectedDataTypePurposes</key>
+			<array>
+				<string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>
+			</array>
+		</dict>
+		<dict>
+			<!-- app 自己產生的隨機帳號（UUID），伺服器照它記免費的次數。
+			     不含名字、信箱，但存在 iCloud 鑰匙圈、換手機也不變，一直是同一個人，所以填連結身分 -->
+			<key>NSPrivacyCollectedDataType</key>
+			<string>NSPrivacyCollectedDataTypeUserID</string>
+			<key>NSPrivacyCollectedDataTypeLinked</key>
+			<true/>
+			<key>NSPrivacyCollectedDataTypeTracking</key>
+			<false/>
+			<key>NSPrivacyCollectedDataTypePurposes</key>
+			<array>
+				<string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>
+			</array>
+		</dict>
 	</array>
 	<!-- UserDefaults：@AppStorage 存 app 自己的設定，支援對話的未讀數也存在 UserDefaults.standard → CA92.1（原本就有） -->
 	<key>NSPrivacyAccessedAPITypes</key>
