@@ -24,6 +24,6 @@
 		<true/>
 	</dict>
 	<key>ShujiAIBaseURL</key>
-	<string></string>
+	<string>https://shuji-ai.domyweb.org</string>
 </dict>
 </plist>
