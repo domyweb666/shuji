@@ -6,7 +6,7 @@ import SwiftUI
 /// 付費頁上的承諾句。多米逐字確認過才送審，要改先改規格
 enum FullPromise {
     static let once = "一次買斷，不訂閱。"
-    static let free = "餵牠、農場、週報、小工具一直免費。"
+    static let free = "養史萊姆、週報、小工具一直免費。"
     static let habits = "同時養到 5 隻（免費 2 隻）。"
     static let view = "窗外的風景自己挑，不挑就每週一自動換。"
     static let plan = "AI 幫你規劃新習慣，每個月有次數上限。"
