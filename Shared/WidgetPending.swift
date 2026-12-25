@@ -70,7 +70,7 @@ struct WidgetPending: Codable, Equatable {
 // MARK: - 鎖卡、按鈕、疊上還沒讀走的
 
 extension WidgetSnapshot {
-    /// 沒買完整版：所有尺寸都換成「完整版才有小工具」那張卡。舊快照沒有 full 也算沒買
+    /// 沒買完整版：所有尺寸都換成「小工具在完整版裡」那張卡。舊快照沒有 full 也算沒買
     var locked: Bool { full != true }
 
     /// 連快照都沒有（裝了還沒打開過 app）也是鎖卡

@@ -18,7 +18,7 @@ struct ShujiApp: App {
     var body: some Scene {
         WindowGroup {
             RootView()
-                // 點小工具的「完整版才有小工具」：開付費頁（WidgetBridge.swift）
+                // 點小工具的「小工具在完整版裡」：開付費頁（WidgetBridge.swift）
                 .modifier(WidgetLinkHost())
                 .environment(store)
                 // 打開時問一次支援對話有沒有新回覆（還沒送過訊息就不連網）

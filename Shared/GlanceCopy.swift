@@ -46,7 +46,7 @@ enum GlanceCopy {
         .widgetFed: "{name}吃飽了",
         .widgetNth: "第 {n} 天",
         .widgetEgg: "還沒孵出來",
-        .widgetLocked: "完整版才有小工具",
+        .widgetLocked: "小工具在完整版裡",
         .widgetLockedHint: "點一下看完整版",
         .widgetLog: "今天做了",
         .widgetLogShort: "做了",

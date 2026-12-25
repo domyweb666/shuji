@@ -10,7 +10,7 @@ private typealias Ty = DomyTokens.TypeScale
 private typealias Sp = DomyTokens.Space
 
 /// 桌面、鎖定畫面、待機模式的小工具（docs/完整版買斷-規格.md 第 1、2 項）。完整版才有：
-/// 快照的 full 不是 true，所有尺寸都換成「完整版才有小工具」那張卡，點了開 app 的付費頁。
+/// 快照的 full 不是 true，所有尺寸都換成「小工具在完整版裡」那張卡，點了開 app 的付費頁。
 /// 桌面那兩種（小的、中的）畫牠（畫法在 WidgetSlime.swift），今天還沒做就多一顆「做了」按鈕，按了不用開 app；
 /// 養兩隻以上時中的一隻一列各一顆，小的只放今天還沒做的第一隻。按錯了回 app 復原，這裡不放復原。
 /// 鎖定畫面的三種（一行字、長方形、圓形）系統不讓放按鈕，點了開 app。
@@ -240,7 +240,7 @@ struct ShujiWidgetView: View {
                 .font(Ty.callout.font)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
-                .foregroundStyle(flat ? Color.primary : brand.onAccent)
+                .foregroundStyle(flat ? Color.primary : brand.onAccent) // domy-ignore: 鎖定畫面與待機模式由系統上色，只能用 primary
                 .padding(.horizontal, Sp.s4)
                 .frame(maxWidth: wide ? .infinity : nil)
                 .frame(minHeight: low, maxHeight: high)

@@ -237,7 +237,7 @@ final class WidgetButtonTests: XCTestCase {
         XCTAssertEqual(GlanceCopy.widgetRow(status: .letgo, nodes: 15), "不用記")
         XCTAssertEqual(GlanceCopy.widgetRow(status: .dug, nodes: 15), "畢業了")
         XCTAssertEqual(GlanceCopy.widgetRow(status: .none, nodes: 15), "", "還沒做放的是按鈕")
-        XCTAssertEqual(GlanceCopy.t(.widgetLocked), "完整版才有小工具")
+        XCTAssertEqual(GlanceCopy.t(.widgetLocked), "小工具在完整版裡")
         XCTAssertEqual(GlanceCopy.t(.widgetLogSpoken, ["title": "讀一頁書"]), "記讀一頁書今天做了")
         for status in [WidgetSnapshot.Status.done, .leave, .letgo, .dug] {
             XCTAssertFalse(GlanceCopy.widgetRow(status: status, nodes: 15).contains("連續"), "小工具上不寫連續天數")
