@@ -70,6 +70,7 @@ struct TalkView: View {
                     .scrollIndicators(.hidden)
                     .scrollBounceBehavior(.basedOnSize)
                     .scrollDismissesKeyboard(.interactively)
+                    .mask { scrollFade }
                     // 鍵盤升起來之後，輸入框整條露出來
                     .onChange(of: geo.size.height) { _, _ in
                         guard writing else { return }
@@ -93,6 +94,20 @@ struct TalkView: View {
             .resizable()
             .ignoresSafeArea()
             .accessibilityHidden(true)
+    }
+
+    /// 捲動區的遮罩：下面有那一列出口的時候，最底 24 淡出，選項捲到邊上是慢慢淡掉，不是被切一半。
+    /// 內容底下本來就留了同樣高的空（talk 的 padding bottom），捲到底最後一個選項整個看得到。
+    /// 沒有那一列（最後一頁、打字中）就整片不遮，連底部安全區
+    private var scrollFade: some View {
+        VStack(spacing: 0) {
+            Color.black
+            if showsLinks {
+                LinearGradient(colors: [Color.black, Color.black.opacity(0)], startPoint: .top, endPoint: .bottom)
+                    .frame(height: Sp.s6)
+            }
+        }
+        .ignoresSafeArea(edges: showsLinks ? [] : .bottom)
     }
 
     /// 範本全部能用了沒
@@ -374,7 +389,7 @@ struct TalkView: View {
     }
 
     /// 木櫃上的選項：紙色、高至少 52、字靠左（畫板 Onboarding）。字多就往下長。
-    /// tag 是右邊的小字（鎖著的範本寫「完整版」），有 tag 的那一列字淡一階
+    /// tag 是右邊的小籤（鎖著的範本寫「完整版」），有 tag 的那一列字淡一階
     private func option(_ title: String, tag: String? = nil, action: @escaping () -> Void) -> some View {
         let shape = RoundedRectangle(cornerRadius: Rd.lg, style: .continuous)
         return Button {
@@ -388,13 +403,8 @@ struct TalkView: View {
                     .multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                if let tag {
-                    Text(tag)
-                        .domyType(Ty.footnote)
-                        .fontWeight(.semibold)
-                        .foregroundStyle(Theme.strong)
-                        .fixedSize()
-                }
+                // 跟別處標「完整版」同一張小籤（Components 的 Chip）
+                if let tag { Chip(tag).fixedSize() }
             }
             .padding(.horizontal, Sp.s4)
             .padding(.vertical, Sp.s3)

@@ -33,10 +33,20 @@ final class ScreenshotTests: XCTestCase {
         try shoot("Today-Done", store: s) { RootView() }
     }
 
-    /// 收起最後一個習慣之後：空狀態加提示條「收起來了／復原」
+    /// 收起最後一個習慣之後：空狀態加提示條「收起來了／復原」。
+    /// 2026-12-25 空的時候也是牠的家：窗、窗台上一顆蛋，木櫃上那一句和「養一個」
     func testTodayEmpty() throws {
         let s = try makeStore(ShotData.state())
         try shoot("Today-Empty", store: s, prepare: { _ in s.shelveHabit() }) { RootView() }
+    }
+
+    /// 同一個空狀態（深色）。提示條先收掉，木櫃上那一句和按鈕才整個看得到
+    func testTodayEmptyDark() throws {
+        let s = try makeStore(ShotData.state())
+        try shoot("Today-Empty-Dark", store: s, dark: true, prepare: { _ in
+            s.shelveHabit()
+            s.dismissToast()
+        }) { RootView() }
     }
 
     /// 回來卡 A：只有 11/27 沒記，今天記好了，卡蓋在今天頁上。只漏昨天先問「昨天有做嗎？」，這一步沒有牠
@@ -1006,7 +1016,7 @@ final class ScreenshotTests: XCTestCase {
 
     // MARK: 完整版（2026-12-23）
 
-    /// 付費頁（2026-12-25 格子版）：上面兩句，下面一格一格。價格要看模擬器連不連得到 App Store
+    /// 付費頁（2026-12-25 主打三樣＋還有）：上面兩句，三張大卡，下面「還有」一段。價格要看模擬器連不連得到 App Store
     func testPaywall() throws {
         for dark in [false, true] {
             let s = try makeStore(ShotData.state())
@@ -1016,7 +1026,7 @@ final class ScreenshotTests: XCTestCase {
         }
     }
 
-    /// 付費頁，從「換裝」進來：帽子和配件那一格排第一、框起來
+    /// 付費頁，從「換裝」進來：換裝、佈置那張大卡排第一、框起來
     func testPaywallFromFeature() throws {
         for dark in [false, true] {
             let s = try makeStore(ShotData.state())
@@ -1024,6 +1034,29 @@ final class ScreenshotTests: XCTestCase {
                 RootView().sheet(isPresented: .constant(true)) { PaywallSheet(from: .outfit).environment(s) }
             }
         }
+    }
+
+    /// 付費頁，從年度回顧那張卡進來：三張大卡照原本的順序，「還有」裡回顧那一行排第一、加粗上色。
+    /// 那一段在一屏以外，所以捲到底拍
+    func testPaywallFromYear() throws {
+        let s = try makeStore(ShotData.state())
+        try shoot("Paywall-From-Year", store: s, prepare: { root in self.scrollPaywall(from: root) }) {
+            RootView().sheet(isPresented: .constant(true)) { PaywallSheet(from: .yearReview).environment(s) }
+        }
+    }
+
+    /// 付費頁捲到底：「還有」整段，下面是固定在底部的購買與恢復購買
+    func testPaywallBottom() throws {
+        let s = try makeStore(ShotData.state())
+        try shoot("Paywall-Bottom", store: s, prepare: { root in self.scrollPaywall(from: root) }) {
+            RootView().sheet(isPresented: .constant(true)) { PaywallSheet().environment(s) }
+        }
+    }
+
+    /// 彈出卡不在 root 底下（是另外呈現的那一個畫面），從視窗找到它再捲到底
+    private func scrollPaywall(from root: UIView) {
+        guard let sheet: UIView = root.window?.rootViewController?.presentedViewController?.view else { return }
+        scrollPage(in: sheet, to: nil)
     }
 
     /// 挑風景：沒買（每週自動換打勾、右邊寫完整版）、買了而且挑了海邊（深色）
@@ -1482,7 +1515,7 @@ extension ShotData {
 //   Fun-Learn(-Dark)             學會動作的卡
 //   Fun-Trace-Hole／Pebble／Mud／Leaf   還沒做時「你不在的時候」的四種痕跡
 //   Today-LetGo-Dark             放手中
-//   Today-Empty                  收起最後一個習慣之後的空狀態
+//   Today-Empty(-Dark)           收起最後一個習慣之後的空狀態：同一個家，窗台上一顆蛋；深色那張沒有提示條
 //   Update-Card(-Dark)、Update-WhatsNew   「有新版本」卡片、「新功能」頁
 // 出去玩（彈出窗外）
 //   Fling-Aim(-Dark)             瞄準中：窗戶打開，木櫃上「按住牠往下拉，放手」和「先不要」
@@ -1545,4 +1578,5 @@ extension ShotData {
 //   Home-Views、Home-Views-Full-Dark   窗外風景
 //   Achievements-All(-Dark)      成就頁
 //   Achievement-Detail(-Dark)、Achievement-Detail-Locked   成就詳情：拿到的、還沒拿到的
-//   Paywall(-Dark)、Paywall-From-Outfit(-Dark)   付費頁（格子版；從換裝進來那一格排第一）
+//   Paywall(-Dark)、Paywall-From-Outfit(-Dark)   付費頁（主打三樣＋還有；從換裝進來那張大卡排第一、框起來）
+//   Paywall-From-Year、Paywall-Bottom            付費頁捲到底：從年度回顧進來（回顧那一行排第一、加粗）、平常的「還有」整段

@@ -25,7 +25,8 @@ enum WeekPlates {
     }
 }
 
-/// 週報整頁：上面一排七滴果凍，下面是那一句、說話的牠、預估。底是牆色，一塊一塊隔 24。
+/// 週報整頁（2026-12-25 重排）：標題 → 置中的牠和牠說的那一句 → 一排七滴果凍 → 預估 → 最底下「好」。
+/// 底是牆色；一塊一塊至少隔 20，卡比內容高時多的高度平均分給間隔，不留半張空白。
 /// 整頁打開由外面加 `.fullSheet()`（四問與週報同一張卡；紀錄頁的週報列也是）。
 struct WeekPotatoesView: View {
     var report: WeekReport
@@ -37,9 +38,9 @@ struct WeekPotatoesView: View {
     /// 牠說的那一句；nil 是還沒算
     @State private var finding: String? = nil
 
-    /// 說話的那一隻最寬、最高多少
-    private static let slimeWidth: CGFloat = 96 // domy-ignore: 插畫尺寸
-    private static let slimeHeight: CGFloat = 84 // domy-ignore: 插畫尺寸
+    /// 說話的那一隻最寬、最高多少（2026-12-25 放大成這一頁的主角，置中）
+    private static let slimeWidth: CGFloat = 200 // domy-ignore: 插畫尺寸
+    private static let slimeHeight: CGFloat = 170 // domy-ignore: 插畫尺寸
 
     var body: some View {
         let ledger: Ledger = store.state.ledger(today: store.today)
@@ -49,24 +50,33 @@ struct WeekPotatoesView: View {
         // 對不到是哪一隻：梅紫淡底配深字（籤的那一組）
         let jelly: Color = shape?.shell ?? Theme.soft
         let jellyInk: Color = shape?.ink ?? Theme.strong
-        ScrollView {
-            VStack(alignment: .leading, spacing: Sp.s6) {
-                top(leaves, week: week)
-                WeekPotatoRow(leaves: leaves, jelly: jelly, ink: jellyInk)
-                talk
-                answer
-                if case .trialResult(let r)? = report.observation {
-                    TrialResultCard(result: r)
+        GeometryReader { geo in
+            ScrollView {
+                // 一塊一塊之間至少隔 20；卡比內容高的時候，多出來的高度平均分給每個間隔，「好」落在最底下
+                VStack(alignment: .leading, spacing: 0) {
+                    top(leaves, week: week)
+                    Spacer(minLength: Sp.s5)
+                    speaker
+                    bubble
+                    Spacer(minLength: Sp.s5)
+                    WeekPotatoRow(leaves: leaves, jelly: jelly, ink: jellyInk)
+                    if case .trialResult(let r)? = report.observation {
+                        Spacer(minLength: Sp.s5)
+                        TrialResultCard(result: r)
+                    }
+                    estimate
+                    answer
                 }
-                estimate
+                .padding(.horizontal, Sz.screenMargin)
+                .padding(.top, Sp.s4)
+                .padding(.bottom, Sp.s5)
+                .frame(maxWidth: Theme.contentMaxWidth, alignment: .leading)
+                .frame(maxWidth: .infinity)
+                // 內容比卡高就照內容高，可以捲
+                .frame(minHeight: geo.size.height)
             }
-            .padding(.horizontal, Sz.screenMargin)
-            .padding(.top, Sp.s4)
-            .padding(.bottom, Sp.s6)
-            .frame(maxWidth: Theme.contentMaxWidth, alignment: .leading)
-            .frame(maxWidth: .infinity)
+            .scrollBounceBehavior(.basedOnSize)
         }
-        .scrollBounceBehavior(.basedOnSize)
         // 整頁牆色（原本上半是天、下半是土色漸層）
         .wallPage()
         .tint(Theme.accent)
@@ -112,14 +122,6 @@ struct WeekPotatoesView: View {
 
     // MARK: 那一句、牠、預估
 
-    /// 那一句全寬，說話的牠小小一隻站在下面
-    private var talk: some View {
-        VStack(alignment: .leading, spacing: Sp.s3) {
-            bubble
-            speaker
-        }
-    }
-
     /// 現在看的這個習慣的那一隻（還沒做過就是蛋）。對不到就不畫
     private var speakerLook: SlimeLook? {
         guard let h = store.state.habit else { return nil }
@@ -132,8 +134,11 @@ struct WeekPotatoesView: View {
             let width: CGFloat = SlimeView.fitted(look.kind, width: WeekPotatoesView.slimeWidth,
                                                   height: WeekPotatoesView.slimeHeight)
             SlimeView(look: look, width: width)
-                // 頭上的配件高出位子，不要頂到上面那一句
+                // 頭上的配件高出位子，不要頂到上面的標題
                 .padding(.top, width * SlimeView.headroom)
+                // 置中當這一頁的主角；下面隔 12 接牠說的那一句
+                .frame(maxWidth: .infinity)
+                .padding(.bottom, Sp.s3)
                 .accessibilityHidden(true)
         }
     }
@@ -154,9 +159,10 @@ struct WeekPotatoesView: View {
         .accessibilityIdentifier("week-finding")
     }
 
-    /// 有句子才有按鈕
+    /// 有句子才有按鈕。前面那個間隔一定在：按鈕還沒出來的時候，上面的東西也不會掉到卡的最底下
     @ViewBuilder
     private var answer: some View {
+        Spacer(minLength: Sp.s5)
         if finding != nil {
             DomyButton("好", variant: .secondary) { close() }
         }
@@ -169,6 +175,7 @@ struct WeekPotatoesView: View {
             let date = store.state.estimateDate(today: store.today)
             let walked = Text("做了 \(p.done) 天")
             let grown = Text(verbatim: date.map { "大概 \($0.month)月\($0.day)日養成" } ?? "快養成了")
+            Spacer(minLength: Sp.s5)
             VStack(alignment: .leading, spacing: Sp.s3) {
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: Sp.s3) {

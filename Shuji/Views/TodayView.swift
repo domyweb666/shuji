@@ -91,19 +91,9 @@ struct TodayView: View {
 
     // MARK: 空狀態（收起最後一個之後，03 第 1 項改法 3）
 
+    /// 2026-12-25：空的時候也是牠的家（TodayEmpty），不再是一面空牆
     private var emptyState: some View {
-        VStack(alignment: .leading, spacing: Sp.s3) {
-            Text("現在沒有在養的")
-                .domyType(Ty.title2)
-                .foregroundStyle(Theme.fg)
-                .accessibilityAddTraits(.isHeader)
-            DomyButton("養一個") { adding = true }
-        }
-        .padding(.horizontal, Sz.screenMargin)
-        .padding(.top, Theme.pageTop)
-        .frame(maxWidth: Theme.contentMaxWidth, alignment: .leading)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .background(Theme.canvas)
+        TodayEmpty(onAdd: { adding = true })
     }
 
     private var content: some View {
@@ -331,6 +321,94 @@ struct Sentence: View {
 
     private func soft(_ t: String) -> Text { Text(t).foregroundStyle(Theme.fg2) }
     private func strong(_ t: String) -> Text { Text(t).bold().foregroundStyle(Theme.fg) }
+}
+
+/// 沒有在養的時候（收起最後一個之後）：照平常的今天頁畫同一個家，牆、窗、窗台、木櫃都在。
+/// 窗台上放一顆還沒孵的蛋（顏色跟按「養一個」之後對答裡那顆同一隻）；那句字和按鈕放在木櫃上平常放長按鈕的地方。
+/// 牆上沒有字，多出來的高度給窗戶
+struct TodayEmpty: View {
+    @Environment(Store.self) private var store
+    @Environment(\.domyBottomInset) private var bottomInset
+    @Environment(\.colorScheme) private var scheme
+    var onAdd: () -> Void
+
+    private static let eggWidth: CGFloat = 144 // domy-ignore: 插畫尺寸
+    /// 窗台線以上最少、最多留多高；蛋底在窗台線下面多少；窗台線到櫃面多高（跟 TodayStage 同一組數字）
+    private static let skyMin: CGFloat = 160 // domy-ignore: 插畫畫布高度
+    private static let skyMax: CGFloat = 480 // domy-ignore: 插畫畫布高度
+    private static let foot: CGFloat = 10 // domy-ignore: 插畫位置
+    private static let strip: CGFloat = 36 // domy-ignore: 插畫尺寸
+    /// 木櫃上那一排最寬多少（跟 TodayStage 的同一個數字）
+    private static let rowWidth: CGFloat = 318 // domy-ignore: 畫板木櫃上那一排的寬，套件沒有這個代號
+
+    var body: some View {
+        GeometryReader { geo in
+            ScrollView {
+                VStack(spacing: 0) {
+                    Spacer(minLength: Theme.pageTop)
+                    scene
+                    counter
+                }
+                .frame(minHeight: geo.size.height)
+            }
+            .scrollIndicators(.hidden)
+        }
+        .background(Theme.homeWall(scheme))
+    }
+
+    /// 看著今天頁風鈴和蛋才動
+    private var watched: Bool { store.page == 1 && store.route.isEmpty }
+
+    /// 窗、窗台和蛋。這一塊的底正好是櫃面的上緣，下面接 counter 自己鋪的木櫃圖
+    private var scene: some View {
+        GeometryReader { geo in
+            let sky: CGFloat = max(0, geo.size.height - TodayEmpty.strip)
+            ZStack(alignment: .top) {
+                HomeScene(view: store.homeView, sky: sky, width: geo.size.width, moving: watched)
+                egg(sky: sky, width: geo.size.width)
+            }
+            .frame(width: geo.size.width, height: geo.size.height, alignment: .top)
+        }
+        .frame(minHeight: TodayEmpty.skyMin + TodayEmpty.strip, maxHeight: TodayEmpty.skyMax + TodayEmpty.strip)
+        .layoutPriority(1)
+    }
+
+    /// 還沒孵的蛋坐在墊布上。純裝飾，讀屏不唸
+    private func egg(sky: CGFloat, width: CGFloat) -> some View {
+        let kind: SlimeKind = store.state.slimeKindPreview(name: "", floor: "", today: store.today)
+        let look: SlimeLook = SlimeLook(kind: kind, stage: SlimeStage.egg, ease: 0, traits: [])
+        let shape: SlimeShape = SlimeShape.of(kind)
+        let tall: CGFloat = max(Sz.touch, sky + TodayEmpty.foot - Sp.s2)
+        let wide: CGFloat = max(Sz.touch, min(TodayEmpty.eggWidth, width - Sz.screenMargin * 2))
+        let w: CGFloat = SlimeView.fitted(kind, width: wide, height: tall)
+        let h: CGFloat = SlimeView.height(kind, width: w)
+        return SlimeView(look: look, width: w, moving: watched)
+            .accessibilityHidden(true)
+            .padding(.top, max(0, sky + TodayEmpty.foot - h * CGFloat(shape.bottom)))
+    }
+
+    /// 木櫃上：那一句、紙色按鈕（兩個隔 12）
+    private var counter: some View {
+        VStack(spacing: Sp.s3) {
+            Text("現在沒有在養的")
+                .domyType(Ty.title3)
+                .foregroundStyle(Theme.cream)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+            PaperButton("養一個", fullWidth: true) { onAdd() }
+        }
+        .frame(maxWidth: TodayEmpty.rowWidth)
+        .padding(.horizontal, Sz.screenMargin)
+        .padding(.top, Sp.s5)
+        .padding(.bottom, Sp.s3 + bottomInset)
+        .frame(maxWidth: .infinity)
+        .background {
+            Image("Home-Front")
+                .resizable()
+                .accessibilityHidden(true)
+        }
+    }
 }
 
 /// 畢業那頁（原本叫「挖出來了」；docs/介面重新規劃-規格.md 三、7）：牠戴草帽坐在窗台場景裡，上面大標題「〇〇長大了」；

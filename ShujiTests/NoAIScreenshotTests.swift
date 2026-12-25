@@ -14,6 +14,7 @@ import UIKit
 ///   Talk-4-Backup(-Dark)         第 4 步：確認備案，底部「都不是，自己填」「先不用」
 ///   Talk-5-Plan(-Dark)           第 5 步：開始養
 ///   Template-Free(-Dark)         範本頁，沒買：前 2 個能用，其餘只有標題、右邊寫「完整版」
+///   Template-Locked(-Dark)       範本頁，沒買，捲到最下面：鎖著的那幾列與最後一個選項
 ///   Template-Full(-Dark)         範本頁，買了：全部能用
 ///   Template-Paywall(-Dark)      點了鎖著的範本開的付費頁（範本那一格排第一）
 ///   Sheet-StuckCheck(-Dark)      卡住時的三問，還沒選
@@ -53,12 +54,9 @@ final class NoAIScreenshotTests: XCTestCase {
 
     // MARK: 範本：沒買與買了
 
-    /// 樣張每一類最多 2 個，看不到鎖著的樣子：把 10 個樣張都當成同一類來拍（字都是草稿裡的，沒有另外編）
+    /// 運動那一類的 8 個：前 2 個免費、後 6 個鎖著
     private func oneCategory() -> [HabitTemplate] {
-        HabitTemplates.all.enumerated().map { i, t in
-            HabitTemplate(id: "exercise-\(i + 1)", category: .exercise, name: t.name, floor: t.floor,
-                          trigger: t.trigger, backup: t.backup)
-        }
+        HabitTemplates.list(.exercise)
     }
 
     func testTemplatesFreeAndFull() throws {
@@ -74,6 +72,19 @@ final class NoAIScreenshotTests: XCTestCase {
             full.pickCategory(.exercise)
             try shoot("Template-Full" + (dark ? "-Dark" : ""), store: s, dark: dark) {
                 ShotTalk(model: full, firstTime: false, full: true)
+            }
+        }
+    }
+
+    /// 沒買，同一類捲到最下面：鎖著的那幾列長什麼樣，最後一個選項整個看得到
+    func testTemplatesLocked() throws {
+        let s = try makeStore(ShotData.state())
+        s.addingHabit = true
+        for dark in [false, true] {
+            let free = TalkModel(templates: oneCategory())
+            free.pickCategory(.exercise)
+            try shoot("Template-Locked" + (dark ? "-Dark" : ""), store: s, dark: dark, scrollPageToBottom: true) {
+                ShotTalk(model: free, firstTime: false, full: false)
             }
         }
     }
@@ -134,7 +145,7 @@ final class NoAIScreenshotTests: XCTestCase {
 
     /// 掛上視窗、等畫完、存成 <name>.png。scrollSheetToBottom：彈出卡裡的內容比卡高，先捲到最下面
     private func shoot<V: View>(_ name: String, store: Store, dark: Bool = false, settle: TimeInterval = 1.5,
-                                scrollSheetToBottom: Bool = false,
+                                scrollSheetToBottom: Bool = false, scrollPageToBottom: Bool = false,
                                 @ViewBuilder _ content: () -> V) throws {
         let dir = try shotDir()
         let host = UIHostingController(rootView: AnyView(
@@ -159,6 +170,15 @@ final class NoAIScreenshotTests: XCTestCase {
         if scrollSheetToBottom, let sheet = host.presentedViewController?.view {
             var all: [UIScrollView] = []
             collect(in: sheet, into: &all)
+            for v in all where v.contentSize.height > v.bounds.height + 1 {
+                let bottom: CGFloat = max(0, v.contentSize.height - v.bounds.height + v.adjustedContentInset.bottom)
+                v.setContentOffset(CGPoint(x: 0, y: bottom), animated: false)
+            }
+            spin(0.5)
+        }
+        if scrollPageToBottom, let page = host.view {
+            var all: [UIScrollView] = []
+            collect(in: page, into: &all)
             for v in all where v.contentSize.height > v.bounds.height + 1 {
                 let bottom: CGFloat = max(0, v.contentSize.height - v.bounds.height + v.adjustedContentInset.bottom)
                 v.setContentOffset(CGPoint(x: 0, y: bottom), animated: false)

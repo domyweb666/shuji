@@ -13,6 +13,21 @@ final class HabitTemplateTests: XCTestCase {
         XCTAssertLessThanOrEqual(HabitTemplates.all.count, TemplateCategory.allCases.count * HabitTemplates.perCategory)
     }
 
+    /// 寫滿了：48 個、每一類 8 個、每一類前 2 個免費，習慣那一句沒有重複的
+    func testTableIsFull() {
+        XCTAssertEqual(HabitTemplates.all.count, 48)
+        for c in TemplateCategory.allCases {
+            let mine: [HabitTemplate] = HabitTemplates.list(c)
+            XCTAssertEqual(mine.count, HabitTemplates.perCategory, c.title)
+            XCTAssertEqual(mine.map(\.id), (1...HabitTemplates.perCategory).map { "\(c.rawValue)-\($0)" }, c.title)
+            XCTAssertEqual(mine.map { HabitTemplates.isFree($0) },
+                           [true, true, false, false, false, false, false, false], c.title)
+            XCTAssertEqual(mine.filter { HabitTemplates.isLocked($0, full: false) }.count, 6, c.title)
+            XCTAssertEqual(mine.filter { HabitTemplates.isLocked($0, full: true) }.count, 0, c.title)
+        }
+        XCTAssertEqual(Set(HabitTemplates.all.map(\.name)).count, 48, "習慣那一句有重複的")
+    }
+
     func testSixCategoriesInOrder() {
         XCTAssertEqual(TemplateCategory.allCases.map(\.title), ["運動", "睡眠", "吃", "讀與學", "整理", "心情"])
         for c in TemplateCategory.allCases {
@@ -30,7 +45,7 @@ final class HabitTemplateTests: XCTestCase {
         }
     }
 
-    /// 免費每一類前 2 個能用，其餘要完整版。用一份 4 個同類的表驗（樣張每一類還不到 3 個）
+    /// 免費每一類前 2 個能用，其餘要完整版。用一份 4 個同類的表驗（整張表的在 testTableIsFull）
     func testFirstTwoOfEachCategoryAreFree() {
         let four: [HabitTemplate] = HabitTemplates.all.prefix(4).enumerated().map { i, t in
             HabitTemplate(id: "exercise-\(i + 1)", category: .exercise, name: t.name, floor: t.floor,
@@ -41,6 +56,20 @@ final class HabitTemplateTests: XCTestCase {
         XCTAssertEqual(four.map { HabitTemplates.isLocked($0, full: true, in: four) }, [false, false, false, false])
         let stranger = HabitTemplate(id: "nope", category: .exercise, name: "a", floor: "b", trigger: "c", backup: "d")
         XCTAssertFalse(HabitTemplates.isFree(stranger, in: four), "表裡沒有的不算免費")
+    }
+
+    /// 沒買的人第 2 步也列出這一類全部的範本：能用的在前面，鎖著的排後面，一個都不藏
+    @MainActor
+    func testFreeUserSeesWholeCategoryLockedLast() {
+        let four: [HabitTemplate] = HabitTemplates.all.prefix(4).enumerated().map { i, t in
+            HabitTemplate(id: "exercise-\(i + 1)", category: .exercise, name: t.name, floor: t.floor,
+                          trigger: t.trigger, backup: t.backup)
+        }
+        let m = TalkModel(templates: four)
+        m.pickCategory(.exercise)
+        XCTAssertEqual(m.templateOptions.map(\.id), four.map(\.id), "列出來的是全部")
+        XCTAssertEqual(m.templateOptions.map { m.isLocked($0, full: false) }, [false, false, true, true])
+        XCTAssertEqual(m.templateOptions.map { m.isLocked($0, full: true) }, [false, false, false, false])
     }
 
     func testProblemsCatchBadRows() {

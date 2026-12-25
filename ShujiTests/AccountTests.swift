@@ -42,30 +42,59 @@ final class AccountTests: XCTestCase {
         XCTAssertEqual(limited.message, AIClient.fallbackMessage)
     }
 
-    /// 付費頁的格子：每一項都有一格，不重複，照規格的順序；AI 規劃那一句拿掉了，季稽核留著
-    func testPaywallTilesCoverEveryFeature() {
-        let all: [FullPromise.Tile] = FullPromise.tiles()
-        XCTAssertEqual(all.map(\.feature), FullPromise.order)
-        XCTAssertEqual(Set(all.map(\.feature)), Set(FullFeature.allCases))
-        XCTAssertEqual(all.count, FullFeature.allCases.count)
-        for tile in all {
-            XCTAssertFalse(tile.icon.isEmpty)
-            XCTAssertFalse(tile.label.isEmpty)
-            XCTAssertFalse(tile.text.isEmpty)
-            XCTAssertFalse(tile.text.contains("AI"), "AI 拿掉了，付費頁不提")
+    /// 付費頁（主打三樣＋還有）：每一項不是在某張大卡裡、就是「還有」的一行，不重複也不漏；AI 不提
+    func testPaywallCoversEveryFeature() {
+        let inHeroes: [FullFeature] = FullPromise.Hero.allCases.flatMap(\.features)
+        let inMore: [FullFeature] = FullPromise.moreLines.map(\.feature)
+        let all: [FullFeature] = inHeroes + inMore
+        XCTAssertEqual(Set(all), Set(FullFeature.allCases))
+        XCTAssertEqual(all.count, FullFeature.allCases.count, "有一項出現兩次")
+        XCTAssertEqual(FullPromise.heroes().count, 3)
+        XCTAssertEqual(FullPromise.moreList().map(\.feature), inMore)
+
+        // 畫面上新寫的每一句：不是空的，不提 AI，沒有專案禁用的「才」和驚嘆號
+        var words: [String] = [FullPromise.moreTitle] + FullPromise.moreLines.map(\.text)
+        for hero in FullPromise.Hero.allCases { words += [hero.title, hero.detail] }
+        for text in words {
+            XCTAssertFalse(text.isEmpty)
+            for bad in ["AI", "才", "！", "!", "解鎖", "體驗", "專屬"] {
+                XCTAssertFalse(text.contains(bad), "「\(text)」有「\(bad)」")
+            }
         }
-        XCTAssertEqual(all.last?.text, FullPromise.audit)
-        // 承諾句寫死，數字要跟程式一樣
+        // 承諾句每一項都還在
+        for feature in FullFeature.allCases {
+            XCTAssertFalse(FullPromise.text(feature).isEmpty)
+            XCTAssertFalse(FullPromise.text(feature).contains("AI"), "AI 拿掉了，付費頁不提")
+        }
+        // 數字要跟程式一樣：承諾句寫死的那一句，和「還有」裡算出來的那幾行
         XCTAssertEqual(FullPromise.habits, "同時養到 \(Store.fullHabits) 隻（免費 \(Store.freeHabits) 隻）。")
+        let lines: [FullFeature: String] = Dictionary(uniqueKeysWithValues: FullPromise.moreLines.map { ($0.feature, $0.text) })
+        XCTAssertTrue(lines[.fiveHabits]?.contains("\(Store.fullHabits) 隻") ?? false)
+        XCTAssertTrue(lines[.templates]?.hasPrefix("\(HabitTemplates.all.count) 個") ?? false)
+        // 名字跟 app 裡叫的一樣
+        XCTAssertTrue(lines[.audit]?.hasPrefix(SeasonWords.entry) ?? false)
+        XCTAssertTrue(lines[.yearReview]?.hasPrefix(YearReviewWords.cardSub) ?? false)
     }
 
-    /// 從哪一項進來，那一格排第一，其餘順序不變
+    /// 從哪一項進來：是主打三樣之一，那張卡排第一；是「還有」裡的一項，那一行排第一。其餘順序不變
     func testPaywallPutsTheEntryFeatureFirst() {
+        let cards: [FullPromise.Hero] = FullPromise.Hero.allCases
+        let lines: [FullFeature] = FullPromise.moreLines.map(\.feature)
         for from in FullFeature.allCases {
-            let tiles: [FullFeature] = FullPromise.tiles(from: from).map(\.feature)
-            XCTAssertEqual(tiles.first, from)
-            XCTAssertEqual(Array(tiles.dropFirst()), FullPromise.order.filter { $0 != from })
+            let heroes: [FullPromise.Hero] = FullPromise.heroes(from: from)
+            let more: [FullFeature] = FullPromise.moreList(from: from).map(\.feature)
+            if let hero = FullPromise.Hero.of(from) {
+                XCTAssertEqual(heroes.first, hero, from.rawValue)
+                XCTAssertEqual(Array(heroes.dropFirst()), cards.filter { $0 != hero }, from.rawValue)
+                XCTAssertEqual(more, lines, from.rawValue)
+            } else {
+                XCTAssertEqual(heroes, cards, from.rawValue)
+                XCTAssertEqual(more.first, from, from.rawValue)
+                XCTAssertEqual(Array(more.dropFirst()), lines.filter { $0 != from }, from.rawValue)
+            }
         }
+        XCTAssertEqual(FullPromise.heroes(from: nil), cards)
+        XCTAssertNil(FullPromise.Hero.of(nil))
     }
 
     /// 每一項現在都跟著完整版

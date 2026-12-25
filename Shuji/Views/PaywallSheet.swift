@@ -1,19 +1,22 @@
 import SwiftUI
 
-// 完整版的付費頁（docs/完整版買斷-規格.md「付費頁」）。不放史萊姆，也不放地瓜。
-// 2026-12-25 九項做進來：上面兩句，下面一格一格的小圖加短標籤；從哪一項進來，那一格排第一、框起來。
+// 完整版的付費頁（docs/完整版買斷-規格.md「付費頁」）。
+// 2026-12-25 重排：上面兩句；主打三樣各一張大卡（左邊小圖，右邊標題加一句說明）；其餘收成「還有」一段短清單。
+// 從哪一項進來：是主打三樣之一，那張卡排第一、框起來；是「還有」裡的一項，那一行排第一、加粗上色。
 //
-// ⚠️ 草稿，多米逐字確認前可能改：FullPromise 裡的每一句（規格「承諾句草稿」1～13）和每一格的短標籤，
-// 多米都還沒點頭。要改字只改 FullPromise 這一處，改之前先對規格。送審前一定要他逐字看過。
+// ⚠️ 草稿，多米逐字確認前可能改：
+// - FullPromise 上半的承諾句（規格「承諾句草稿」1～13）。這一版的畫面只用到前兩句，3～13 留著對規格。
+// - 主打三樣的標題與說明（FullPromise.Hero）、「還有」的每一行（FullPromise.moreLines）。
+// 要改字只改 FullPromise 這一處，改之前先對規格。送審前一定要他逐字看過。
 
-/// 付費頁上所有的字：上面兩句、每一項的整句（讀屏念這句）、每一格的短標籤與圖示。
+/// 付費頁上所有的字：上面兩句、承諾句、主打三樣、「還有」。
 /// 草稿，多米逐字確認前可能改
 enum FullPromise {
     // 上面兩句（草稿 1、2）
     static let once = "一次買斷，不訂閱。"
     static let free = "養史萊姆、週報一直免費。"
 
-    // 每一項的整句（草稿 3～13）
+    // 每一項的整句（草稿 3～13）。畫面現在不直接放這幾句，留著跟規格對
     static let habits = "同時養到 5 隻（免費 2 隻）。"
     static let view = "窗外的風景自己挑，不挑就每週一自動換。"
     static let widget = "小工具：主畫面、鎖定畫面、待機模式，主畫面可以直接按完成。"
@@ -25,11 +28,6 @@ enum FullPromise {
     static let yearReview = "每年一份年度回顧。"
     static let templates = "48 個習慣範本。"
     static let audit = "季稽核：一季一次，看要維持、加量、換情境或退場。"
-
-    /// 沒有指定從哪一項進來時的順序（照規格 3～13）
-    static let order: [FullFeature] = [
-        .fiveHabits, .homeView, .widget, .watch, .outfit, .decor, .health, .streak, .yearReview, .templates, .audit,
-    ]
 
     /// 整句
     static func text(_ feature: FullFeature) -> String {
@@ -48,57 +46,101 @@ enum FullPromise {
         }
     }
 
-    /// 格子上的短標籤（草稿）
-    static func label(_ feature: FullFeature) -> String {
-        switch feature {
-        case .fiveHabits: return "養到 5 隻"
-        case .homeView: return "風景自己挑"
-        case .widget: return "小工具"
-        case .watch: return "Apple Watch"
-        case .outfit: return "帽子和配件"
-        case .decor: return "佈置大家頁"
-        case .health: return "健康 App 幫你記"
-        case .streak: return "連續天數"
-        case .yearReview: return "年度回顧"
-        case .templates: return "48 個範本"
-        case .audit: return "季稽核"
+    // MARK: 主打三樣（新字，草稿）
+
+    /// 主打三樣，一樣一張大卡。順序就是畫面上的順序
+    enum Hero: String, CaseIterable, Identifiable {
+        case widgetWatch, dress, health
+
+        var id: String { rawValue }
+
+        /// 這張卡講的是哪幾項（從這幾項進來，這張卡排第一）
+        var features: [FullFeature] {
+            switch self {
+            case .widgetWatch: return [.widget, .watch]
+            case .dress: return [.outfit, .decor]
+            case .health: return [.health]
+            }
+        }
+
+        /// 標題
+        var title: String {
+            switch self {
+            case .widgetWatch: return "小工具和 Apple Watch"
+            case .dress: return "幫牠換裝、佈置大家頁"
+            case .health: return "走路和睡覺自動打勾"
+            }
+        }
+
+        /// 標題下面那一句
+        var detail: String {
+            switch self {
+            case .widgetWatch: return "主畫面按一下、手錶按住，就記好了。鎖定畫面也看得到今天記了沒。"
+            case .dress: return "帽子、眼鏡給牠戴，盆栽、小燈擺上架。"
+            case .health: return "接上健康 App，走夠了、睡夠了就幫你記。"
+            }
+        }
+
+        /// 這一項歸哪張卡。不在主打三樣裡的（在「還有」那一段）是 nil
+        static func of(_ feature: FullFeature?) -> Hero? {
+            guard let feature else { return nil }
+            return allCases.first { $0.features.contains(feature) }
         }
     }
 
-    /// 格子上的小圖（SF Symbol）
-    static func icon(_ feature: FullFeature) -> String {
-        switch feature {
-        case .fiveHabits: return "square.grid.2x2"
-        case .homeView: return "photo"
-        case .widget: return "rectangle.3.group"
-        case .watch: return "applewatch"
-        case .outfit: return "tshirt"
-        case .decor: return "books.vertical"
-        case .health: return "heart"
-        case .streak: return "flame"
-        case .yearReview: return "calendar"
-        case .templates: return "list.bullet.rectangle"
-        case .audit: return "leaf"
-        }
+    /// 三張大卡的順序。from：從哪一項進來，它的那張卡排第一，其餘照原本的順序
+    static func heroes(from: FullFeature? = nil) -> [Hero] {
+        guard let first = Hero.of(from) else { return Hero.allCases }
+        return [first] + Hero.allCases.filter { $0 != first }
     }
 
-    struct Tile: Identifiable, Equatable {
+    // MARK: 還有（新字，草稿）
+
+    /// 「還有」那一段的小標
+    static let moreTitle = "還有"
+
+    /// 「還有」的一行
+    struct More: Identifiable, Equatable {
         var feature: FullFeature
-        var icon: String
-        var label: String
         var text: String
         var id: String { feature.rawValue }
     }
 
-    /// 付費頁的格子。from：從哪一項進來，那一項排第一，其餘照原本的順序
-    static func tiles(from: FullFeature? = nil) -> [Tile] {
-        var list: [FullFeature] = order
-        if let from, let i = list.firstIndex(of: from) {
-            list.remove(at: i)
-            list.insert(from, at: 0)
-        }
-        return list.map { Tile(feature: $0, icon: icon($0), label: label($0), text: text($0)) }
+    /// 「還有」的每一行，照畫面上的順序。名字跟 app 裡叫的一樣（窗外風景、連續天數、看這一季、這一年的回顧），
+    /// 數字從程式拿：幾隻、幾個範本、養滿幾天
+    @MainActor
+    static var moreLines: [More] {
+        [
+            More(feature: .fiveHabits, text: "同時養 \(Store.fullHabits) 隻，免費是 \(Store.freeHabits) 隻"),
+            More(feature: .homeView, text: "窗外風景自己挑"),
+            More(feature: .streak, text: "連續天數，跳過不算斷"),
+            More(feature: .templates, text: "\(HabitTemplates.all.count) 個習慣範本，選一個就能開始養"),
+            More(feature: .audit, text: "\(SeasonWords.entry)：養滿 \(SeasonRule.window) 天，看看要加量還是照舊"),
+            More(feature: .yearReview, text: "\(YearReviewWords.cardSub)，每年年底一份"),
+        ]
     }
+
+    /// 「還有」那一段的順序。from：從哪一項進來，那一行排第一，其餘照原本的順序
+    @MainActor
+    static func moreList(from: FullFeature? = nil) -> [More] {
+        var list: [More] = moreLines
+        if let from, let i = list.firstIndex(where: { $0.feature == from }) {
+            let picked: More = list.remove(at: i)
+            list.insert(picked, at: 0)
+        }
+        return list
+    }
+}
+
+/// 付費頁小圖的固定數字
+private enum PaywallSize {
+    /// 三張小圖一樣大：方的
+    static let picture: CGFloat = 72 // domy-ignore: 插畫尺寸
+    /// 換裝那張：牠多寬（上面還要留帽子的高度）、旁邊那盆多高
+    static let slime: CGFloat = 40 // domy-ignore: 插畫尺寸
+    static let decor: CGFloat = 26 // domy-ignore: 插畫尺寸
+    /// 小工具那張：那一小塊小工具多大
+    static let widget: CGFloat = 36 // domy-ignore: 插畫尺寸
 }
 
 struct PaywallSheet: View {
@@ -111,17 +153,11 @@ struct PaywallSheet: View {
         self.from = from
     }
 
-    /// 一排三格，格與格隔 12
-    private var columns: [GridItem] {
-        Array(repeating: GridItem(.flexible(), spacing: Sp.s3, alignment: .top), count: 3)
-    }
-    /// 一格至少多高：圖 44、字兩行、上下各 12
-    private static let tileHeight: CGFloat = Sp.s12 * 2 + Sp.s4
-
     var body: some View {
         SheetFrame(full: true, close: true) {
-            // 標題那一塊和格子隔 20；標題與兩句之間 8
+            // 一塊一塊之間隔 20：標題、三張大卡、「還有」
             VStack(spacing: Sp.s5) {
+                // 標題與兩句之間 8
                 VStack(spacing: Sp.s2) {
                     SheetTitle("習慣史萊姆完整版")
                     Text(FullPromise.once)
@@ -137,11 +173,13 @@ struct PaywallSheet: View {
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity)
                 }
-                LazyVGrid(columns: columns, spacing: Sp.s3) {
-                    ForEach(FullPromise.tiles(from: from)) { item in
-                        tile(item)
+                // 卡與卡隔 12
+                VStack(spacing: Sp.s3) {
+                    ForEach(FullPromise.heroes(from: from)) { hero in
+                        heroCard(hero)
                     }
                 }
+                more
             }
             .frame(maxWidth: .infinity)
         }
@@ -154,26 +192,29 @@ struct PaywallSheet: View {
         }
     }
 
-    /// 一格：紙卡上一個小圖、一行短標籤。進來的那一項圖底換梅紫淡底、外面一圈梅紫框。讀屏念整句
-    private func tile(_ item: FullPromise.Tile) -> some View {
-        let picked: Bool = item.feature == from
+    // MARK: 主打三樣
+
+    /// 一張大卡：紙卡上左邊一張小圖，右邊標題加一句說明（圖和字隔 12，卡內四邊 16）。
+    /// 進來的那一項：小圖的底換梅紫淡底、卡外面一圈梅紫框
+    private func heroCard(_ hero: FullPromise.Hero) -> some View {
+        let picked: Bool = FullPromise.Hero.of(from) == hero
         let shape = RoundedRectangle(cornerRadius: Rd.xl, style: .continuous)
-        return VStack(spacing: Sp.s2) {
-            Image(systemName: item.icon)
-                .font(Ty.callout.font)
-                .foregroundStyle(Theme.strong)
-                .frame(width: Sz.touch, height: Sz.touch)
-                // 圖後面的圓在紙卡上用凹色；梅紫淡底只給進來的那一項
-                .background(picked ? Theme.soft : Theme.sunk, in: Circle())
-            Text(item.label)
-                .domyType(Ty.footnote)
-                .foregroundStyle(Theme.ink)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
+        return HStack(alignment: .center, spacing: Sp.s3) {
+            PaywallPicture(hero: hero, picked: picked)
+            VStack(alignment: .leading, spacing: Sp.s1) {
+                Text(hero.title)
+                    .domyType(Ty.headline)
+                    .foregroundStyle(Theme.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text(hero.detail)
+                    .domyType(Ty.subheadline)
+                    .foregroundStyle(Theme.sub)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(.horizontal, Sp.s2)
-        .padding(.vertical, Sp.s3)
-        .frame(maxWidth: .infinity, minHeight: Self.tileHeight, alignment: .top)
+        .padding(Sp.s4)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .background(Theme.paper, in: shape)
         .overlay {
             if picked {
@@ -181,7 +222,49 @@ struct PaywallSheet: View {
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(item.text)
+        .accessibilityLabel(hero.title + "，" + hero.detail)
+    }
+
+    // MARK: 還有
+
+    /// 「還有」：小標下面一張紙卡，一行一項（小標與卡隔 8，行與行隔 12，卡內四邊 16）
+    private var more: some View {
+        let shape = RoundedRectangle(cornerRadius: Rd.xl, style: .continuous)
+        return VStack(alignment: .leading, spacing: Sp.s2) {
+            Text(FullPromise.moreTitle)
+                .domyType(Ty.headline)
+                .foregroundStyle(Theme.ink)
+                .padding(.horizontal, Sp.s1)
+                .accessibilityAddTraits(.isHeader)
+            VStack(alignment: .leading, spacing: Sp.s3) {
+                ForEach(FullPromise.moreList(from: from)) { line in
+                    moreRow(line)
+                }
+            }
+            .padding(Sp.s4)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Theme.paper, in: shape)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// 一行：一個勾加一句。進來的那一項加粗、換梅紫
+    private func moreRow(_ line: FullPromise.More) -> some View {
+        let picked: Bool = line.feature == from
+        return HStack(alignment: .firstTextBaseline, spacing: Sp.s2) {
+            Image(systemName: "checkmark")
+                .font(Ty.footnote.font)
+                .fontWeight(.semibold)
+                .foregroundStyle(Theme.strong)
+                .accessibilityHidden(true)
+            Text(line.text)
+                .domyType(Ty.subheadline)
+                .fontWeight(picked ? .semibold : .regular)
+                .foregroundStyle(picked ? Theme.strong : Theme.ink)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
     }
 
     // MARK: 底部
@@ -240,6 +323,81 @@ struct PaywallSheet: View {
             } else {
                 await purchases.buy()
             }
+        }
+    }
+}
+
+/// 大卡左邊那張小圖。三張一樣大（72 見方、凹色圓角底），都用現成的東西拼：SF Symbols、牠的畫法、擺飾的圖。
+/// 只是裝飾，讀屏不念（卡自己念標題和說明）
+private struct PaywallPicture: View {
+    var hero: FullPromise.Hero
+    /// 進來的那一項：底換梅紫淡底
+    var picked: Bool
+
+    /// 換裝那張畫的牠：蜜蜜成體，戴毛線帽和圓眼鏡（Wardrobe 的 id）
+    private static let model = SlimeLook(
+        kind: .honey, stage: .adult, ease: 1, traits: [],
+        outfit: SlimeOutfit(hat: "hat-knit", face: "face-glasses"))
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: Rd.lg, style: .continuous)
+        ZStack {
+            shape.fill(picked ? Theme.soft : Theme.sunk)
+            art
+        }
+        .frame(width: PaywallSize.picture, height: PaywallSize.picture)
+        .clipShape(shape)
+        .accessibilityHidden(true)
+    }
+
+    @ViewBuilder
+    private var art: some View {
+        switch hero {
+        case .widgetWatch: widgetWatch
+        case .dress: dress
+        case .health: health
+        }
+    }
+
+    /// 一小塊小工具（紙色方塊裡一個打好的勾），旁邊一支手錶
+    private var widgetWatch: some View {
+        HStack(alignment: .bottom, spacing: Sp.s1) {
+            Image(systemName: "checkmark.circle.fill")
+                .font(Ty.title3.font)
+                .foregroundStyle(Theme.accent)
+                .frame(width: PaywallSize.widget, height: PaywallSize.widget)
+                .background(Theme.paper, in: RoundedRectangle(cornerRadius: Rd.sm, style: .continuous))
+            Image(systemName: "applewatch")
+                .font(Ty.title2.font)
+                .foregroundStyle(Theme.strong)
+        }
+    }
+
+    /// 戴著帽子和眼鏡的牠，旁邊一盆盆栽。沒買的人也要看得到穿戴，所以用試穿的畫法（tryOn）；不動
+    private var dress: some View {
+        HStack(alignment: .bottom, spacing: Sp.s1) {
+            SlimeView(look: PaywallPicture.model, width: PaywallSize.slime, moving: false, tryOn: true)
+                // 帽子高出位子的那一截
+                .padding(.top, PaywallSize.slime * SlimeView.headroom)
+            Image("Decor-Plant")
+                .resizable()
+                .scaledToFit()
+                .frame(height: PaywallSize.decor)
+        }
+    }
+
+    /// 走路、睡覺兩個小圖，右下角一個打好的勾
+    private var health: some View {
+        VStack(alignment: .trailing, spacing: Sp.s1) {
+            HStack(alignment: .bottom, spacing: Sp.s2) {
+                Image(systemName: "figure.walk")
+                Image(systemName: "bed.double.fill")
+            }
+            .font(Ty.title3.font)
+            .foregroundStyle(Theme.strong)
+            Image(systemName: "checkmark.circle.fill")
+                .font(Ty.footnote.font)
+                .foregroundStyle(Theme.accent)
         }
     }
 }
