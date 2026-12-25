@@ -70,6 +70,22 @@ enum FeelMath {
         return (wide: 1 / tall, tall: tall)
     }
 
+    // MARK: 一碰就陷、可以拎（2026-12-25，SlimeSoft）
+
+    /// 軟身體最扁、最高各到幾倍（比上面那組寬）
+    static let softFlat: Double = 0.5
+    static let softTall: Double = 1.6
+
+    /// 跟 squish 同一條算式，上下限換成 softFlat、softTall。上面那個留給彈弓以外的舊路，值不動
+    static func squishSoft(dx: Double, dy: Double, size: Double) -> (wide: Double, tall: Double) {
+        guard size > 0, dx.isFinite, dy.isFinite else { return (wide: 1, tall: 1) }
+        let push: Double = dy + abs(dx) * 0.5
+        let reach: Double = size * 0.35
+        let far: Double = 1 - 1 / (1 + abs(push) / reach)
+        let tall: Double = push >= 0 ? 1 - (1 - softFlat) * far : 1 + (softTall - 1) * far
+        return (wide: 1 / tall, tall: tall)
+    }
+
     // MARK: 慢慢開的花
 
     /// 記好之後幾秒花開始開（原本在舊的藤 VineModel 裡，等葉子長出來的時間；值沒變）

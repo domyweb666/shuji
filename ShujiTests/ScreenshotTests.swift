@@ -449,6 +449,18 @@ final class ScreenshotTests: XCTestCase {
         try shoot("Slime-Today-Done", store: s, settle: 4.5, prepare: { _ in self.comeBack(s) }) { RootView() }
     }
 
+    /// 一碰就陷（2026-12-25）：手指按在牠身體左上，整隻陷下去、變寬，手指那一塊凹進去，眼睛擠成 > <
+    func testSoftPinch() throws {
+        let s = try makeStore(ShotData.slimeNow())
+        try shoot("Soft-Pinch", store: s) { RootView().environment(\.slimeSoftShot, SlimeSoft.Sample.pinch) }
+    }
+
+    /// 拎到半空：牠離開墊子、垂著拉高一點，不超出窗台這一塊
+    func testSoftLift() throws {
+        let s = try makeStore(ShotData.slimeNow())
+        try shoot("Soft-Lift", store: s) { RootView().environment(\.slimeSoftShot, SlimeSoft.Sample.lift) }
+    }
+
     /// 剛開始養、還沒做過：一顆蛋坐在窗台上，木櫃上沒有長大的點，長按鈕的果凍滴是蛋殼色
     func testSlimeEgg() throws {
         var st = ShotData.slimeFamily()
@@ -1505,6 +1517,7 @@ extension ShotData {
 // 今天頁
 //   Main                         還沒做，兩個習慣（上面有切換列）
 //   Slime-Today(-Dark)           還沒做：牠坐在窗台上、木櫃上長大的點、長按鈕「按住，今天做了」
+//   Soft-Pinch、Soft-Lift        一碰就陷：按在身體左上凹下去、拎到半空
 //   Slime-Egg(-Dark)             蛋的時候：還沒做過，長按鈕的果凍滴是蛋殼色
 //   Feel-Hold(-Dark)             長按鈕按到七成
 //   Today-Done                   做完，有「給自己：」那一行

@@ -159,6 +159,8 @@ struct RootView: View {
             if let now = shown, now != page.wrappedValue { page.wrappedValue = now }
         }
         .scrollIndicators(.hidden)
+        // 捏著牠的時候不翻頁
+        .modifier(SlimeHoldLock())
         // 底下讓出分頁膠囊那一條
         .environment(\.domyBottomInset, PageTabs.clearance + bottomSafe)
         // 內容鋪到螢幕最底，木櫃不會在手勢條上面斷掉

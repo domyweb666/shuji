@@ -69,6 +69,12 @@ enum Haptic {
         light.impactOccurred(intensity: 0.7)
     }
 
+    /// 從窗台被拎起來那一下（落地用下面的 bump）
+    static func unstick() {
+        guard VeggieHaptics.isEnabled else { return }
+        light.impactOccurred(intensity: 0.6)
+    }
+
     /// 彈出窗外：拉到會飛了、拉滿了，各一下
     static func pullTick(full: Bool) {
         guard VeggieHaptics.isEnabled else { return }

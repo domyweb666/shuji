@@ -30,6 +30,9 @@ final class SoundPlayer {
     /// 捏、放開的錄音（Shuji/Sounds，從捏捏史萊姆搬來）：各三段輪流播。第一次捏才讀
     private var squeezeClips: [AVAudioPCMBuffer]?
     private var unsqueezeClips: [AVAudioPCMBuffer]?
+    /// 拎起來啵一聲、落地（同一批錄音，各四段）。第一次拎才讀
+    private var unstickClips: [AVAudioPCMBuffer]?
+    private var landClips: [AVAudioPCMBuffer]?
     private var turn = 0
     private var idle: DispatchWorkItem?
     private var observers: [NSObjectProtocol] = []
@@ -144,16 +147,36 @@ final class SoundPlayer {
         }
     }
 
-    // MARK: 以下只在 queue 上跑
-
-    private func playOne(_ clips: [AVAudioPCMBuffer]?) {
-        guard let clips, !clips.isEmpty else { return }
-        play(clips[turn % clips.count])
+    /// 從窗台被拎起來：啵。前面捏的聲音切掉，才跟得上手
+    func unstick() {
+        queue.async { [weak self] in
+            guard let self else { return }
+            if self.unstickClips == nil { self.unstickClips = self.clips("ai-fx-unstick", count: 4) }
+            self.turn += 1
+            self.playOne(self.unstickClips, now: true)
+        }
     }
 
-    /// 讀 <name>-01 到 03。檔都是 44.1k 單聲道；格式對不上的跳過，接上去會當掉
-    private func clips(_ name: String) -> [AVAudioPCMBuffer] {
-        (1...3).compactMap { i -> AVAudioPCMBuffer? in
+    /// 掉回窗台
+    func land() {
+        queue.async { [weak self] in
+            guard let self else { return }
+            if self.landClips == nil { self.landClips = self.clips("ai-fx-land", count: 4) }
+            self.turn += 1
+            self.playOne(self.landClips, now: true)
+        }
+    }
+
+    // MARK: 以下只在 queue 上跑
+
+    private func playOne(_ clips: [AVAudioPCMBuffer]?, now: Bool = false) {
+        guard let clips, !clips.isEmpty else { return }
+        play(clips[turn % clips.count], now: now)
+    }
+
+    /// 讀 <name>-01 到 0<count>。檔都是 44.1k 單聲道；格式對不上的跳過，接上去會當掉
+    private func clips(_ name: String, count: Int = 3) -> [AVAudioPCMBuffer] {
+        (1...max(1, count)).compactMap { i -> AVAudioPCMBuffer? in
             guard let url = Bundle.main.url(forResource: "\(name)-0\(i)", withExtension: "wav"),
                   let file = try? AVAudioFile(forReading: url),
                   file.processingFormat.sampleRate == format.sampleRate,

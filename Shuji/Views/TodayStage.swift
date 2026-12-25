@@ -216,7 +216,7 @@ struct TodayStage: View {
                         .transition(.opacity)
                 }
                 if let slime, let size, indoors {
-                    figure(slime, size: size, sky: sky, card: card, place: place)
+                    figure(slime, size: size, sky: sky, span: width, card: card, place: place)
                 }
                 if let slime, let away, let place {
                     awayDoor(slime, away, place: place)
@@ -389,11 +389,20 @@ struct TodayStage: View {
             .frame(height: max(own, y), alignment: .bottom)
     }
 
-    /// 點一下彈一張卡；按住再拖是捏一捏，放開牠做一個會的動作（SlimeSqueeze 分得開這兩個）。
-    /// 沒做、做過、蛋都一樣能捏；只有瞄準中（按了「出去玩」）往下拉才是彈弓
-    private func figure(_ p: SlimeProfile, size: CGSize, sky: CGFloat, card: SlimeMove?, place: HomeWindow?) -> some View {
+    /// 點一下彈一張卡；一碰就捏，放開牠做一個會的動作（SlimeSqueeze 分得開這兩個）。
+    /// 沒做、做過、蛋都一樣能捏；只有瞄準中（按了「出去玩」）往下拉才是彈弓。
+    /// 2026-12-25：蛋以外的還能拎起來，放開掉回墊子。span 是這一塊多寬
+    private func figure(_ p: SlimeProfile, size: CGSize, sky: CGFloat, span: CGFloat, card: SlimeMove?,
+                        place: HomeWindow?) -> some View {
         let kind = p.look.kind
         let feet = UnitPoint(x: 0.5, y: CGFloat(SlimeShape.of(kind).bottom))
+        // 能拎到哪：頭頂到這一塊的頂、身體的邊到這一塊的左右邊，各留一小段
+        let grown: CGFloat = SlimeView.bodyScale(p.look.stage)
+        let reachUp: CGFloat = max(0, sky + TodayStage.foot - size.height * feet.y * grown - Sp.s2)
+        let reachSide: CGFloat = max(0, (span - size.width * grown) / 2 - Sp.s2)
+        let reach: SlimeSoft.Bounds? = p.look.stage == .egg
+            ? nil
+            : SlimeSoft.Bounds(left: Double(reachSide), right: Double(reachSide), up: Double(reachUp))
         // 截圖：停在剛學會的那個動作做到一半
         let frozen: Bool = preview == .learned && card != nil
         let canPull: Bool = aimingNow && opened && (place?.roomy ?? false)
@@ -411,7 +420,8 @@ struct TodayStage: View {
             .modifier(SlimeSqueeze(width: size.width, anchor: feet, onTap: { openCard() },
                                    look: p.look, moves: p.moves,
                                    onPull: canPull ? { pulled($0) } : nil,
-                                   onFling: canPull ? { fling($0, p, size: size, sky: sky, place: place) } : nil))
+                                   onFling: canPull ? { fling($0, p, size: size, sky: sky, place: place) } : nil,
+                                   lift: reach))
             // 換習慣就是換一隻，不要從上一隻變過去
             .id(p.id)
             .transition(.identity)

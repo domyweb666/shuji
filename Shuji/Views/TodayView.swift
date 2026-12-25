@@ -120,6 +120,8 @@ struct TodayView: View {
                 .frame(minHeight: geo.size.height)
             }
             .scrollIndicators(.hidden)
+            // 捏著牠的時候不捲
+            .modifier(SlimeHoldLock())
         }
         .background(Theme.homeWall(scheme))
     }
@@ -437,6 +439,8 @@ struct DugView: View {
                 .frame(minHeight: geo.size.height)
             }
             .scrollIndicators(.hidden)
+            // 捏著牠的時候不捲
+            .modifier(SlimeHoldLock())
         }
         .background(Theme.wall)
     }
