@@ -158,4 +158,6 @@ enum SeasonWords {
     static let fine = "好"
     static let letgo = "放手"
     static let quit = "不養了"
+    /// 做不到三成那一種的第三顆：關掉，什麼都不改
+    static let later = "先這樣"
 }

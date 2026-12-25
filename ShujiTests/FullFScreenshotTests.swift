@@ -12,6 +12,7 @@ import UIKit
 ///   Full-Settings(-Dark)、Full-Settings-Free      設定裡那張卡：顯示連續天數、看這一季、以前的回顧
 ///   Full-Year-Card(-Dark)、Full-Year-Card-Free    2026-12-25 的紀錄頁，最上面「你的 2026」
 ///   Full-Year-1…6(-Dark)                          年度回顧六頁
+///   Full-Year-Share(-Dark)                        最後一頁「存成圖片」真的存出去的那張圖
 ///   Full-Season-More／Keep／Retime／Stop(-Dark)    季稽核四種結果
 ///   Full-Season-Entry、Full-Season-Entry-Free     牠的卡上的「看這一季」
 @MainActor
@@ -68,16 +69,41 @@ final class FullFScreenshotTests: XCTestCase {
             for dark in [false, true] {
                 let s = try makeStore(FShot.year(), day: FShot.yearDay, page: 2)
                 XCTAssertEqual(s.state.yearCard(today: s.today)?.year, 2026)
-                try shoot(dark ? "Full-Year-Card-Dark" : "Full-Year-Card", store: s, dark: dark) { RootView() }
+                try shoot(dark ? "Full-Year-Card-Dark" : "Full-Year-Card", store: s, dark: dark, top: true) { RootView() }
             }
         }
         try withFull(false) {
             let s = try makeStore(FShot.year(), day: FShot.yearDay, page: 2)
-            try shoot("Full-Year-Card-Free", store: s) { RootView() }
+            try shoot("Full-Year-Card-Free", store: s, top: true) { RootView() }
         }
         #else
         throw XCTSkip("要 Debug 建置（用測試區的假裝買了完整版）")
         #endif
+    }
+
+    /// 最後一頁「存成圖片」真的存出去的那張圖：叫 app 自己那一支 ImageRenderer 畫好，整張擺在畫面中間拍。
+    /// 圖固定用淺色畫，所以深色那一張只有外面那圈底是深的，圖本身要跟淺色那張一樣。
+    /// 上面那一排牠們要畫得出來；畫不出來（ImageRenderer 回 nil）這個測試會紅
+    func testYearShare() throws {
+        for dark in [false, true] {
+            let s = try makeStore(FShot.year(), day: FShot.yearDay)
+            let review: YearReview = try XCTUnwrap(s.state.yearCard(today: s.today))
+            // 跟 YearReviewView.summaryLooks 同一個取法：這一年養過的，最多五隻
+            let looks: [SlimeLook] = Array(review.slimes.compactMap { slime in
+                s.state.slimeProfile(slime.id, today: s.today)?.look
+            }.prefix(5))
+            XCTAssertFalse(looks.isEmpty, "總表上面那一排沒有半隻")
+            let image: UIImage = try XCTUnwrap(YearReviewView.shareImage(review: review, looks: looks), "分享圖沒畫出來")
+            try shoot(dark ? "Full-Year-Share-Dark" : "Full-Year-Share", store: s, dark: dark) {
+                ZStack {
+                    Color(uiColor: .systemBackground).ignoresSafeArea()
+                    Image(uiImage: image)
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: YearReviewView.shareWidth)
+                }
+            }
+        }
     }
 
     /// 六頁，淺深各一輪
@@ -183,8 +209,9 @@ final class FullFScreenshotTests: XCTestCase {
         return s
     }
 
+    /// top：拍之前把底下那一頁直向的捲動捲回最上面（只給紀錄頁那幾張用）
     private func shoot<V: View>(_ name: String, store: Store, dark: Bool = false, settle: TimeInterval = 1.5,
-                                @ViewBuilder _ content: () -> V) throws {
+                                top: Bool = false, @ViewBuilder _ content: () -> V) throws {
         let dir = try shotDir()
         let host = UIHostingController(rootView: AnyView(
             content()
@@ -206,6 +233,13 @@ final class FullFScreenshotTests: XCTestCase {
         window.overrideUserInterfaceStyle = style
         turnPage(store.page, in: host.view)
         spin(settle)
+        // 拍之前再對一次：RootView 的 onAppear 比上面那一秒晚到的話，視窗會被改回設定的外觀（Full-Year-4-Dark 拍成淺色）
+        if window.overrideUserInterfaceStyle != style || window.traitCollection.userInterfaceStyle != style {
+            window.overrideUserInterfaceStyle = style
+            spin(0.6)
+        }
+        // 直向的捲動回到最上面：同一頁每一張的起點一樣（Full-Year-Card-Free 比買了的那張往上捲了 36）
+        if top, scrollToTop(in: host.view) { spin(0.3) }
         let format = UIGraphicsImageRendererFormat()
         let scale = window.traitCollection.displayScale
         format.scale = scale > 0 ? scale : 3
@@ -234,6 +268,23 @@ final class FullFScreenshotTests: XCTestCase {
         if abs(pager.contentOffset.x - x) > 1 {
             pager.setContentOffset(CGPoint(x: x, y: 0), animated: false)
         }
+    }
+
+    /// 被往下捲過的直向 ScrollView 捲回最上面。有動到回 true。
+    /// 只動「比最上面還下面」的；本來就在最上面的不碰
+    private func scrollToTop(in view: UIView) -> Bool {
+        var moved: Bool = false
+        if let v = view as? UIScrollView, v.contentSize.width <= v.bounds.width + 1 {
+            let top: CGFloat = -v.adjustedContentInset.top
+            if v.contentOffset.y > top + 0.5 {
+                v.setContentOffset(CGPoint(x: v.contentOffset.x, y: top), animated: false)
+                moved = true
+            }
+        }
+        for sub in view.subviews {
+            if scrollToTop(in: sub) { moved = true }
+        }
+        return moved
     }
 
     private func findPager(in view: UIView) -> UIScrollView? {

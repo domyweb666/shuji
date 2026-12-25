@@ -518,68 +518,9 @@ struct RivalHelper: View {
 }
 
 // 任務 4 三問診斷：2026-12-25 改成寫死的選項與建議，不連網，搬到 Views/StuckCheckSheet.swift（DiagnoseSheet）。
-// 這個檔剩下的畫面（種下去助手、障礙版旅行版、對手偵測、舊的季稽核、同意頁）已經沒有地方會開，留著沒刪。
+// 這個檔剩下的畫面（種下去助手、障礙版旅行版、對手偵測、同意頁）已經沒有地方會開，留著沒刪。
 
 // 任務 5「這週看什麼」拿掉了：週回顧改由程式照字串表寫「這週的田」（.analytics/00 閘門 0）。
 
-// MARK: 任務 6 季稽核（完整版）
-
-struct AuditSheet: View {
-    @Environment(Store.self) private var store
-    @State private var satisfied = ""
-    @State private var change = ""
-    @State private var call = AICall<AuditOutput>()
-
-    var body: some View {
-        SheetFrame(full: true, close: true) {
-            if call.needsConsent {
-                AIConsentPage(agree: { call.consented() }, decline: { call.declined() })
-            } else {
-                form
-                AIStatus(call: call)
-                if let o = call.output { answer(o) }
-            }
-        }
-        .onDisappear { call.cancel() }
-    }
-
-    @ViewBuilder
-    private var form: some View {
-        SheetTitle("季稽核")
-        SheetNote("一季看一次。只選一條路：維持、加量、換情境或退場。")
-        if let why = store.state.habit?.why, !why.isEmpty {
-            Card { RowLabel(text: "你說這是為了", mini: why) }
-        }
-        AIQuestion(title: "這一季它帶來了什麼？滿意嗎？") {
-            AIInput(placeholder: "寫了很多，但大多是零散筆記，沒有一篇發出去", text: $satisfied, limit: 300)
-        }
-        AIQuestion(title: "下一季時機、地點、作息會變嗎？") {
-            AIInput(placeholder: "下一季會去外地住兩個月", text: $change, limit: 300)
-        }
-        if !call.isLoading {
-            DomyButton(call.output == nil ? "做稽核" : "再做一次",
-                       variant: call.output == nil ? .primary : .secondary,
-                       disabled: trimmed(satisfied).isEmpty) {
-                guard let input = store.state.auditInput(today: store.today, satisfied: trimmed(satisfied), contextChange: trimmed(change)) else { return }
-                call.run(.audit, input)
-            }
-        }
-    }
-
-    @ViewBuilder
-    private func answer(_ o: AuditOutput) -> some View {
-        Card {
-            RowLabel(text: "這一季走", value: o.pathLabel)
-            RowSep()
-            Text(o.change)
-                .domyType(Ty.body)
-                .foregroundStyle(Theme.fg)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, Sp.s4)
-                .padding(.vertical, Sp.s3)
-        }
-        Foot(o.why)
-        if !o.warn.isEmpty { WarnBox { Text(o.warn) } }
-    }
-}
+// 任務 6 季稽核（交給 AI 的那一版 AuditSheet）2026-12-25 刪掉：換成手機自己算的 Views/SeasonAuditView.swift。
+// AuditInput／AuditOutput（AIModels）和 auditInput（AIInputs）還留著，CoreTests 有測。

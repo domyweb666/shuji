@@ -43,6 +43,8 @@ enum StreakWords {
 
     /// 設定裡那個開關
     static let toggle = "顯示連續天數"
+    /// 沒買的人那一列右邊那兩個字
+    static let locked = "完整版"
 }
 
 extension AppState {

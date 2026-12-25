@@ -98,10 +98,13 @@ struct SeasonAuditSheet: View {
                 DomyButton(SeasonWords.retime) { edit(.trigger) }
             }
         case .stop:
-            // 兩顆一樣重，不幫他選
-            HStack(spacing: Sp.s3) {
-                DomyButton(SeasonWords.letgo, variant: .secondary) { letGo() }
-                DomyButton(SeasonWords.quit, variant: .secondary) { quit() }
+            // 三顆一樣重，不幫他選。最下面那顆只是關掉，什麼都不改
+            VStack(spacing: Sp.s3) {
+                HStack(spacing: Sp.s3) {
+                    DomyButton(SeasonWords.letgo, variant: .secondary) { letGo() }
+                    DomyButton(SeasonWords.quit, variant: .secondary) { quit() }
+                }
+                DomyButton(SeasonWords.later, variant: .secondary) { dismiss() }
             }
         }
     }

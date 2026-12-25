@@ -139,7 +139,10 @@ struct FarmEditor: View {
 
     private var decor: [FarmDecor] { store.state.farmLayout?.decor ?? [] }
     private var things: [Int: FarmThing] { FarmArrange.shown(decor, owned: owned) }
-    private var raisingSeats: [Seat] { raising.map { Seat(id: $0.id, name: $0.slime.name, look: $0.slime.look) } }
+    /// 還沒孵的蛋跟平常看的一樣寫「還沒孵」
+    private var raisingSeats: [Seat] {
+        raising.map { Seat(id: $0.id, name: FarmView.raisingName($0.slime), look: $0.slime.look) }
+    }
     private var graduateSeats: [Seat] { residents.map { Seat(id: $0.id, name: $0.slime.name, look: $0.slime.look) } }
 
     /// 選起來的是哪一樣東西；選的是史萊姆或沒選是 nil

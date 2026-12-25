@@ -127,6 +127,8 @@ struct FarmView: View {
             if arranging {
                 DomyButton("好了", size: .compact) { editing = false }
             } else {
+                // 沒買的人：按鈕左邊一張「完整版」小籤，點了是付費頁（startArranging）
+                if !purchases.can(.decor) { Chip("完整版") }
                 PaperButton("佈置", size: .small) { startArranging() }
                     .accessibilityHint("換牠們的位子，在架上擺東西")
                 SettingsGearButton()
@@ -245,6 +247,11 @@ struct FarmView: View {
             }
             RowButton(text: "之後想養的", value: waiting > 0 ? "\(waiting) 個" : nil) { queueing = true }
         }
+    }
+
+    /// 在養的那一格木板下第一行：牠的名字。蛋還沒有名字。平常看的和佈置中都用這個
+    static func raisingName(_ slime: SlimeProfile) -> String {
+        slime.look.stage == .egg ? "還沒孵" : slime.name
     }
 
     /// 幾個一層（在養的、畢業的都用）
@@ -429,9 +436,7 @@ private struct RaisingCell: View {
     private var status: String { "第 \(item.day) 天" }
 
     /// 木板下第一行：牠的名字。蛋還沒有名字
-    private var name: String {
-        item.slime.look.stage == .egg ? "還沒孵" : item.slime.name
-    }
+    private var name: String { FarmView.raisingName(item.slime) }
 
     /// 「阿圓，少年，每天寫作，第 32 天」。念牠的名字，沒取過就是角色名
     private var spoken: String {

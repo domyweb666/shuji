@@ -132,22 +132,22 @@ try {
     await load(make()); await tap('設定', 1500); await tap('我的習慣', 1500); await shot('z-habit');
     await simctl(['ui', 'booted', 'appearance', 'dark']); await load(make()); await tap('跳過', 1500); await shot('z-skip-dark'); if (await tap('旅行', 1800)) await shot('z-skipped-dark'); await load(make()); await tap('設定', 1500); await tap('AI', 1500); await shot('z-ai-dark');
   }
-  // 2026-11-25：跟地瓜對答。-talkDemo N 只有 DEBUG 建置認得：1 到 4 步，5 離題，6 等待，7 連兩次離題，8 連不到
+  // 跟蛋對答（2026-12-25 拿掉 AI，五步寫死）。-talkDemo N 只有 DEBUG 建置認得（TalkModel.demo）：
+  // 1 選類別、2 選範本、3 確認時間、4 確認備案、5 開始養、6 自己打最小的一步
   if (want('talk')) {
     const none = { logs: {}, weekly: [], queue: [], basket: [], settings: {} };
     await simctl(['ui', 'booted', 'appearance', 'light']);
     for (const sfx of ['', '-dark']) {
       if (sfx) await simctl(['ui', 'booted', 'appearance', 'dark']);
-      for (let n = 1; n <= 8; n++) { await load(none, ['-talkDemo', String(n)]); await shot('talk' + n + sfx); if (!sfx) await dump('talk' + n); }
+      for (let n = 1; n <= 6; n++) { await load(none, ['-talkDemo', String(n)]); await shot('talk' + n + sfx); if (!sfx) await dump('talk' + n); }
     }
     await simctl(['ui', 'booted', 'appearance', 'light']);
-    await load(none, ['-talkDemo', '2']); await tap('都不是，自己打', 2200); await shot('talk2-key'); await dump('talk2-key');
-    await load(none, ['-talkDemo', '3']); await tap('都不是，自己打', 2200); await shot('talk3-key');
+    await load(none, ['-talkDemo', '2']); await tap('都不是，自己填', 2200); await shot('talk2-key'); await dump('talk2-key');
+    await load(none, ['-talkDemo', '3']); await tap('都不是，自己填', 2200); await shot('talk3-key');
     await load(none); await c.tap(150, 666); await sleep(2200); await shot('talk1-key');
     await load(none); await shot('talk-first'); await dump('talk-first');
     await tap('自己填', 1500); await shot('talk-manual'); await dump('talk-manual');
     await load(none); await tap('更多', 1200); await shot('talk-more');
-    await load(none); await tap('連電腦的 Claude', 1800); await shot('talk-connect');
     await load({ ...none, queue: ['坐上蒲團按計時器'] }); await shot('talk-queue');
     await load(make()); await tap('設定', 1500); await shot('talk-set'); await tap('重新規劃習慣', 1500); await shot('talk-replan'); await dump('talk-replan');
     if (await tap('重新規劃', 1800)) { await shot('talk-replan-open'); await dump('talk-replan-open'); await tap('自己填', 1500); await shot('talk-replan-manual'); }

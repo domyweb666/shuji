@@ -37,8 +37,6 @@ struct FieldView: View {
     @State private var side = Side.month
     /// 往前幾個月
     @State private var back = 0
-    @State private var showAudit = false
-    @State private var showPaywall = false
     /// 點了月曆哪一天：跳那天的小卡
     @State private var dayPick: DayPick? = nil
     /// 點了週報那一列：整頁打開那一週（只能看）
@@ -48,8 +46,6 @@ struct FieldView: View {
         let day: DayKey
         var id: String { day.string }
     }
-
-    private let purchases = Purchases.shared
 
     private var t: DayKey { store.today }
 
@@ -85,8 +81,6 @@ struct FieldView: View {
                              close: { openWeek = nil }, readOnly: true)
                 .fullSheet()
         }
-        .sheet(isPresented: $showAudit) { AuditSheet() }
-        .sheet(isPresented: $showPaywall) { PaywallSheet() }
     }
 
     // MARK: 頂端
@@ -234,8 +228,8 @@ struct FieldView: View {
                 .accessibilityElement(children: .combine)
         }
         weekList
-        // 季稽核的舊入口（交給 AI 的那一版）2026-12-25 拿掉。新的「看這一季」由 F 包接，
-        // 上面的 showAudit 和 .sheet { AuditSheet() } 先留著沒動
+        // 季稽核的舊入口（交給 AI 的那一版）2026-12-25 整條拿掉。
+        // 新的「看這一季」在牠的卡上（SlimeCard）和設定裡（RecordExtras），這一頁沒有入口
     }
 
     /// 星期幾、幾點做兩張小卡並排；資料不夠的那張不出，只剩一張就佔整排

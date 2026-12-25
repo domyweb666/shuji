@@ -105,8 +105,11 @@ jobs:
             | grep -E ": error:|error: |failed \(|XCTAssert" | sort -u | head -150 || true
 
       # 雲端的手錶模擬器沒有配對的手機，用 Debug 才有的啟動參數 -watchSample 給假狀態（ShujiWatch/WatchModel.swift）。
-      # 這一步只是拍照給人看，壞了不擋後面
+      # 這一步只是拍照給人看，壞了不擋後面。
+      # 前面的測試紅了也照拍（2026-12-25：那一輪測試失敗，這一步整個被跳過，截圖包裡才沒有手錶）。
+      # 手錶 app 沒編出來的話 install 那一行會失敗，這一步自己紅、不擋後面
       - name: 手錶模擬器截圖（沒買、可以按、做完）
+        if: ${{ !cancelled() }}
         continue-on-error: true
         timeout-minutes: 15
         run: |
@@ -137,7 +140,7 @@ jobs:
             xcrun simctl terminate "$UDID" org.domyweb.shuji.watchkitapp || true
             xcrun simctl launch "$UDID" org.domyweb.shuji.watchkitapp -watchSample "$KIND"
             sleep 8
-            xcrun simctl io "$UDID" screenshot "build/shots/watch-$KIND.png"
+            xcrun simctl io "$UDID" screenshot "build/shots/Watch-$KIND.png"
           done
           xcrun simctl shutdown "$UDID" || true
 

@@ -10,10 +10,9 @@ private enum OutfitSize {
     /// 上面那隻：位子多寬、最高多高
     static let slimeWidth: CGFloat = 132 // domy-ignore: 插畫尺寸
     static let slimeHeight: CGFloat = 120 // domy-ignore: 插畫尺寸
-    /// 一格的小圖多大、一格多寬。
-    /// 寬度加總（375 寬的手機，卡內 335）：五格各 60 是 300，中間四個 8 是 32，一共 332
+    /// 一格的小圖多大。一排五欄平分卡寬（OutfitSheet.columns）。
+    /// 寬度加總（375 寬的手機，卡內 335）：中間四個 8 是 32，剩 303 分五欄，一欄 60，放得下 56 的小圖
     static let thumb: CGFloat = 56 // domy-ignore: 插畫尺寸
-    static let cell: CGFloat = 60 // domy-ignore: 插畫尺寸
     /// 小圖四周留的邊
     static let inset: CGFloat = 8 // domy-ignore: 插畫尺寸
     /// 小圖至少照幾個單位寬來裁：太小的東西（OK 繃）才不會放得比帽子還大
@@ -32,6 +31,10 @@ struct OutfitSheet: View {
     private let purchases = Purchases.shared
 
     private var full: Bool { purchases.can(.outfit) }
+
+    /// 一排五格（不戴加四件），每欄一樣寬
+    private static let columns: [GridItem] = Array(
+        repeating: GridItem(.flexible(), spacing: Sp.s2, alignment: .top), count: 5)
 
     var body: some View {
         let slime: SlimeProfile? = store.state.slimeProfile(habitID, today: store.today)
@@ -96,12 +99,11 @@ struct OutfitSheet: View {
                 .fontWeight(.semibold)
                 .foregroundStyle(Theme.sub)
                 .accessibilityAddTraits(.isHeader)
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(alignment: .top, spacing: Sp.s2) {
-                    cell(slot, nil)
-                    ForEach(Wardrobe.items(slot)) { item in
-                        cell(slot, item)
-                    }
+            // 五欄平分卡的寬度，不靠左擠（右邊不留空）；以後一排超過五件就往下多一列
+            LazyVGrid(columns: OutfitSheet.columns, alignment: .center, spacing: Sp.s3) {
+                cell(slot, nil)
+                ForEach(Wardrobe.items(slot)) { item in
+                    cell(slot, item)
                 }
             }
         }
@@ -136,7 +138,7 @@ struct OutfitSheet: View {
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            .frame(width: OutfitSize.cell)
+            .frame(maxWidth: .infinity)
             .contentShape(Rectangle())
         }
         .buttonStyle(DomyPressStyle())

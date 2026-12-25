@@ -25,7 +25,7 @@ struct PlantFlow: View {
     var body: some View {
         Group {
             if let seed {
-                ManualPlantView(seed: seed, onBack: { self.seed = nil }, onCancel: quit,
+                ManualPlantView(seed: seed, firstTime: onExit == nil, onBack: { self.seed = nil }, onCancel: quit,
                                 onRestore: { showRestore = true }, onDone: onDone)
             } else {
                 TalkView(model: model, firstTime: onExit == nil, onCancel: quit,
@@ -114,6 +114,8 @@ struct NextHabitSheet: View {
 struct ManualPlantView: View {
     @Environment(Store.self) private var store
     private let seed: TalkModel.ManualSeed
+    /// 首次設定：第 2 步不放健康 App 那一列（新手先不看要付費的東西）
+    private let firstTime: Bool
     private let onBack: () -> Void
     private let onCancel: () -> Void
     private let onRestore: (() -> Void)?
@@ -123,13 +125,16 @@ struct ManualPlantView: View {
     @State private var trigger: String
     @State private var showUnfit = false
     @State private var quitting = false
+    /// 第 2 步選的「讓健康 App 幫我記」；沒選是 nil。開始養之後才寫進習慣
+    @State private var health: HealthLink? = nil
     @FocusState private var focus: Field?
 
     enum Field { case floor, trigger }
 
-    init(seed: TalkModel.ManualSeed, onBack: @escaping () -> Void, onCancel: @escaping () -> Void,
-         onRestore: (() -> Void)?, onDone: @escaping () -> Void) {
+    init(seed: TalkModel.ManualSeed, firstTime: Bool = false, onBack: @escaping () -> Void,
+         onCancel: @escaping () -> Void, onRestore: (() -> Void)?, onDone: @escaping () -> Void) {
         self.seed = seed
+        self.firstTime = firstTime
         self.onBack = onBack
         self.onCancel = onCancel
         self.onRestore = onRestore
@@ -231,6 +236,12 @@ struct ManualPlantView: View {
             if Wording.isFood(triggerValue) && !Wording.isFood(floorValue) {
                 warnings(floor: "", trigger: triggerValue)
             }
+            // 讓健康 App 幫我記（完整版第 6 項，HealthLinkRow.swift）：這裡只記著選了什麼，開始養才存
+            if !firstTime {
+                DomySection {
+                    HealthLinkRow(link: health) { link in health = link }
+                }
+            }
             // 答完進今天頁是一顆蛋，做第一次才孵出來：最後一句先講
             Foot("做第一次，牠就孵出來。")
             DomyButton("開始養", disabled: triggerValue.isEmpty) { plant() }
@@ -247,6 +258,14 @@ struct ManualPlantView: View {
         store.plant(floor: floorValue, trigger: triggerValue,
                     estimatedDays: HabitDifficulty.medium.days,
                     name: kept ? seed.name : "", backup: kept ? seed.backup : "")
+        // 選了健康 App：寫進剛開始養的那一個（Store.plant 之後 state.habit 就是它），今天已經達標就馬上記
+        if let link = health {
+            store.updateHabit { $0.health = link }
+            let live: Store = store
+            Task { @MainActor in
+                await HealthReader.shared.sync(live)
+            }
+        }
         onDone()
     }
 

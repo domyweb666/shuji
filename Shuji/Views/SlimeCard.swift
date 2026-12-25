@@ -71,7 +71,7 @@ private struct CardCaption: View {
     }
 }
 
-/// 點今天頁的史萊姆（或蛋）彈出來：牠自己、名字與改名字、「習慣名・第 N 天」、繼承的小籤、兩條進度、牠會的、
+/// 點今天頁的史萊姆（或蛋）彈出來：牠自己、名字與改名字、「習慣名・養了 N 天」、繼承的小籤、兩條進度、牠會的、
 /// 去過的地方（牠帶回來的明信片，最近三張）、看牠的家譜
 struct SlimeCardSheet: View {
     var slime: SlimeProfile
@@ -133,10 +133,11 @@ struct SlimeCardSheet: View {
         p.name == p.kindName ? p.title : "\(p.kindName)・\(p.title)"
     }
 
-    /// 同一行後面再接「第 N 天」（在養的才有）
+    /// 同一行後面再接「養了 N 天」（在養的才有）：從開始養那天數到今天，開始那天算 1。
+    /// 不寫「第 N 天」：今天頁標頭的「第 N 天」數的是做了幾天，兩個數字不一樣，同一個畫面上會打架
     static func subtitle(_ p: SlimeProfile, day: Int?) -> String {
         guard let day else { return subtitle(p) }
-        return "\(subtitle(p))・第 \(day) 天"
+        return "\(subtitle(p))・養了 \(day) 天"
     }
 
     // MARK: 最上面：牠、名字、習慣

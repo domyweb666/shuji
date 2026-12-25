@@ -29,6 +29,8 @@ struct TalkView: View {
     @State private var quitting = false
     /// 點了鎖著的範本
     @State private var paywall = false
+    /// 最後一頁選的「讓健康 App 幫我記」；沒選是 nil。開始養之後才寫進習慣
+    @State private var health: HealthLink? = nil
     @FocusState private var writing: Bool
     @AccessibilityFocusState private var reading: Bool
 
@@ -230,7 +232,16 @@ struct TalkView: View {
     @ViewBuilder
     private var card: some View {
         big(bigLine)
-        if model.step == .plan { planNote }
+        if model.step == .plan {
+            planNote
+            // 讓健康 App 幫我記（完整版第 6 項，HealthLinkRow.swift）：這裡只記著選了什麼，開始養才存。
+            // 第一次打開 app 不放（新手先不看要付費的東西），之後再加習慣才有
+            if !firstTime {
+                Card {
+                    HealthLinkRow(link: health) { link in health = link }
+                }
+            }
+        }
     }
 
     /// 最後那頁的紙卡：開關句、不順的時候、大約哪天養成
@@ -411,11 +422,12 @@ struct TalkView: View {
         .accessibilityLabel(title)
     }
 
+    /// 輸入框在上、紙色「好」在下（2026-12-25：不放箭頭圓鈕，那樣像聊天的輸入框）
     private var inputRow: some View {
-        HStack(spacing: Sp.s2) {
+        VStack(spacing: Sp.s3) {
             TextField("寫在這裡", text: $model.draft)
                 .focused($writing)
-                .submitLabel(.send)
+                .submitLabel(.done)
                 .autocorrectionDisabled()
                 .onSubmit { sendDraft() }
                 .onChange(of: model.draft) { _, v in
@@ -425,22 +437,14 @@ struct TalkView: View {
                 .foregroundStyle(Theme.fg)
                 .tint(Theme.accent)
                 .padding(.horizontal, Sp.s5)
-                .frame(minHeight: TalkView.inputHeight)
+                .frame(maxWidth: .infinity, minHeight: TalkView.inputHeight)
                 .background(Theme.paper, in: Capsule())
                 .accessibilityLabel(bigLine)
-            // 送出鈕也是紙色（在木櫃上）：能送是深梅紫箭頭，還不能送整顆變淡
-            Button { sendDraft() } label: {
-                Image(systemName: "arrow.up")
-                    .font(Ty.title3.font)
-                    .foregroundStyle(model.canSend ? Theme.strong : Theme.disabled)
-                    .frame(width: TalkView.inputHeight, height: TalkView.inputHeight)
-                    .background(Theme.paper, in: Circle())
-                    .opacity(model.canSend ? 1 : DomyTokens.Motion.pressedOpacity)
-                    .contentShape(Circle())
-            }
-            .buttonStyle(DomyPressStyle())
-            .disabled(!model.canSend)
-            .accessibilityLabel("送出")
+            // 跟最後一頁的「開始養」同一種紙色按鈕（在木櫃上）；還不能送整顆變淡
+            PaperButton("好", fullWidth: true) { sendDraft() }
+                .frame(maxWidth: .infinity)
+                .opacity(model.canSend ? 1 : DomyTokens.Motion.pressedOpacity)
+                .disabled(!model.canSend)
         }
         .id(TalkView.inputID)
     }
@@ -515,7 +519,18 @@ struct TalkView: View {
         // 排隊裡同一句會在 Store.plant 拿掉。對手、擋開、犒賞、為了什麼（還有沒填的備案）由 HabitPresets 補上
         store.plant(floor: model.floor, trigger: model.trigger, estimatedDays: model.days,
                     name: model.name, backup: model.backup)
+        linkHealth()
         onDone()
+    }
+
+    /// 最後一頁選了健康 App：寫進剛開始養的那一個（Store.plant 之後 state.habit 就是它），今天已經達標就馬上記
+    private func linkHealth() {
+        guard let link = health else { return }
+        store.updateHabit { $0.health = link }
+        let live: Store = store
+        Task { @MainActor in
+            await HealthReader.shared.sync(live)
+        }
     }
 
     // MARK: 旁白

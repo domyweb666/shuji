@@ -8,12 +8,16 @@ import UIKit
 
 private enum YearSize {
     /// 養過的那一頁：一隻的位子多寬、最高多高
-    static let slime: CGFloat = 76 // domy-ignore: 插畫尺寸
-    static let slimeHeight: CGFloat = 68 // domy-ignore: 插畫尺寸
+    /// 寬度加總（402 寬的手機，紙卡內 322）：三欄中間兩個 12，一欄 99，放得下 88
+    static let slime: CGFloat = 88 // domy-ignore: 插畫尺寸
+    static let slimeHeight: CGFloat = 80 // domy-ignore: 插畫尺寸
+    /// 跳過那一頁字下面那一隻（跟牠的卡最上面那隻一樣大）
+    static let big: CGFloat = 132 // domy-ignore: 插畫尺寸
+    static let bigHeight: CGFloat = 120 // domy-ignore: 插畫尺寸
     /// 總表上面那一排小的
     static let small: CGFloat = 48 // domy-ignore: 插畫尺寸
     /// 每個月做了幾天的直條：31 天那條多高
-    static let plot: CGFloat = 96 // domy-ignore: 圖表高度
+    static let plot: CGFloat = 160 // domy-ignore: 圖表高度
     /// 存出去的圖多寬（點），存的時候放大三倍
     static let shareWidth: CGFloat = 360 // domy-ignore: 存出去的圖的寬
     static let shareScale: CGFloat = 3 // domy-ignore: 存出去的圖放大幾倍
@@ -161,9 +165,20 @@ struct YearReviewView: View {
 
     // MARK: 一頁紙卡
 
+    /// 內容比紙卡矮就上下置中（minHeight 給紙卡的高）；比紙卡高照舊從上面開始、可以捲
     private func paper(_ i: Int) -> some View {
+        GeometryReader { geo in
+            paperScroll(i, height: geo.size.height)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .background(Theme.paper, in: RoundedRectangle(cornerRadius: Rd.xl, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: Rd.xl, style: .continuous))
+        .environment(\.domyOnPaper, true)
+    }
+
+    private func paperScroll(_ i: Int, height: CGFloat) -> some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: Sp.s5) {
+            VStack(alignment: .leading, spacing: Sp.s6) {
                 VStack(alignment: .leading, spacing: Sp.s2) {
                     Text(YearReviewWords.captions[i])
                         .domyType(Ty.footnote)
@@ -187,12 +202,9 @@ struct YearReviewView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(Sp.s5)
+            .frame(maxWidth: .infinity, minHeight: height, alignment: .leading)
         }
         .scrollBounceBehavior(.basedOnSize)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .background(Theme.paper, in: RoundedRectangle(cornerRadius: Rd.xl, style: .continuous))
-        .clipShape(RoundedRectangle(cornerRadius: Rd.xl, style: .continuous))
-        .environment(\.domyOnPaper, true)
     }
 
     private func head(_ i: Int) -> String {
@@ -222,7 +234,7 @@ struct YearReviewView: View {
         case 0: monthBars
         case 1: slimeGrid(review.slimes)
         case 2: slimeGrid(review.slimes.filter { $0.graduated })
-        case 3: EmptyView()
+        case 3: skipSlime
         case 4: postcardGrid
         default: summary
         }
@@ -283,13 +295,16 @@ struct YearReviewView: View {
         let found: SlimeLook? = look(s.id)
         let called: String = name(s.id) ?? s.title
         return VStack(spacing: Sp.s2) {
-            if let found {
-                SlimeView(look: found,
-                          width: SlimeView.fitted(found.kind, width: YearSize.slime, height: YearSize.slimeHeight),
-                          moving: false)
-                    // 頭上的配件、草帽高出位子的那一截
-                    .padding(.top, YearSize.slime * SlimeView.headroom)
+            // 每一隻高矮不一：放進一樣高的框、腳貼底，下面的名字才會在同一條線上。
+            // 框高是最高的那一隻再加頭上的配件、草帽高出位子的那一截
+            ZStack(alignment: .bottom) {
+                if let found {
+                    SlimeView(look: found,
+                              width: SlimeView.fitted(found.kind, width: YearSize.slime, height: YearSize.slimeHeight),
+                              moving: false)
+                }
             }
+            .frame(height: YearSize.slimeHeight + YearSize.slime * SlimeView.headroom, alignment: .bottom)
             VStack(spacing: Sp.s1) {
                 Text(called)
                     .domyType(Ty.subheadline)
@@ -309,6 +324,23 @@ struct YearReviewView: View {
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(called)，\(s.title)，\(YearReviewWords.raisedDays(s))")
+    }
+
+    // MARK: 第 4 頁：字下面一隻打盹的
+
+    /// 這一年最後開始養的那一隻（通常是現在在養的），閉著眼睛。只是畫，讀屏不念
+    @ViewBuilder
+    private var skipSlime: some View {
+        if let found = review.slimes.last.flatMap({ look($0.id) }) {
+            SlimeView(look: found,
+                      width: SlimeView.fitted(found.kind, width: YearSize.big, height: YearSize.bigHeight),
+                      asleep: true,
+                      moving: false)
+                // 頭上的配件、草帽高出位子的那一截
+                .padding(.top, YearSize.big * SlimeView.headroom)
+                .frame(maxWidth: .infinity)
+                .accessibilityHidden(true)
+        }
     }
 
     // MARK: 第 5 頁：明信片
@@ -355,6 +387,20 @@ struct YearReviewView: View {
         Array(review.slimes.compactMap { look($0.id) }.prefix(5))
     }
 
+    /// 存出去的那張圖。固定用淺色畫，誰收到都是同一個樣子。截圖測試也叫這一支，拍到的就是真的存出去的那張
+    @MainActor
+    static func shareImage(review: YearReview, looks: [SlimeLook]) -> UIImage? {
+        let card = YearSummaryCard(review: review, looks: looks)
+            .frame(width: YearSize.shareWidth)
+            .environment(\.colorScheme, .light)
+        let renderer = ImageRenderer(content: card)
+        renderer.scale = YearSize.shareScale
+        return renderer.uiImage
+    }
+
+    /// 存出去的圖多寬（點）
+    static let shareWidth: CGFloat = YearSize.shareWidth
+
     private var summary: some View {
         VStack(alignment: .leading, spacing: Sp.s5) {
             YearSummaryBody(review: review, looks: summaryLooks)
@@ -374,15 +420,9 @@ struct YearReviewView: View {
         }
     }
 
-    /// 存出去的那張圖。固定用淺色畫，誰收到都是同一個樣子
     @MainActor
     private func renderShot() -> UIImage? {
-        let card = YearSummaryCard(review: review, looks: summaryLooks)
-            .frame(width: YearSize.shareWidth)
-            .environment(\.colorScheme, .light)
-        let renderer = ImageRenderer(content: card)
-        renderer.scale = YearSize.shareScale
-        return renderer.uiImage
+        YearReviewView.shareImage(review: review, looks: summaryLooks)
     }
 }
 

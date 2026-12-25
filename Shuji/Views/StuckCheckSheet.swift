@@ -13,19 +13,59 @@ struct DiagnoseSheet: View {
         _picks = State(initialValue: picks)
     }
 
+    // 不用 SheetFrame：標題列和右上的叉釘在捲動區上面（有牆的底色），卡片往上捲不會從叉底下穿過去；
+    // 「好」釘在底部安全區上面，不壓到手勢條
     var body: some View {
-        SheetFrame(full: true, close: true) {
-            SheetTitle("回答三題")
-            SheetNote("每一題點一個最像的。三題都選了，下面會告訴你哪裡可以改。")
-            ForEach(StuckCheck.questions) { q in
-                question(q)
+        VStack(spacing: 0) {
+            titleBar
+            ScrollView {
+                VStack(alignment: .leading, spacing: Sp.s4) {
+                    SheetNote("每一題點一個最像的。三題都選了，下面會告訴你哪裡可以改。")
+                    ForEach(StuckCheck.questions) { q in
+                        question(q)
+                    }
+                    if StuckCheck.complete(picks) { result }
+                }
+                .padding(.horizontal, Sz.screenMargin)
+                .padding(.top, Sp.s2)
+                .padding(.bottom, Sp.s6)
+                .frame(maxWidth: Theme.contentMaxWidth, alignment: .leading)
+                .frame(maxWidth: .infinity)
             }
-            if StuckCheck.complete(picks) {
-                result
-                DomyButton("好") { dismiss() }
-            }
+            .scrollBounceBehavior(.basedOnSize)
         }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if StuckCheck.complete(picks) { doneBar }
+        }
+        .environment(\.domySheetHasClose, true)
+        .fullSheet()
+        .tint(Theme.accent)
         .animation(Feel.change, value: picks)
+    }
+
+    /// 釘在最上面：標題置中，右邊一顆叉。離卡上緣 16（跟 SheetFrame 的叉同一個位置）
+    private var titleBar: some View {
+        ZStack(alignment: .trailing) {
+            SheetTitle("回答三題")
+            RoundIconButton("xmark", label: "關掉") { dismiss() }
+        }
+        .padding(.horizontal, Sz.screenMargin)
+        .padding(.top, Sp.s4)
+        .padding(.bottom, Sp.s2)
+        .frame(maxWidth: Theme.contentMaxWidth)
+        .frame(maxWidth: .infinity)
+        .background(Theme.wall)
+    }
+
+    /// 釘在最下面：上面留 12，下面離安全區 16
+    private var doneBar: some View {
+        DomyButton("好") { dismiss() }
+            .padding(.horizontal, Sz.screenMargin)
+            .padding(.top, Sp.s3)
+            .padding(.bottom, Sp.s4)
+            .frame(maxWidth: Theme.contentMaxWidth)
+            .frame(maxWidth: .infinity)
+            .background(Theme.wall)
     }
 
     /// 一題一張紙卡：題目加四個選項

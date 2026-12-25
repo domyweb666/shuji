@@ -5,7 +5,7 @@ import VeggieKit
 // - RecordStreakLine：紀錄頁大標題下面那一行「連著 12 天」
 // - FullExtrasSection：設定裡多一張卡，三列「顯示連續天數」「看這一季」「以前的回顧」
 // - PastReviewsSheet：「以前的回顧」點進去，列出有資料的年份
-// 沒買的人：開關點了開付費頁；另外兩列右邊寫「完整版」，點了也是付費頁。
+// 沒買的人：三列右邊都寫「完整版」，點了開付費頁；買了第一列才是開關。
 
 /// 紀錄頁大標題下面那一行：連著幾天有做。只有完整版、設定開著、數字 1 以上才出現。
 /// 樣子跟 FieldView.headerLine 一樣（壓在牆上，用 sub）
@@ -52,7 +52,14 @@ struct FullExtrasSection: View {
         }
         let years: [Int] = store.state.pastReviewYears(today: today)
         DomySection {
-            row { VeggieToggleRow(icon: "flame", title: StreakWords.toggle, isOn: streakOn) }
+            // 買了才是開關；沒買的跟下面兩列一樣，右邊寫「完整版」，點了開付費頁
+            if purchases.can(.streak) {
+                row { VeggieToggleRow(icon: "flame", title: StreakWords.toggle, isOn: streakOn) }
+            } else {
+                pushRow("flame", StreakWords.toggle, value: StreakWords.locked) {
+                    sheet = .paywall(.streak)
+                }
+            }
             if let auditID {
                 RowSep()
                 pushRow("leaf", SeasonWords.entry, value: purchases.can(.audit) ? nil : SeasonWords.locked) {
@@ -76,7 +83,8 @@ struct FullExtrasSection: View {
         }
     }
 
-    /// 沒買的人看到的是關著的；點了開付費頁，開關不動
+    /// 買了才看得到這個開關（沒買的那一列是「完整版」，見上面）。
+    /// 開著的時候剛好退款：顯示成關的，點了開付費頁，開關不動
     private var streakOn: Binding<Bool> {
         Binding(
             get: { purchases.can(.streak) && store.state.settings.streakOn },
