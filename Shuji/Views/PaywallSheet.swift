@@ -1,59 +1,149 @@
 import SwiftUI
 
 // 完整版的付費頁（docs/完整版買斷-規格.md「付費頁」）。不放史萊姆，也不放地瓜。
-// 2026-12-23 介面重新規劃：只換底色與卡（牆底、紙卡），字一個都沒動。
+// 2026-12-25 九項做進來：上面兩句，下面一格一格的小圖加短標籤；從哪一項進來，那一格排第一、框起來。
+//
+// ⚠️ 草稿，多米逐字確認前可能改：FullPromise 裡的每一句（規格「承諾句草稿」1～13）和每一格的短標籤，
+// 多米都還沒點頭。要改字只改 FullPromise 這一處，改之前先對規格。送審前一定要他逐字看過。
 
-/// 付費頁上的承諾句。多米逐字確認過才送審，要改先改規格
+/// 付費頁上所有的字：上面兩句、每一項的整句（讀屏念這句）、每一格的短標籤與圖示。
+/// 草稿，多米逐字確認前可能改
 enum FullPromise {
+    // 上面兩句（草稿 1、2）
     static let once = "一次買斷，不訂閱。"
-    static let free = "養史萊姆、週報、小工具一直免費。"
+    static let free = "養史萊姆、週報一直免費。"
+
+    // 每一項的整句（草稿 3～13）
     static let habits = "同時養到 5 隻（免費 2 隻）。"
     static let view = "窗外的風景自己挑，不挑就每週一自動換。"
-    static let plan = "AI 幫你規劃新習慣，每個月有次數上限。"
+    static let widget = "小工具：主畫面、鎖定畫面、待機模式，主畫面可以直接按完成。"
+    static let watch = "Apple Watch 按住就記。"
+    static let outfit = "幫牠換帽子和配件。"
+    static let decor = "大家頁自己佈置。"
+    static let health = "走路、睡眠讓健康 App 幫你記。"
+    static let streak = "連續天數，請假不算斷。"
+    static let yearReview = "每年一份年度回顧。"
+    static let templates = "48 個習慣範本。"
     static let audit = "季稽核：一季一次，看要維持、加量、換情境或退場。"
 
-    struct Line: Identifiable, Equatable {
-        var icon: String
-        var text: String
-        var id: String { text }
+    /// 沒有指定從哪一項進來時的順序（照規格 3～13）
+    static let order: [FullFeature] = [
+        .fiveHabits, .homeView, .widget, .watch, .outfit, .decor, .health, .streak, .yearReview, .templates, .audit,
+    ]
+
+    /// 整句
+    static func text(_ feature: FullFeature) -> String {
+        switch feature {
+        case .fiveHabits: return habits
+        case .homeView: return view
+        case .widget: return widget
+        case .watch: return watch
+        case .outfit: return outfit
+        case .decor: return decor
+        case .health: return health
+        case .streak: return streak
+        case .yearReview: return yearReview
+        case .templates: return templates
+        case .audit: return audit
+        }
     }
 
-    /// 買了多什麼。planning：伺服器接上了；auditing：AI 有任何一條路可走。用不到的不列
-    static func lines(planning: Bool, auditing: Bool) -> [Line] {
-        var out: [Line] = [
-            Line(icon: "square.grid.2x2", text: FullPromise.habits),
-            Line(icon: "photo", text: FullPromise.view),
-        ]
-        if planning { out.append(Line(icon: "text.bubble", text: FullPromise.plan)) }
-        if auditing { out.append(Line(icon: "leaf", text: FullPromise.audit)) }
-        return out
+    /// 格子上的短標籤（草稿）
+    static func label(_ feature: FullFeature) -> String {
+        switch feature {
+        case .fiveHabits: return "養到 5 隻"
+        case .homeView: return "風景自己挑"
+        case .widget: return "小工具"
+        case .watch: return "Apple Watch"
+        case .outfit: return "帽子和配件"
+        case .decor: return "佈置大家頁"
+        case .health: return "健康 App 幫你記"
+        case .streak: return "連續天數"
+        case .yearReview: return "年度回顧"
+        case .templates: return "48 個範本"
+        case .audit: return "季稽核"
+        }
+    }
+
+    /// 格子上的小圖（SF Symbol）
+    static func icon(_ feature: FullFeature) -> String {
+        switch feature {
+        case .fiveHabits: return "square.grid.2x2"
+        case .homeView: return "photo"
+        case .widget: return "rectangle.3.group"
+        case .watch: return "applewatch"
+        case .outfit: return "tshirt"
+        case .decor: return "books.vertical"
+        case .health: return "heart"
+        case .streak: return "flame"
+        case .yearReview: return "calendar"
+        case .templates: return "list.bullet.rectangle"
+        case .audit: return "leaf"
+        }
+    }
+
+    struct Tile: Identifiable, Equatable {
+        var feature: FullFeature
+        var icon: String
+        var label: String
+        var text: String
+        var id: String { feature.rawValue }
+    }
+
+    /// 付費頁的格子。from：從哪一項進來，那一項排第一，其餘照原本的順序
+    static func tiles(from: FullFeature? = nil) -> [Tile] {
+        var list: [FullFeature] = order
+        if let from, let i = list.firstIndex(of: from) {
+            list.remove(at: i)
+            list.insert(from, at: 0)
+        }
+        return list.map { Tile(feature: $0, icon: icon($0), label: label($0), text: text($0)) }
     }
 }
 
 struct PaywallSheet: View {
+    /// 從哪一項進來（點了換裝、佈置、鎖著的範本⋯⋯）。nil 是從設定的「完整版」進來，照原本的順序
+    var from: FullFeature?
     private let purchases = Purchases.shared
-    private let ai = AIClient.shared
     @Environment(\.dismiss) private var dismiss
 
-    private var lines: [FullPromise.Line] {
-        FullPromise.lines(planning: ai.serverReady, auditing: ai.isAvailable)
+    init(from: FullFeature? = nil) {
+        self.from = from
     }
+
+    /// 一排三格，格與格隔 12
+    private var columns: [GridItem] {
+        Array(repeating: GridItem(.flexible(), spacing: Sp.s3, alignment: .top), count: 3)
+    }
+    /// 一格至少多高：圖 44、字兩行、上下各 12
+    private static let tileHeight: CGFloat = Sp.s12 * 2 + Sp.s4
 
     var body: some View {
         SheetFrame(full: true, close: true) {
-            SheetTitle("習慣史萊姆完整版")
-            Text(FullPromise.once)
-                .domyType(Ty.subheadline)
-                .foregroundStyle(Theme.sub)
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: .infinity)
-            Card {
-                ForEach(lines) { line in
-                    if line != lines.first { RowSep() }
-                    row(line)
+            // 標題那一塊和格子隔 20；標題與兩句之間 8
+            VStack(spacing: Sp.s5) {
+                VStack(spacing: Sp.s2) {
+                    SheetTitle("習慣史萊姆完整版")
+                    Text(FullPromise.once)
+                        .domyType(Ty.headline)
+                        .foregroundStyle(Theme.ink)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity)
+                    Text(FullPromise.free)
+                        .domyType(Ty.subheadline)
+                        .foregroundStyle(Theme.sub)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity)
+                }
+                LazyVGrid(columns: columns, spacing: Sp.s3) {
+                    ForEach(FullPromise.tiles(from: from)) { item in
+                        tile(item)
+                    }
                 }
             }
-            Foot(FullPromise.free)
+            .frame(maxWidth: .infinity)
         }
         // 內容捲動，購買和恢復固定在底部
         .safeAreaInset(edge: .bottom, spacing: 0) { bottom }
@@ -64,24 +154,34 @@ struct PaywallSheet: View {
         }
     }
 
-    private func row(_ line: FullPromise.Line) -> some View {
-        HStack(spacing: Sp.s3) {
-            Image(systemName: line.icon)
+    /// 一格：紙卡上一個小圖、一行短標籤。進來的那一項圖底換梅紫淡底、外面一圈梅紫框。讀屏念整句
+    private func tile(_ item: FullPromise.Tile) -> some View {
+        let picked: Bool = item.feature == from
+        let shape = RoundedRectangle(cornerRadius: Rd.xl, style: .continuous)
+        return VStack(spacing: Sp.s2) {
+            Image(systemName: item.icon)
                 .font(Ty.callout.font)
                 .foregroundStyle(Theme.strong)
-                .frame(width: Sp.s8, height: Sp.s8)
-                // 圖示後面的圓在紙卡上：用凹色，梅紫淡底只留給籤和選到的那一項
-                .background(Theme.sunk, in: Circle())
-                .accessibilityHidden(true)
-            Text(line.text)
-                .domyType(Ty.body)
+                .frame(width: Sz.touch, height: Sz.touch)
+                // 圖後面的圓在紙卡上用凹色；梅紫淡底只給進來的那一項
+                .background(picked ? Theme.soft : Theme.sunk, in: Circle())
+            Text(item.label)
+                .domyType(Ty.footnote)
                 .foregroundStyle(Theme.ink)
+                .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 0)
         }
-        .padding(.horizontal, Sp.s4)
+        .padding(.horizontal, Sp.s2)
         .padding(.vertical, Sp.s3)
-        .accessibilityElement(children: .combine)
+        .frame(maxWidth: .infinity, minHeight: Self.tileHeight, alignment: .top)
+        .background(Theme.paper, in: shape)
+        .overlay {
+            if picked {
+                shape.strokeBorder(Theme.accent, lineWidth: Sp.s1 / 2)
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(item.text)
     }
 
     // MARK: 底部

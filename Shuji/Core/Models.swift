@@ -48,6 +48,8 @@ struct Habit: Codable, Equatable {
     var reward: String
     /// 哪幾欄還是 app 自動補上的預設（HabitPresets.Field 的 rawValue）。自己挑過、寫過就拿掉（2026-12-10 起，舊資料是空）
     var presets: [String] = []
+    /// 讓健康 App 幫忙記（完整版第 6 項，FullNine.swift）。沒設是 nil；舊存檔沒有這欄
+    var health: HealthLink? = nil
 
     init(floor: String, trigger: String, planted: DayKey,
          travelFloor: String = "", obstacle: String = "", backup: String = "", why: String = "",
@@ -70,7 +72,7 @@ struct Habit: Codable, Equatable {
         self.reward = reward
     }
 
-    enum CodingKeys: String, CodingKey { case id, name, floor, trigger, travelFloor, obstacle, backup, why, planted, plantedAt, tz, estimatedDays, rival, block, reward, presets }
+    enum CodingKeys: String, CodingKey { case id, name, floor, trigger, travelFloor, obstacle, backup, why, planted, plantedAt, tz, estimatedDays, rival, block, reward, presets, health }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -90,6 +92,8 @@ struct Habit: Codable, Equatable {
         block = try c.decodeIfPresent(String.self, forKey: .block) ?? ""
         reward = try c.decodeIfPresent(String.self, forKey: .reward) ?? ""
         presets = try c.decodeIfPresent([String].self, forKey: .presets) ?? []
+        // 舊存檔、舊備份沒有這欄；讀不出來就當沒設
+        health = try? c.decodeIfPresent(HealthLink.self, forKey: .health)
     }
 }
 
@@ -138,6 +142,12 @@ enum RecordSource: String, Codable {
     case backfill
     /// 從 v1 或原型轉過來的
     case imported
+    /// 主畫面小工具上的按鈕（完整版第 1 項）
+    case widget
+    /// Apple Watch 按住，含沒連線時先記在手錶、連上再補的（完整版第 3 項）
+    case watch
+    /// 健康 App 達標自動記的（完整版第 6 項）
+    case health
 }
 
 /// 記一節或請假，一天一筆。撤銷不刪，標 deletedAt。
@@ -495,6 +505,8 @@ struct Settings: Codable, Equatable {
     var slimeOn: Bool = true
     /// 自己挑的窗外風景（HomeView.rawValue）。nil 是每週自動換；只有完整版會套用，退款也留著
     var homeView: String? = nil
+    /// 連續天數要不要顯示（完整版第 7 項）。預設開；只有完整版會顯示，退款也留著
+    var streakOn: Bool = true
 
     static let defaultSkipReasons = ["旅行", "生病", "太累", "太忙"]
     static let maxSkipReasons = 8
@@ -512,7 +524,7 @@ struct Settings: Codable, Equatable {
 
     init() {}
 
-    enum CodingKeys: String, CodingKey { case sound, reviewDay, leave, check, checkHour, checkMinute, weekCard, skipReasons, slimeOn, homeView }
+    enum CodingKeys: String, CodingKey { case sound, reviewDay, leave, check, checkHour, checkMinute, weekCard, skipReasons, slimeOn, homeView, streakOn }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -529,6 +541,8 @@ struct Settings: Codable, Equatable {
         slimeOn = slime ?? true
         // 舊存檔、舊備份沒有這欄
         homeView = try? c.decodeIfPresent(String.self, forKey: .homeView)
+        let streak: Bool? = try? c.decodeIfPresent(Bool.self, forKey: .streakOn)
+        streakOn = streak ?? true
     }
 }
 
@@ -566,6 +580,8 @@ struct AppState: Codable, Equatable {
     var outings: [Outing] = []
     /// 出遠門的紀錄，照先後（Trip.swift）。東西、明信片從這裡和 outings 算
     var trips: [Trip] = []
+    /// 大家頁自己排的位置與擺飾（完整版第 5 項，FullNine.swift）。沒排過是 nil，照程式自動排
+    var farmLayout: FarmLayout? = nil
     var settings: Settings = Settings()
     /// 測試區「往後 N 天」。正式版永遠是 0。
     var dayOffset: Int = 0
@@ -574,7 +590,7 @@ struct AppState: Codable, Equatable {
 
     enum CodingKeys: String, CodingKey {
         case v, habit, others, pastHabits, records, reviews, marks, changes, observations, trials, seen,
-             gaps, checks, basket, queue, justDug, slimes, nextGene, outings, trips, settings, dayOffset
+             gaps, checks, basket, queue, justDug, slimes, nextGene, outings, trips, farmLayout, settings, dayOffset
     }
 
     init(from decoder: Decoder) throws {
@@ -610,6 +626,7 @@ struct AppState: Codable, Equatable {
         outings = flings?.compactMap(\.value) ?? []
         let far: [Lenient<Trip>]? = try? c.decodeIfPresent([Lenient<Trip>].self, forKey: .trips)
         trips = far?.compactMap(\.value) ?? []
+        farmLayout = try? c.decodeIfPresent(FarmLayout.self, forKey: .farmLayout)
         settings = try c.decodeIfPresent(Settings.self, forKey: .settings) ?? Settings()
         dayOffset = Int(try c.decodeIfPresent(Double.self, forKey: .dayOffset) ?? 0)
     }

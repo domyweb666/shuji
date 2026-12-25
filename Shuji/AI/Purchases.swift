@@ -2,9 +2,39 @@ import Foundation
 import Observation
 import StoreKit
 
+/// 完整版才有的每一項。新功能要問「現在能不能用」一律走 `Purchases.shared.can(_:)`，不要自己讀 isFull。
+/// 付費頁也用它記「從哪一項進來」（PaywallSheet(from:)）。每一項的圖示與字在 PaywallSheet.swift 的 FullPromise
+enum FullFeature: String, CaseIterable, Identifiable, Hashable {
+    /// 小工具（主畫面、鎖定畫面、待機模式）
+    case widget
+    /// Apple Watch 按住記錄
+    case watch
+    /// 牠的外觀：帽子、頭上、臉上
+    case outfit
+    /// 大家頁佈置
+    case decor
+    /// 健康 App 自動打勾
+    case health
+    /// 連續天數與請假
+    case streak
+    /// 年度回顧
+    case yearReview
+    /// 習慣範本全部（免費每一類看得到 2 個）
+    case templates
+    /// 季稽核
+    case audit
+    /// 同時養到 5 隻（免費 2 隻）
+    case fiveHabits
+    /// 窗外風景自己挑
+    case homeView
+
+    var id: String { rawValue }
+}
+
 /// 完整版：一次買斷，不訂閱（docs/完整版買斷-規格.md）。整個 app 只賣這一個。
 /// 商品要先在 App Store Connect 建好：非消耗型，Product ID 跟下面一樣。價格只用 Apple 回傳的字串。
 /// 買了沒不存在手機上，每次問 Apple；沒問到過就當沒買，問到過的先維持原樣。
+/// 2026-12-25：買了沒只看手機上 StoreKit 的結果，交易不再留著、也不再送去伺服器驗。
 @MainActor
 @Observable
 final class Purchases {
@@ -20,8 +50,6 @@ final class Purchases {
     enum Restored { case found, nothing, unknown, cancelled }
 
     private(set) var owned = false
-    /// 完整版那筆驗證過的交易，AI 走伺服器時帶著（信封的 full_jws）。沒買、退款是 nil
-    private(set) var jws: String?
     private(set) var product: Product?
     /// 價格讀不到（試了兩次）：按鈕改成「點一下重試」
     private(set) var priceMissing = false
@@ -44,6 +72,11 @@ final class Purchases {
         #endif
     }
 
+    /// 這個功能現在能不能用。現在每一項都跟著完整版；以後哪一項要改成免費或另外賣，只改這裡
+    func can(_ feature: FullFeature) -> Bool {
+        isFull
+    }
+
     /// 完整版狀態變了（買了、退款），小工具的快照跟著重寫
     @ObservationIgnored var onChange: ((Bool) -> Void)?
     @ObservationIgnored private var updates: Task<Void, Never>?
@@ -57,7 +90,7 @@ final class Purchases {
             for await result in Transaction.updates {
                 guard case .verified(let t) = result else { continue }
                 await t.finish()
-                await self?.received(t, jws: result.jwsRepresentation)
+                await self?.received(t)
             }
         }
         first = Task { [weak self] in
@@ -76,16 +109,16 @@ final class Purchases {
     }
 
     /// 別台買的、家長核准的、退款都從這裡進來
-    private func received(_ t: Transaction, jws: String) async {
+    private func received(_ t: Transaction) async {
         guard t.productID == Self.productID else { return }
         notice = nil
-        settle(t.revocationDate == nil ? jws : nil)
+        settle(t.revocationDate == nil)
         // 退款了還可能有家人共享的那一筆，再問一次
         if t.revocationDate != nil { await refresh() }
     }
 
     private struct Entitlement {
-        var jws: String?
+        var owned: Bool
     }
 
     /// 問 Apple 買了沒。問到了回 true；10 秒沒讀完回 false，維持原樣
@@ -94,29 +127,27 @@ final class Purchases {
         let before: Int = settled
         let answer: Entitlement? = await withTimeout(seconds: 10) { await Purchases.readEntitlement() }
         guard let answer else { return false }
-        if before == settled { apply(answer.jws) }
+        if before == settled { apply(answer.owned) }
         return true
     }
 
     /// 只認驗證過、沒退款的那一筆
     private static func readEntitlement() async -> Entitlement {
-        var found: String?
+        var found = false
         for await result in Transaction.currentEntitlements {
             guard case .verified(let t) = result else { continue }
-            if t.productID == productID, t.revocationDate == nil { found = result.jwsRepresentation }
+            if t.productID == productID, t.revocationDate == nil { found = true }
         }
-        return Entitlement(jws: found)
+        return Entitlement(owned: found)
     }
 
-    private func settle(_ jws: String?) {
+    private func settle(_ has: Bool) {
         settled += 1
-        apply(jws)
+        apply(has)
     }
 
-    private func apply(_ jws: String?) {
-        let has: Bool = jws != nil
+    private func apply(_ has: Bool) {
         let changed: Bool = has != owned
-        self.jws = jws
         owned = has
         if changed { onChange?(isFull) }
     }
@@ -161,7 +192,7 @@ final class Purchases {
                     notice = .problem("沒有完成購買，這筆交易驗證不過。如果已經扣款，按「恢復購買」。")
                     return
                 }
-                settle(verification.jwsRepresentation)
+                settle(true)
                 notice = .info("買好了，現在是完整版。")
                 await t.finish()
             case .pending:

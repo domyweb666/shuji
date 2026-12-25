@@ -93,6 +93,8 @@ struct SlimeBirth: Codable, Equatable {
     var name: String? = nil
     /// 取名字那張卡問過了沒。nil 當成還沒問；舊存檔沒有這欄
     var asked: Bool? = nil
+    /// 牠身上戴的（完整版第 4 項，FullNine.swift）。沒換過裝是 nil；舊存檔沒有這欄
+    var outfit: SlimeOutfit? = nil
 }
 
 /// 牠會的動作：吃到第幾顆學會。全部從 nodes 算，不存

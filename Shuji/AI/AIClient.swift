@@ -233,7 +233,8 @@ final class AIClient {
                     body: (_ ts: Int, _ requestId: String, _ jws: String?) throws -> Data) async throws -> (data: Data, status: Int) {
         guard let base = baseURL else { throw Failure(message: Self.fallbackMessage) }
         let url = base.appendingPathComponent(path)
-        var jws: String? = Purchases.shared.jws
+        // 2026-12-25：買了沒只看手機，交易不再送去伺服器驗。信封的 full_jws 一律不帶（整個鍵不送）
+        var jws: String? = nil
         while true {
             var step: AIRetry.Step = .stop
             var usedKey: String?
@@ -246,8 +247,9 @@ final class AIClient {
                 step = retry.afterError(err?.error, now: err?.now, bought: sent != nil)
                 if step == .checkPurchase {
                     // 只問這支手機上的紀錄，不會跳出 Apple 的登入
+                    // 沒帶購買紀錄就走不到這裡（AIRetry 看 bought）；留著只為了編得過
                     await Purchases.shared.refresh()
-                    jws = Purchases.shared.jws
+                    jws = nil
                     step = AIRetry.isNewPurchase(jws, sent: sent) ? .resend : .stop
                 }
                 if step == .stop { return (reply.data, reply.status) }

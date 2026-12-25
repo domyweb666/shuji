@@ -42,15 +42,40 @@ final class AccountTests: XCTestCase {
         XCTAssertEqual(limited.message, AIClient.fallbackMessage)
     }
 
-    /// 用不到的不列：伺服器沒接上不提 AI 規劃，AI 沒路可走不提季稽核
-    func testPromisesFollowWhatWorks() {
-        let none: [String] = FullPromise.lines(planning: false, auditing: false).map(\.text)
-        XCTAssertEqual(none, [FullPromise.habits, FullPromise.view])
-        let computer: [String] = FullPromise.lines(planning: false, auditing: true).map(\.text)
-        XCTAssertEqual(computer, [FullPromise.habits, FullPromise.view, FullPromise.audit])
-        let server: [String] = FullPromise.lines(planning: true, auditing: true).map(\.text)
-        XCTAssertEqual(server, [FullPromise.habits, FullPromise.view, FullPromise.plan, FullPromise.audit])
+    /// 付費頁的格子：每一項都有一格，不重複，照規格的順序；AI 規劃那一句拿掉了，季稽核留著
+    func testPaywallTilesCoverEveryFeature() {
+        let all: [FullPromise.Tile] = FullPromise.tiles()
+        XCTAssertEqual(all.map(\.feature), FullPromise.order)
+        XCTAssertEqual(Set(all.map(\.feature)), Set(FullFeature.allCases))
+        XCTAssertEqual(all.count, FullFeature.allCases.count)
+        for tile in all {
+            XCTAssertFalse(tile.icon.isEmpty)
+            XCTAssertFalse(tile.label.isEmpty)
+            XCTAssertFalse(tile.text.isEmpty)
+            XCTAssertFalse(tile.text.contains("AI"), "AI 拿掉了，付費頁不提")
+        }
+        XCTAssertEqual(all.last?.text, FullPromise.audit)
         // 承諾句寫死，數字要跟程式一樣
         XCTAssertEqual(FullPromise.habits, "同時養到 \(Store.fullHabits) 隻（免費 \(Store.freeHabits) 隻）。")
+    }
+
+    /// 從哪一項進來，那一格排第一，其餘順序不變
+    func testPaywallPutsTheEntryFeatureFirst() {
+        for from in FullFeature.allCases {
+            let tiles: [FullFeature] = FullPromise.tiles(from: from).map(\.feature)
+            XCTAssertEqual(tiles.first, from)
+            XCTAssertEqual(Array(tiles.dropFirst()), FullPromise.order.filter { $0 != from })
+        }
+    }
+
+    /// 每一項現在都跟著完整版
+    func testEveryFeatureFollowsFullVersion() {
+        #if DEBUG
+        let old: Bool = Purchases.shared.debugFull
+        defer { Purchases.shared.debugFull = old }
+        Purchases.shared.debugFull = true
+        for f in FullFeature.allCases { XCTAssertTrue(Purchases.shared.can(f), f.rawValue) }
+        #endif
+        for f in FullFeature.allCases { XCTAssertEqual(Purchases.shared.can(f), Purchases.shared.isFull, f.rawValue) }
     }
 }

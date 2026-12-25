@@ -1095,7 +1095,7 @@ final class ScreenshotTests: XCTestCase {
 
     // MARK: 完整版（2026-12-23）
 
-    /// 付費頁，伺服器還沒接上的樣子：只列 5 隻和窗外風景。價格要看模擬器連不連得到 App Store
+    /// 付費頁（2026-12-25 格子版）：上面兩句，下面一格一格。價格要看模擬器連不連得到 App Store
     func testPaywall() throws {
         for dark in [false, true] {
             let s = try makeStore(ShotData.state())
@@ -1105,28 +1105,14 @@ final class ScreenshotTests: XCTestCase {
         }
     }
 
-    /// 付費頁，伺服器接上之後：多 AI 規劃和季稽核兩列
-    func testPaywallAI() throws {
-        #if DEBUG
-        let ai = AIClient.shared
-        let oldBase: String = ai.baseURLOverride
-        let oldToken: String = ai.devTokenSetting
-        ai.baseURLOverride = "https://10.255.255.1"
-        ai.devTokenSetting = "screenshot"
-        defer {
-            ai.baseURLOverride = oldBase
-            ai.devTokenSetting = oldToken
-        }
-        XCTAssertTrue(ai.serverReady)
+    /// 付費頁，從「換裝」進來：帽子和配件那一格排第一、框起來
+    func testPaywallFromFeature() throws {
         for dark in [false, true] {
             let s = try makeStore(ShotData.state())
-            try shoot(dark ? "Paywall-AI-Dark" : "Paywall-AI", store: s, dark: dark) {
-                RootView().sheet(isPresented: .constant(true)) { PaywallSheet().environment(s) }
+            try shoot(dark ? "Paywall-From-Outfit-Dark" : "Paywall-From-Outfit", store: s, dark: dark) {
+                RootView().sheet(isPresented: .constant(true)) { PaywallSheet(from: .outfit).environment(s) }
             }
         }
-        #else
-        throw XCTSkip("Paywall-AI 要 Debug 建置（用測試區的伺服器網址）")
-        #endif
     }
 
     /// 挑風景：沒買（每週自動換打勾、右邊寫完整版）、買了而且挑了海邊（深色）
@@ -1675,4 +1661,4 @@ extension ShotData {
 //   Home-Views、Home-Views-Full-Dark   窗外風景
 //   Achievements-All(-Dark)      成就頁
 //   Achievement-Detail(-Dark)、Achievement-Detail-Locked   成就詳情：拿到的、還沒拿到的
-//   Paywall(-Dark)、Paywall-AI(-Dark)   付費頁
+//   Paywall(-Dark)、Paywall-From-Outfit(-Dark)   付費頁（格子版；從換裝進來那一格排第一）
