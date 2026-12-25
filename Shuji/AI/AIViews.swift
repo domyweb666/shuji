@@ -517,66 +517,8 @@ struct RivalHelper: View {
     }
 }
 
-// MARK: 任務 4 三問診斷（停了兩週以上回來）
-
-struct DiagnoseSheet: View {
-    @Environment(Store.self) private var store
-    @Environment(\.dismiss) private var dismiss
-    @State private var q1 = ""
-    @State private var q2 = ""
-    @State private var q3 = ""
-    @State private var call = AICall<DiagnoseOutput>()
-
-    var body: some View {
-        SheetFrame(full: true, close: true) {
-            if call.needsConsent {
-                AIConsentPage(agree: { call.consented() }, decline: { call.declined() })
-            } else {
-                SheetTitle("回答三題")
-                SheetNote("照實寫就好，一兩句。答完會給你一個要改的地方。")
-                question("時機有出現嗎？", chips: ["有，每天都有", "有時候沒有", "很少出現"], text: $q1)
-                question("最小一步太大嗎？", chips: ["不會", "累的日子做不到", "太大了"], text: $q2)
-                question("旁邊有更近的東西搶走了嗎？", chips: ["沒有", "手機", "想睡、很累"], text: $q3)
-                if !call.isLoading && call.output == nil {
-                    DomyButton("幫我看哪裡要改", disabled: filled == 0) { run() }
-                }
-                AIStatus(call: call)
-                if let o = call.output { answer(o) }
-            }
-        }
-        .onDisappear { call.cancel() }
-    }
-
-    @ViewBuilder
-    private func answer(_ o: DiagnoseOutput) -> some View {
-        if o.layer == 0 || o.field == nil {
-            AIText(text: o.suggestion)
-        } else if let f = o.field {
-            SuggestionCard(text: o.suggestion, field: f)
-            if !o.why.isEmpty { Foot(o.why) }
-        }
-        Text(o.closing)
-            .domyType(Ty.body)
-            .foregroundStyle(Theme.fg)
-            .fixedSize(horizontal: false, vertical: true)
-            .padding(.horizontal, Sp.s1)
-        DomyButton("好") { dismiss() }
-    }
-
-    private var filled: Int { [q1, q2, q3].filter { !trimmed($0).isEmpty }.count }
-
-    private func run() {
-        guard let input = store.state.diagnoseInput(today: store.today, q1: trimmed(q1), q2: trimmed(q2), q3: trimmed(q3)) else { return }
-        call.run(.diagnose, input)
-    }
-
-    private func question(_ title: String, chips: [String], text: Binding<String>) -> some View {
-        AIQuestion(title: title) {
-            ChipFlow(items: chips, accent: false, selected: trimmed(text.wrappedValue)) { text.wrappedValue = $0 }
-            AIInput(placeholder: "自己寫也可以", text: text)
-        }
-    }
-}
+// 任務 4 三問診斷：2026-12-25 改成寫死的選項與建議，不連網，搬到 Views/StuckCheckSheet.swift（DiagnoseSheet）。
+// 這個檔剩下的畫面（種下去助手、障礙版旅行版、對手偵測、舊的季稽核、同意頁）已經沒有地方會開，留著沒刪。
 
 // 任務 5「這週看什麼」拿掉了：週回顧改由程式照字串表寫「這週的田」（.analytics/00 閘門 0）。
 

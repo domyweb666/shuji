@@ -12,7 +12,7 @@ import VeggieKit
 // 各 app 只要做兩件事：
 // 1. 列出自己的成就（VeggieAchievement 陣列）
 // 2. 資料存檔之後，算出「現在已經達成的 id」丟給 book.sync(earned:)
-// 原則：只數做了的，不數連續（不做連續天數、斷了就歸零那種）。
+// 原則：只數做了的，不數連續（不做連續天數、斷了就歸零那種；完整版例外，見 完整版買斷-規格 第 7 項，成就照舊不數連續）。
 
 /// 一個成就
 struct VeggieAchievement: Identifiable, Hashable {

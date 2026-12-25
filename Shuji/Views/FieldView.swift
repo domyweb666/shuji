@@ -56,6 +56,8 @@ struct FieldView: View {
     var body: some View {
         DomyScreen {
             header
+            // 年度回顧那張卡（完整版第 8 項）：12/20 到隔年 1/31 才有，自己決定出不出（YearReviewView.swift）
+            YearReviewEntry()
             // 沒有在種的：只留大標和右上兩顆
             if store.state.habit != nil {
                 Picker("紀錄", selection: $side) {
@@ -103,6 +105,8 @@ struct FieldView: View {
             }
             // 第一行直接講答案；資料不夠就不寫
             if let line = answerLine { headerLine(line) }
+            // 連著幾天有做（完整版第 7 項）：只有完整版、設定開著才出，自己決定出不出（RecordExtras.swift）
+            RecordStreakLine()
             // 兩個以上習慣才寫是哪一個
             if let name = store.state.fieldHabitName { headerLine(name) }
         }
@@ -230,14 +234,8 @@ struct FieldView: View {
                 .accessibilityElement(children: .combine)
         }
         weekList
-        // 季稽核照舊放最底下
-        if AIClient.shared.isAvailable && store.state.auditReady(today: t) {
-            DomySection {
-                RowButton(text: "做這一季的稽核", value: purchases.isFull ? nil : "完整版", tone: .action) {
-                    if purchases.isFull { showAudit = true } else { showPaywall = true }
-                }
-            }
-        }
+        // 季稽核的舊入口（交給 AI 的那一版）2026-12-25 拿掉。新的「看這一季」由 F 包接，
+        // 上面的 showAudit 和 .sheet { AuditSheet() } 先留著沒動
     }
 
     /// 星期幾、幾點做兩張小卡並排；資料不夠的那張不出，只剩一張就佔整排

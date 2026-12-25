@@ -72,17 +72,23 @@ final class WidgetSlimeTests: XCTestCase {
         XCTAssertEqual(back.slimeKind, "diedou")
     }
 
-    /// 小工具免費：沒買、舊快照（沒有 full）跟買了的顯示一樣的東西
-    func testWidgetIsFree() throws {
+    /// 小工具是完整版才有的（2026-12-25）：沒買、舊快照（沒有 full）、連快照都沒有，都畫鎖卡；買了才畫牠。
+    /// 鎖不鎖只看 full，快照裡其他的東西照寫（買了馬上就有得畫）
+    func testWidgetIsLockedWithoutFull() throws {
         let s = makeStore()
         s.plant(floor: "讀一頁書", trigger: "上床前")
         let bought: WidgetSnapshot = WidgetSnapshot.make(state: s.state, today: s.today, full: true)
+        XCTAssertFalse(bought.locked)
+        XCTAssertFalse(WidgetSnapshot.locked(bought))
+        XCTAssertTrue(WidgetSnapshot.locked(nil), "還沒打開過 app")
+        XCTAssertTrue(WidgetSnapshot.make(state: s.state, today: s.today).locked, "沒講買了沒就是沒買")
         for full in [false, nil] as [Bool?] {
             var snap: WidgetSnapshot = bought
             snap.full = full
             let back: WidgetSnapshot = try JSONDecoder().decode(WidgetSnapshot.self, from: JSONEncoder().encode(snap))
             XCTAssertEqual(back.full, full)
-            XCTAssertEqual(back.display(today: s.today), bought.display(today: s.today))
+            XCTAssertTrue(back.locked)
+            XCTAssertTrue(WidgetSnapshot.locked(back))
             XCTAssertEqual(back.slimeKind, bought.slimeKind)
             XCTAssertEqual(back.trigger, "上床前")
         }

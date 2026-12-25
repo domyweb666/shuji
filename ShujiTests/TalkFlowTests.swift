@@ -1,186 +1,210 @@
 import XCTest
 @testable import Shuji
 
-/// 改版 1209 第 2、6 項：對答流程不靠畫面就能驗的部分。
-/// 測試機沒有連 AI（沒有同意過），submitGoal／choose 只會停在「要問同意」，AI 的回覆用 arrived 直接餵。
+/// 對答寫死版（2026-12-25 拿掉 AI，docs/完整版-文字草稿.md 第四節）：不靠畫面就能驗的部分。
+/// 五步：選類別 → 選範本 → 確認時間 → 確認備案 → 開始養。題目與選項都在 app 裡，不連網。
 @MainActor
 final class TalkFlowTests: XCTestCase {
-    /// 走到第 4 步（對手）：目標、最小一步、時機都答好
-    private func atRival() -> TalkModel {
+    private var reading: HabitTemplate { HabitTemplates.list(.learn)[0] }
+
+    /// 走到確認備案：類別、範本、時機都答好
+    private func atBackup() -> TalkModel {
         let m = TalkModel()
-        m.submitGoal("每天寫作")
-        m.arrived(PlanOutput(type: "options", options: ["打開檔案", "寫一句", "拿起筆"]), at: .floor)
-        m.choose("打開檔案", at: .floor)
-        m.arrived(PlanOutput(type: "options", options: ["倒好咖啡", "坐上捷運", "洗完澡"]), at: .trigger)
-        m.choose("倒好咖啡", at: .trigger)
-        m.arrived(PlanOutput(type: "options", options: ["滑手機", "回訊息", "看新聞"]), at: .rival)
+        m.pickCategory(.learn)
+        m.pickTemplate(reading)
+        m.pickTrigger(reading.trigger)
         return m
     }
 
-    // MARK: 偏題只退回那一步
+    // MARK: 照範本走完
 
-    func testOffTopicGoesBackOnlyOneStep() {
-        let m = atRival()
-        m.choose("幫我寫一封情書", at: .rival)
-        m.arrived(PlanOutput(type: "off_topic", lead: "模型的字", options: ["不要顯示"]), at: .block)
-        XCTAssertEqual(m.step, .rival, "退回打那句的那一步，不是第 1 步")
-        XCTAssertEqual(m.phase, .ready)
-        XCTAssertEqual(m.goal, "每天寫作", "前面答的都留著")
-        XCTAssertEqual(m.floor, "打開檔案")
-        XCTAssertEqual(m.trigger, "倒好咖啡")
-        XCTAssertEqual(m.rival, "", "偏題那句不算答案")
-        XCTAssertEqual(m.offer.options, ["滑手機", "回訊息", "看新聞"], "這一步原本的選項還在")
-        XCTAssertEqual(m.offTopic, "幫我寫一封情書")
-        XCTAssertEqual(m.bubble, "幫我寫一封情書")
-        XCTAssertFalse(m.showsInput, "選項照樣給")
-        // 再挑一個就照常往下
-        m.choose("滑手機", at: .rival)
-        m.arrived(PlanOutput(type: "options", options: ["手機放客廳", "關通知", "登出"]), at: .block)
-        XCTAssertEqual(m.step, .block)
-        XCTAssertNil(m.offTopic)
-        XCTAssertEqual(m.offTopicCount, 0)
-    }
-
-    func testOffTopicOnGoalStillClearsTheGoal() {
+    func testTemplateFillsEveryField() {
         let m = TalkModel()
-        m.submitGoal("幫我寫一封信")
-        m.arrived(PlanOutput(type: "off_topic"), at: .floor)
-        XCTAssertEqual(m.step, .goal)
-        XCTAssertEqual(m.goal, "")
-        XCTAssertEqual(m.offTopic, "幫我寫一封信")
+        XCTAssertEqual(m.step, .kind)
+        XCTAssertFalse(m.hasAnswers)
+        m.pickCategory(.learn)
+        XCTAssertEqual(m.step, .floor)
+        XCTAssertEqual(m.templateOptions.map(\.optionTitle), ["看點書：讀一頁書", "背英文單字：背一個單字"])
+        XCTAssertEqual(m.bubble, "讀與學")
+        m.pickTemplate(reading)
+        XCTAssertEqual(m.step, .trigger)
+        XCTAssertEqual(m.name, "看點書")
+        XCTAssertEqual(m.floor, "讀一頁書")
+        XCTAssertEqual(m.triggerOptions.first, "躺上床", "範本帶的時機排第一個")
+        XCTAssertEqual(Array(m.triggerOptions.dropFirst()), Phrases.triggerExamples)
+        m.pickTrigger("刷完牙")
+        XCTAssertEqual(m.step, .backup)
+        XCTAssertEqual(m.backupOptions, ["用手機讀一頁電子書", "只做最小一步的一半", "換個地方做一下就好", "睡前補上一下"])
+        m.pickBackup(m.backupOptions[0])
+        XCTAssertEqual(m.step, .plan)
+        XCTAssertEqual(m.trigger, "刷完牙", "每一格都可以改")
+        XCTAssertEqual(m.backup, "用手機讀一頁電子書")
+        XCTAssertEqual(m.days, HabitDifficulty.medium.days)
+        XCTAssertEqual(m.position, m.total, "開始養那頁全亮")
     }
 
-    func testOffTopicAfterSkippedRivalGoesBackToRival() {
-        let m = atRival()
+    /// 範本帶的時機剛好也在常用的那幾個裡：不重複出現
+    func testOptionsDoNotRepeat() {
+        let m = TalkModel()
+        m.pickCategory(.sleep)
+        m.pickTemplate(HabitTemplates.list(.sleep)[0])
+        XCTAssertEqual(m.triggerOptions.filter { $0 == "刷完牙" }.count, 1)
+        XCTAssertEqual(m.triggerOptions.first, "刷完牙")
+    }
+
+    // MARK: 自己打
+
+    func testOwnFloorIsNotATemplate() {
+        let m = TalkModel()
+        m.pickCategory(.exercise)
+        m.typeOwn()
+        XCTAssertTrue(m.showsInput)
+        m.draft = "不滑手機"
+        XCTAssertFalse(m.canSend, "最小一步不能是不做某件事")
+        m.draft = "  拿起跳繩 "
+        XCTAssertTrue(m.canSend)
+        m.pick(m.draftValue)
+        XCTAssertEqual(m.step, .trigger)
+        XCTAssertEqual(m.floor, "拿起跳繩")
+        XCTAssertEqual(m.name, "", "自己打的沒有習慣那一句")
+        XCTAssertNil(m.template)
+        XCTAssertEqual(m.triggerOptions, Phrases.triggerExamples)
+        XCTAssertEqual(m.backupOptions, Array(HabitPresets.general.backup.prefix(3)))
+    }
+
+    func testBackupCanBeSkipped() {
+        let m = atBackup()
+        XCTAssertTrue(m.step.skippable)
+        XCTAssertFalse(TalkModel.Step.trigger.skippable)
         m.skip()
-        m.arrived(PlanOutput(type: "off_topic"), at: .reward)
-        XCTAssertEqual(m.step, .rival)
-        XCTAssertEqual(m.trigger, "倒好咖啡")
-        XCTAssertEqual(TalkModel.source(of: .plan, rivalSkipped: false), .reward)
-        XCTAssertEqual(TalkModel.source(of: .reward, rivalSkipped: false), .block)
-        XCTAssertEqual(TalkModel.source(of: .floor, rivalSkipped: false), .goal)
+        XCTAssertEqual(m.step, .plan)
+        XCTAssertEqual(m.backup, "")
+        XCTAssertEqual(m.bubble, "躺上床", "沒有備案，泡泡放時機")
     }
 
-    // MARK: 進度照實際會問的步數
+    // MARK: 上一步、換答案
 
-    func testProgressIsOneDotPerStep() {
-        let m = TalkModel()
-        XCTAssertEqual(m.position, 1, "第 1 題就亮 1 個")
-        XCTAssertEqual(m.total, 7)
-        let r = atRival()
-        XCTAssertEqual(r.position, 4)
-        XCTAssertEqual(r.total, 7)
-        r.choose("滑手機", at: .rival)
-        r.arrived(PlanOutput(type: "options", options: ["手機放客廳"]), at: .block)
-        r.choose("手機放客廳", at: .block)
-        r.arrived(PlanOutput(type: "options", options: ["泡茶"]), at: .reward)
-        XCTAssertEqual(r.position, 6)
-        r.skip() // 犒賞先不用：這一步問過了，照樣算
-        r.arrived(PlanOutput(type: "estimate", difficulty: .medium), at: .plan)
-        XCTAssertEqual(r.position, 7)
-        XCTAssertEqual(r.total, 7, "種下去那頁全亮")
-    }
-
-    /// 對手按「先不用」，擋對手不問：總步數少一，往下只走一格（以前一次跳兩格）
-    func testSkippingRivalDropsTheBlockStep() {
-        let m = atRival()
-        m.skip()
-        m.arrived(PlanOutput(type: "options", options: ["泡茶", "聽歌"]), at: .reward)
-        XCTAssertEqual(m.step, .reward)
-        XCTAssertTrue(m.rivalSkipped)
-        XCTAssertEqual(m.path, [.goal, .floor, .trigger, .rival, .reward, .plan])
-        XCTAssertEqual(m.position, 5, "從第 4 步走到第 5 步")
-        XCTAssertEqual(m.total, 6)
-        m.arrived(PlanOutput(type: "estimate", difficulty: .easy), at: .plan)
-        XCTAssertEqual(m.position, 6)
-        XCTAssertEqual(m.total, 6)
-        // 回到對手再選一個：擋對手又要問，回到七步
+    func testBackWalksTheSamePath() {
+        let m = atBackup()
+        m.typeOwn()
+        XCTAssertTrue(m.back(), "先收起輸入框")
+        XCTAssertEqual(m.step, .backup)
+        XCTAssertFalse(m.typing)
         XCTAssertTrue(m.back())
+        XCTAssertEqual(m.step, .trigger)
         XCTAssertTrue(m.back())
-        XCTAssertEqual(m.step, .rival)
-        XCTAssertEqual(m.total, 7)
-    }
-
-    // MARK: 自己填帶過去的字
-
-    func testManualSeedCarriesWhatWasTyped() {
-        let m = TalkModel()
-        m.draft = "  每天寫一點東西 "
-        XCTAssertEqual(m.manualSeed, TalkModel.ManualSeed(name: "每天寫一點東西"),
-                       "第 1 步打的字存成習慣名稱，其他空著")
-        XCTAssertNil(m.manualSeed.days, "沒估過天數，種下去用中等難度")
-    }
-
-    func testManualSeedCarriesEveryAnswer() {
-        let m = atRival()
-        m.choose("滑手機", at: .rival)
-        m.arrived(PlanOutput(type: "options", options: ["手機放客廳"]), at: .block)
-        let s = m.manualSeed
-        XCTAssertEqual(s.name, "每天寫作")
-        XCTAssertEqual(s.floor, "打開檔案")
-        XCTAssertEqual(s.trigger, "倒好咖啡")
-        XCTAssertEqual(s.rival, "滑手機")
-        XCTAssertEqual(s.block, "")
-    }
-
-    func testManualSeedUsesTheEditedGoal() {
-        let m = TalkModel()
-        m.submitGoal("每天寫作")
-        m.arrived(PlanOutput(type: "options", options: ["打開檔案"]), at: .floor)
+        XCTAssertEqual(m.step, .floor)
+        XCTAssertFalse(m.showsInput, "挑的是範本，回來還是選項")
         XCTAssertTrue(m.back())
-        XCTAssertEqual(m.step, .goal)
-        XCTAssertEqual(m.draft, "每天寫作", "回第 1 步字還在")
-        m.draft = "每天寫三行"
-        XCTAssertEqual(m.manualSeed.name, "每天寫三行")
+        XCTAssertEqual(m.step, .kind)
+        XCTAssertFalse(m.back())
     }
 
-    func testManualSeedTakesHalfTypedFloor() {
+    func testBackToOwnFloorKeepsWhatWasTyped() {
         let m = TalkModel()
-        m.submitGoal("每天寫作")
-        m.arrived(PlanOutput(type: "options", options: ["打開檔案"]), at: .floor)
+        m.pickCategory(.tidy)
+        m.pickFloor("擦一下桌面")
+        XCTAssertTrue(m.back())
+        XCTAssertEqual(m.step, .floor)
+        XCTAssertTrue(m.typing)
+        XCTAssertEqual(m.draft, "擦一下桌面")
+    }
+
+    func testChangingCategoryClearsLaterAnswers() {
+        let m = atBackup()
+        m.back()
+        m.back()
+        m.back()
+        m.pickCategory(.learn)
+        XCTAssertEqual(m.floor, "讀一頁書", "同一類再進來，答過的還在")
+        m.back()
+        m.pickCategory(.mood)
+        XCTAssertEqual(m.floor, "")
+        XCTAssertEqual(m.trigger, "")
+        XCTAssertNil(m.template)
+    }
+
+    func testAnotherTemplateClearsTriggerAndBackup() {
+        let m = atBackup()
+        m.pickBackup("睡前補上一下")
+        m.back()
+        m.back()
+        m.back()
+        m.pickTemplate(HabitTemplates.list(.learn)[1])
+        XCTAssertEqual(m.floor, "背一個單字")
+        XCTAssertEqual(m.trigger, "")
+        XCTAssertEqual(m.backup, "")
+    }
+
+    // MARK: 自己填帶過去的字、排隊
+
+    func testManualSeedCarriesAnswers() {
+        XCTAssertEqual(TalkModel().manualSeed, TalkModel.ManualSeed(), "什麼都沒答，從空白填")
+        let s = atBackup().manualSeed
+        XCTAssertEqual(s, TalkModel.ManualSeed(name: "看點書", floor: "讀一頁書", trigger: "躺上床", backup: ""))
+        let m = TalkModel()
+        m.pickCategory(.learn)
         m.typeOwn()
         m.draft = "寫一行"
-        XCTAssertEqual(m.manualSeed.floor, "寫一行")
+        XCTAssertEqual(m.manualSeed.floor, "寫一行", "打到一半的字也帶過去")
     }
 
-    /// 排隊的自己填：第 1 步打的字放進最小一步的輸入框
-    func testQueueOwnFloorKeepsTheDraft() {
+    func testQueuedSentenceStartsAtTrigger() {
         let m = TalkModel()
-        m.draft = "坐上蒲團"
+        m.start(floor: "坐上蒲團")
+        XCTAssertEqual(m.step, .trigger)
+        XCTAssertEqual(m.floor, "坐上蒲團")
+        XCTAssertNil(m.category)
+        XCTAssertTrue(m.hasAnswers)
+        // 那一句剛好是範本：整份帶進來
+        let t = TalkModel()
+        t.start(floor: "讀一頁書")
+        XCTAssertEqual(t.name, "看點書")
+        XCTAssertEqual(t.triggerOptions.first, "躺上床")
+    }
+
+    func testQueueOwnFloorGoesStraightToTyping() {
+        let m = TalkModel()
         m.ownFloor()
         XCTAssertEqual(m.step, .floor)
         XCTAssertTrue(m.typing)
-        XCTAssertEqual(m.draft, "坐上蒲團")
-    }
-
-    // MARK: 同意頁、取消
-
-    func testDecliningConsentKeepsTheStepAndBackClosesIt() {
-        let m = TalkModel()
-        m.draft = "每天寫作"
-        m.submitGoal("每天寫作")
-        XCTAssertTrue(m.needsConsent, "測試機沒同意過，先問同意")
-        XCTAssertEqual(m.step, .goal)
-        XCTAssertTrue(m.hasAnswers, "答過第 1 題，按取消要先問")
-        XCTAssertTrue(m.back(), "同意頁按上一步：回到原本那一步")
-        XCTAssertFalse(m.needsConsent)
-        XCTAssertEqual(m.step, .goal)
-        XCTAssertEqual(m.manualSeed.name, "每天寫作", "改成自己填時帶過去")
-    }
-
-    func testFreshTalkHasNoAnswers() {
-        let m = TalkModel()
-        m.draft = "還沒送出"
-        XCTAssertFalse(m.hasAnswers, "只打了字沒送出，取消不用問")
+        XCTAssertTrue(m.showsInput)
     }
 
     func testRestartClearsEverything() {
-        let m = atRival()
+        let m = atBackup()
         m.restart()
-        XCTAssertEqual(m.step, .goal)
+        XCTAssertEqual(m.step, .kind)
         XCTAssertFalse(m.hasAnswers)
-        XCTAssertFalse(m.needsConsent)
         XCTAssertEqual(m.position, 1)
+        XCTAssertEqual(m.total, 5)
+    }
+
+    func testClipCountsUTF16() {
+        XCTAssertEqual(TalkModel.clip("  讀書 ", 60), "讀書")
+        XCTAssertLessThanOrEqual(TalkModel.clip(String(repeating: "🍠", count: 60), 60).utf16.count, 60)
+    }
+
+    // MARK: 開始養：對手、擋開、犒賞自動補
+
+    func testPlantFillsTheRestFromPresets() {
+        let s = Store(fileURL: nil, backupDir: nil)
+        let m = atBackup()
+        m.pickBackup(reading.backup)
+        s.plant(floor: m.floor, trigger: m.trigger, estimatedDays: m.days, name: m.name, backup: m.backup)
+        let h = s.state.habit
+        XCTAssertEqual(h?.name, "看點書")
+        XCTAssertEqual(h?.backup, "用手機讀一頁電子書")
+        XCTAssertEqual(h?.isOwn(.backup), true, "自己選的備案不算 app 補的")
+        XCTAssertEqual(h?.rival.isEmpty, false, "對手自動補")
+        XCTAssertEqual(h?.block.isEmpty, false, "擋開自動補")
+        XCTAssertEqual(h?.reward.isEmpty, false, "犒賞自動補")
+        XCTAssertEqual(h?.presets.contains(HabitPresets.Field.rival.rawValue), true)
+        // 備案按了先不用：也補一個，而且記成是 app 補的
+        let other = Store(fileURL: nil, backupDir: nil)
+        other.plant(floor: "讀一頁書", trigger: "躺上床")
+        XCTAssertEqual(other.state.habit?.backup.isEmpty, false)
+        XCTAssertEqual(other.state.habit?.isOwn(.backup), false)
     }
 
     // MARK: 錯誤分三句

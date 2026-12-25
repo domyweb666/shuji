@@ -7,7 +7,10 @@ struct ShujiApp: App {
         // 買了或退款：小工具的快照跟著重寫
         Purchases.shared.onChange = { full in
             WidgetBridge.write(state: s.state, today: s.today, full: full)
+            WatchLink.shared.push(state: s.state, today: s.today, full: full)
         }
+        // 健康 App：已經交給它記的種類先掛上去，系統在背景叫醒 app 時才收得到（沒有就不碰）
+        HealthReader.shared.launched(s)
         return s
     }()
     @Environment(\.scenePhase) private var scenePhase
@@ -15,6 +18,8 @@ struct ShujiApp: App {
     var body: some Scene {
         WindowGroup {
             RootView()
+                // 點小工具的「完整版才有小工具」：開付費頁（WidgetBridge.swift）
+                .modifier(WidgetLinkHost())
                 .environment(store)
                 // 打開時問一次支援對話有沒有新回覆（還沒送過訊息就不連網）
                 .task {
@@ -29,10 +34,16 @@ struct ShujiApp: App {
             if phase == .active {
                 // 回到前景重算「今天」（凌晨四點換日），順便把收工檢查排到對的那天
                 store.refreshToday()
+                // 小工具上按的「做了」讀進來，今天頁才會是做完的樣子
+                store.takeWidgetPending()
                 store.settleReminder()
                 CheckNotification.reschedule(state: store.state, today: store.today)
+                // 手錶：換日之後推一次新的一天
+                WatchLink.shared.pushLive()
                 // 完整版：回到前景再問一次 Apple（別台買的、退款）
                 Task { await Purchases.shared.refresh() }
+                // 健康 App 幫忙記：補算最近 7 天（沒有習慣交給它就不做）
+                Task { await HealthReader.shared.foreground(store) }
                 // 支援對話：問一次有沒有新回覆，設定頁那一列才會亮
                 Task {
                     await SupportChatSetup.refreshUnread()
@@ -56,8 +67,15 @@ extension Store {
         s.onSaved = { state, today in
             CheckNotification.reschedule(state: state, today: today)
             WidgetBridge.write(state: state, today: today, full: Purchases.shared.isFull)
+            WatchLink.shared.push(state: state, today: today, full: Purchases.shared.can(.watch))
         }
         Store.live = s
+        // 小工具：等 Apple 回答完買了沒，再照真正的結果寫快照（之前先沿用上一份，買過的人不會閃鎖卡）
+        WidgetBridge.settleFull(s)
+        // 小工具上按的「做了」：一開起來就讀進來（app 沒在跑時被 Siri 叫起來也一樣）
+        s.takeWidgetPending()
+        // 手錶：開始聽它送來的紀錄（沒配對手錶的手機什麼都不做）
+        WatchLink.shared.start()
         return s
     }
 }

@@ -81,6 +81,8 @@ struct SlimeCardSheet: View {
     @Environment(\.dismiss) private var dismiss
     /// 取名字的卡疊在這張上面（跟 HabitFieldPicker 疊 ObstacleSheet 同一個做法）
     @State private var naming: Bool = false
+    /// 換裝的卡（完整版第 4 項）也是疊在這張上面
+    @State private var dressing: Bool = false
 
     /// 改完名字這張卡要馬上換字：外面傳進來的那份可能還是舊的，自己再算一次
     private var live: SlimeProfile {
@@ -108,7 +110,18 @@ struct SlimeCardSheet: View {
             if !mine.isEmpty {
                 places(mine, total: cards.count)
             }
-            DomyButton("看牠的家譜", variant: .secondary) { onFamily() }
+            // 兩顆次要按鈕靠在一起（隔 12）。蛋還沒有頭也沒有臉，孵出來才能換裝
+            VStack(spacing: Sp.s3) {
+                if hatched {
+                    DomyButton("換裝", variant: .secondary) { dressing = true }
+                        .sheet(isPresented: $dressing) {
+                            OutfitSheet(habitID: p.id, onDone: { dressing = false })
+                        }
+                }
+                // 養滿 90 天才出現，自己決定出不出（SeasonAuditView.swift）
+                SeasonAuditEntry(habitID: p.id)
+                DomyButton("看牠的家譜", variant: .secondary) { onFamily() }
+            }
         }
         .sheet(isPresented: $naming) {
             SlimeNameSheet(habitID: p.id, renaming: true, onDone: { naming = false })
@@ -132,8 +145,9 @@ struct SlimeCardSheet: View {
         let look: SlimeLook = p.look
         let width: CGFloat = SlimeView.fitted(look.kind, width: SlimeCardSize.slimeWidth,
                                               height: SlimeCardSize.slimeHeight)
-        // 成體以後頭上才有配件、草帽，高出位子的那一截留給它
-        let headroom: CGFloat = look.stage >= .adult ? width * SlimeView.headroom : 0
+        // 成體以後頭上才有配件、草帽；戴著帽子或頭上的小東西（完整版的穿戴）也一樣。高出位子的那一截留給它
+        let topped: Bool = look.stage >= .adult || look.topped(full: Purchases.shared.can(.outfit))
+        let headroom: CGFloat = topped ? width * SlimeView.headroom : 0
         return VStack(spacing: Sp.s2) {
             SlimeView(look: look, width: width)
                 .padding(.top, headroom)

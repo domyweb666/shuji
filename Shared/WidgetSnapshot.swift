@@ -2,7 +2,8 @@ import Foundation
 
 /// 給小工具看的一小份快照，放在 App Group 容器裡。
 /// app 每次存檔順手寫一份；小工具只讀這個，不碰 state.json。
-/// 小工具是被動看到的：開關句＋今天記了沒。沒有按鈕，記一節還是得進 app 按住。
+/// 2026-12-25 起小工具是完整版才有的（full 不是 true 就畫鎖卡），主畫面小、中兩種有「做了」按鈕：
+/// 按了先記在 WidgetPending（Shared/WidgetPending.swift），app 回前景讀走、記進存檔。
 struct WidgetSnapshot: Codable, Equatable {
     enum Status: String, Codable {
         /// 還沒種東西
@@ -24,7 +25,7 @@ struct WidgetSnapshot: Codable, Equatable {
     /// 這份快照算的是哪一天（YYYY-MM-DD，凌晨四點換日）
     var day: String
     var updated: Date
-    /// 買了完整版沒。小工具 2026-12-23 起免費，不看這欄了；留著讀寫，舊快照沒有就是 nil
+    /// 買了完整版沒。不是 true（沒買、舊快照沒有這欄）小工具就畫鎖卡，見 WidgetPending.swift 的 locked
     var full: Bool? = nil
     // 下面四個是畫牠要的（docs/史萊姆-不無聊五樣-規格.md 第三節）。舊快照沒有，讀成 nil，小工具就照舊只有字。
     // 今天做了沒看 status，第幾天看 nodes
@@ -36,6 +37,29 @@ struct WidgetSnapshot: Codable, Equatable {
     var slimeName: String? = nil
     /// 習慣名（Habit.title）
     var title: String? = nil
+    // 下面兩個是按鈕要的（docs/完整版買斷-規格.md 第 1 項）。舊快照沒有，小工具就不放按鈕
+    /// 上面那幾欄講的是哪個習慣（Habit.id）
+    var habit: String? = nil
+    /// 在養的每一隻，照種下去的先後
+    var pets: [Pet]? = nil
+
+    /// 在養的一隻：中尺寸一隻一列，小尺寸挑今天還沒做的第一隻
+    struct Pet: Codable, Equatable, Identifiable {
+        /// Habit.id
+        var id: String
+        var title: String
+        var trigger: String
+        var floor: String
+        var nodes: Int
+        var status: Status
+        var slimeKind: String? = nil
+        var slimeEgg: Bool? = nil
+        var slimeName: String? = nil
+        // 牠戴的（完整版第 4 項）：要畫的圖名（Outfit-<id>），app 已經看過完整版、挑好深淺色。沒戴、沒買、舊快照都是 nil
+        var wearHat: String? = nil
+        var wearHead: String? = nil
+        var wearFace: String? = nil
+    }
 
     static let groupID = "group.org.domyweb.shuji"
     static let fileName = "widget.json"
@@ -70,5 +94,9 @@ struct WidgetSnapshot: Codable, Equatable {
     /// 預覽、還沒拿到資料時用
     static let sample = WidgetSnapshot(trigger: "起床喝完第一杯水", floor: "打開檔案寫一句", nodes: 12,
                                        status: .none, day: DayKey.today().string, updated: Date(), full: true,
-                                       slimeKind: "taro", slimeEgg: false, slimeName: "芋圓", title: "寫一句")
+                                       slimeKind: "taro", slimeEgg: false, slimeName: "芋圓", title: "寫一句",
+                                       habit: "sample",
+                                       pets: [Pet(id: "sample", title: "寫一句", trigger: "起床喝完第一杯水",
+                                                  floor: "打開檔案寫一句", nodes: 12, status: .none,
+                                                  slimeKind: "taro", slimeEgg: false, slimeName: "芋圓")])
 }

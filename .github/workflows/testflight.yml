@@ -16,11 +16,14 @@ concurrency:
 
 env:
   BUNDLE_ID: org.domyweb.shuji
-  # 描述檔的名字要跟 project.pbxproj 兩個 target 的 Release 設定裡
+  # 描述檔的名字要跟 project.pbxproj 三個 target（主程式、小工具、手錶）的 Release 設定裡
   # PROVISIONING_PROFILE_SPECIFIER 寫的一字不差
   PROFILE_NAME: Shuji CI App Store
   WIDGET_BUNDLE_ID: org.domyweb.shuji.widget
   WIDGET_PROFILE_NAME: Shuji Widget CI App Store
+  # 手錶 app（ShujiWatch target）。App ID 要先在 Apple 後台登記，見 docs/TestFlight.md 第二步
+  WATCH_BUNDLE_ID: org.domyweb.shuji.watchkitapp
+  WATCH_PROFILE_NAME: Shuji Watch CI App Store
 
 jobs:
   upload:
@@ -124,7 +127,7 @@ jobs:
       #   1. 匯出走自動簽章時 Xcode 會要雲端簽章，App Manager 等級的 API 金鑰沒有權限。
       #   2. archive 走自動簽章時，這台用完就丟的機器每跑一次都向 Apple 要一張新的開發憑證，
       #      累積到帳號上限後整步變紅，而且同帳號的其他 iOS 專案也會一起中。
-      - name: 向 Apple 申請上架用描述檔（主程式與小工具各一張）
+      - name: 向 Apple 申請上架用描述檔（主程式、小工具、手錶各一張）
         env:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
@@ -134,6 +137,9 @@ jobs:
           export CERT_SERIAL
           ASC_KEY_P8_PATH="$AUTH_KEY_PATH" node tools/ci/appstore_profile.mjs
           ASC_KEY_P8_PATH="$AUTH_KEY_PATH" BUNDLE_ID="$WIDGET_BUNDLE_ID" PROFILE_NAME="$WIDGET_PROFILE_NAME" \
+            node tools/ci/appstore_profile.mjs
+          # 手錶 app 的描述檔跟 iOS 同一種（IOS_APP_STORE），同一支腳本
+          ASC_KEY_P8_PATH="$AUTH_KEY_PATH" BUNDLE_ID="$WATCH_BUNDLE_ID" PROFILE_NAME="$WATCH_PROFILE_NAME" \
             node tools/ci/appstore_profile.mjs
 
       - name: archive（手動簽章，用上一步的描述檔）
@@ -160,6 +166,8 @@ jobs:
           sed -e "s/TEAM_ID_PLACEHOLDER/$APPLE_TEAM_ID/" \
             -e "s/WIDGET_ID_PLACEHOLDER/$WIDGET_BUNDLE_ID/" \
             -e "s/WIDGET_PROFILE_PLACEHOLDER/$WIDGET_PROFILE_NAME/" \
+            -e "s/WATCH_ID_PLACEHOLDER/$WATCH_BUNDLE_ID/" \
+            -e "s/WATCH_PROFILE_PLACEHOLDER/$WATCH_PROFILE_NAME/" \
             -e "s/BUNDLE_ID_PLACEHOLDER/$BUNDLE_ID/" \
             -e "s/PROFILE_NAME_PLACEHOLDER/$PROFILE_NAME/" \
             tools/ci/ExportOptions.plist > "$RUNNER_TEMP/ExportOptions.plist"

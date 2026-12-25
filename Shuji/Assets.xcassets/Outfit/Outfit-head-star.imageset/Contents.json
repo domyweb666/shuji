@@ -1,0 +1,18 @@
+{
+  "images": [
+    {
+      "filename": "Outfit-head-star@2x.png",
+      "idiom": "universal",
+      "scale": "2x"
+    },
+    {
+      "filename": "Outfit-head-star@3x.png",
+      "idiom": "universal",
+      "scale": "3x"
+    }
+  ],
+  "info": {
+    "author": "xcode",
+    "version": 1
+  }
+}

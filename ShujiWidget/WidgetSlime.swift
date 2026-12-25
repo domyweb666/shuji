@@ -1,7 +1,11 @@
 import SwiftUI
 import UIKit
+import WidgetKit
 
 // 小工具上的那一隻（docs/史萊姆-不無聊五樣-規格.md 第三節）。
+// 畫牠只有 WidgetSlimeView 這一個入口：主畫面小／中、中尺寸的一列、鎖定畫面圓形、待機模式都叫它。
+// 之後牠身上要帶穿戴（完整版第 4 項），加在 WidgetSlimeView 裡就全部都有。
+// 鎖定畫面、待機模式夜間紅光（widgetRenderingMode 不是 fullColor）它自己改成只畫輪廓，外面不用管。
 // 身體是圖（ShujiWidget/Assets.xcassets 的 Slime-<id>，從 app 的 Assets 複製來的），眼睛和蛋由這裡畫。
 //
 // ⚠️ 這裡的表和畫法是 Shuji/Views/SlimeArt.swift（SlimeShape、SlimeDraw.eyes、SlimeDraw.egg）抄過來的最小一份：
@@ -89,19 +93,60 @@ struct WidgetSlimeView: View {
     var egg: Bool
     /// 今天做了：眼睛彎彎閉著
     var asleep: Bool
+    /// 牠戴的（完整版的穿戴，WidgetWear.swift）。沒戴、沒買是 nil。蛋和只有輪廓的模式不畫
+    var wear: WidgetWear? = nil
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.widgetRenderingMode) private var mode
 
     private var dark: Bool { scheme == .dark }
+    /// 鎖定畫面（vibrant）、待機模式夜間紅光、iOS 18 著色的主畫面（accented）：顏色會被系統抽掉，牠只留輪廓和眼睛
+    private var outline: Bool { mode != .fullColor }
     /// 圖寬／圖高
     private var aspect: CGFloat { CGFloat(1 / shape.ratio) }
     private var shade: Color { Color(uiColor: UIColor(domyHex: 0x46281C)) } // domy-ignore: 插畫色
 
+    @ViewBuilder
     var body: some View {
-        figure
-            // 湯圓在白底、仙草在深色底都要看得到邊（照 SlimeArt.swift 的 SlimeHalo，寬 96 時的大小）
-            .shadow(color: dark ? Color.white.opacity(0.32) : shade.opacity(0.26),
-                    radius: dark ? 1.5 : 2.3, x: 0, y: dark ? 0 : 1) // domy-ignore: 插畫的影子
-            .accessibilityHidden(true)
+        if outline {
+            lineFigure
+                .accessibilityHidden(true)
+        } else {
+            figure
+                // 湯圓在白底、仙草在深色底都要看得到邊（照 SlimeArt.swift 的 SlimeHalo，寬 96 時的大小）
+                .shadow(color: dark ? Color.white.opacity(0.32) : shade.opacity(0.26),
+                        radius: dark ? 1.5 : 2.3, x: 0, y: dark ? 0 : 1) // domy-ignore: 插畫的影子
+                .accessibilityHidden(true)
+        }
+    }
+
+    /// 只有輪廓：身體的圖當模子，往八個方向各印一次再把中間挖掉，剩一圈線；眼睛照畫。蛋是描殼的邊
+    private var lineFigure: some View {
+        Canvas { ctx, size in
+            // 線多粗：圖寬的 3.5%
+            let w: CGFloat = size.width * 0.035
+            let box = CGRect(x: w, y: w, width: size.width - w * 2, height: size.height - w * 2)
+            var g: GraphicsContext = ctx
+            g.translateBy(x: w, y: w)
+            let unit: CGFloat = box.width / 100
+            g.scaleBy(x: unit, y: unit)
+            if egg {
+                WidgetSlimeDraw.eggLine(g, shape: shape, width: 3.5)
+                return
+            }
+            var stamp: GraphicsContext.ResolvedImage = ctx.resolve(Image("Slime-\(kind)").renderingMode(.template))
+            stamp.shading = .color(Color.white)
+            ctx.drawLayer { layer in
+                for step in 0..<8 {
+                    let turn: Double = Double(step) * Double.pi / 4
+                    layer.draw(stamp, in: box.offsetBy(dx: CGFloat(cos(turn)) * w, dy: CGFloat(sin(turn)) * w))
+                }
+                layer.blendMode = .destinationOut
+                // 身體是半透明的果凍，挖三次才挖得乾淨
+                for _ in 0..<3 { layer.draw(stamp, in: box) }
+            }
+            WidgetSlimeDraw.eyes(g, shape: shape, asleep: asleep, ink: Color.white)
+        }
+        .aspectRatio(aspect, contentMode: .fit)
     }
 
     @ViewBuilder
@@ -127,6 +172,11 @@ struct WidgetSlimeView: View {
                         WidgetSlimeDraw.eyes(g, shape: shape, asleep: asleep)
                     }
                 }
+                .overlay {
+                    if let wear, !wear.isEmpty { WidgetWearLayer(wear: wear, kind: kind, shape: shape) }
+                }
+                // 戴著帽子或頭上的小東西會高出牠的圖：整隻縮一點、腳不動，才不會被小工具的邊切掉
+                .scaleEffect(wear?.onTop == true ? 0.8 : 1, anchor: .bottom) // domy-ignore: 插畫位置
         }
     }
 }
@@ -136,7 +186,9 @@ private enum WidgetSlimeDraw {
     // MARK: 眼睛
 
     /// 大小照捏捏史萊姆：半寬 S×0.056、半高 S×0.080、線寬 S×0.034。小工具上眼睛全開，不看有多自動
-    static func eyes(_ gc: GraphicsContext, shape: WidgetSlimeShape, asleep: Bool) {
+    /// ink 有給（只畫輪廓時）：眼睛用這個顏色，不畫反光那一點
+    static func eyes(_ gc: GraphicsContext, shape: WidgetSlimeShape, asleep: Bool, ink flat: Color? = nil) {
+        let ink: Color = flat ?? shape.ink
         let s: Double = shape.radius * 100 * shape.eyeSize * 1.35
         let hw: Double = s * 0.056
         let hh: Double = s * 0.080
@@ -148,10 +200,11 @@ private enum WidgetSlimeDraw {
                 var lid = Path()
                 lid.move(to: pt(-hw * 1.35, -hh * 0.1))
                 lid.addQuadCurve(to: pt(hw * 1.35, -hh * 0.1), control: pt(0, hh * 1.05))
-                g.stroke(lid, with: .color(shape.ink), style: line)
+                g.stroke(lid, with: .color(ink), style: line)
                 continue
             }
-            g.fill(oval(0, 0, hw, hh), with: .color(shape.ink))
+            g.fill(oval(0, 0, hw, hh), with: .color(ink))
+            if flat != nil { continue }
             let dot: Double = hw * 0.34
             g.fill(oval(-hw * 0.32, -hh * 0.4, dot, dot), with: .color(Color.white.opacity(0.92)))
         }
@@ -179,6 +232,12 @@ private enum WidgetSlimeDraw {
         p.addCurve(to: pt(50, floor - h), control1: pt(50 - w, floor - h * 0.56), control2: pt(50 - w * 0.72, floor - h))
         p.closeSubpath()
         return p
+    }
+
+    /// 只描蛋殼的邊（鎖定畫面、待機模式夜間）
+    static func eggLine(_ gc: GraphicsContext, shape: WidgetSlimeShape, width: Double) {
+        let floor: Double = shape.ratio * 100 * shape.bottom
+        gc.stroke(eggShell(floor), with: .color(Color.white), style: StrokeStyle(lineWidth: CGFloat(width), lineJoin: .round))
     }
 
     static func egg(_ gc: inout GraphicsContext, shape: WidgetSlimeShape) {

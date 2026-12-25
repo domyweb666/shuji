@@ -59,14 +59,15 @@ gh secret list -R domyweb666/shuji
 
 - Identifier：`group.org.domyweb.shuji`
 
-再建兩個 App ID（下拉選 App IDs → 加號 → App）：
+再建三個 App ID（下拉選 App IDs → 加號 → App）：
 
 | Bundle ID | 要勾的能力 |
 |---|---|
-| `org.domyweb.shuji` | App Groups、App Attest |
+| `org.domyweb.shuji` | App Groups、App Attest、HealthKit（健康 App 幫忙記要用，2026-12-25 加） |
 | `org.domyweb.shuji.widget` | App Groups |
+| `org.domyweb.shuji.watchkitapp` | 都不用勾（手錶 app，2026-12-25 加） |
 
-兩個 App ID 勾完 App Groups 之後，都要按旁邊的 Configure，把 `group.org.domyweb.shuji` 選進去。漏了這一步，小工具會一直顯示「還沒種東西」。
+前兩個 App ID 勾完 App Groups 之後，都要按旁邊的 Configure，把 `group.org.domyweb.shuji` 選進去。漏了這一步，小工具會一直顯示「還沒種東西」。
 
 ## 第三步：在 App Store Connect 建 app
 

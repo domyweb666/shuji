@@ -2,7 +2,9 @@ import SwiftUI
 
 /// 大家（原本叫農場，2026-12-23 介面重新規劃）：養過的每一隻都坐在這面牆的木架上。
 /// 由上到下，有東西才畫：在養的（一層兩隻）、畢業的（戴草帽，一層三隻，坐不下就往下加一層）、
-/// 一張紙卡（明信片、之後想養的）、收起來的、以前養成的（後面這幾段在 FarmSections.swift）
+/// 擺東西的架子（完整版，有擺才畫）、一張紙卡（明信片、之後想養的）、收起來的、以前養成的（後面這幾段在 FarmSections.swift）。
+/// 完整版多一顆「佈置」：換牠們的位子、在架上擺東西（規則在 Core/FarmArrange.swift，編輯畫面在 FarmDecorate.swift）。
+/// 沒買的人照這裡自動排，點「佈置」開付費頁；退款之後擺好的留在存檔，畫面回到自動排
 struct FarmView: View {
     /// 當成左右滑的第 0 頁（2026-12-22 三頁重排）：自己畫大標「大家」和右上角的齒輪，不用系統導覽列。
     /// false 是推進第二層的舊畫法（Route.farm／Route.basket 留著當保險），標題交給導覽列
@@ -14,6 +16,17 @@ struct FarmView: View {
     @State private var looking: SlimeResident?
     /// 「之後想養的」那張卡開著沒
     @State private var queueing: Bool = false
+    /// 正在佈置（完整版）
+    @State private var editing: Bool
+    /// 沒買的人點了「佈置」
+    @State private var paywall: Bool = false
+    private let purchases = Purchases.shared
+
+    /// arranging：一進來就在佈置（截圖用）
+    init(paged: Bool = false, arranging: Bool = false) {
+        self.paged = paged
+        _editing = State(initialValue: arranging)
+    }
 
     /// 回來的小花最多畫幾朵（第三批）。核心不設上限，這裡管
     static let flowerSlots = 12
@@ -24,8 +37,14 @@ struct FarmView: View {
 
     var body: some View {
         let today: DayKey = store.today
-        let raising: [SlimeRaising] = store.state.slimeRaising(today: today)
-        let residents: [SlimeResident] = store.state.slimeResidents(today: today)
+        // 佈置只有完整版看得到：沒買、退款是 nil，下面全部照原本自動排
+        let full: Bool = purchases.can(.decor)
+        let layout: FarmLayout? = store.state.farmArrangement(full: full)
+        let raising: [SlimeRaising] = FarmView.arranged(store.state.slimeRaising(today: today), by: layout)
+        let residents: [SlimeResident] = FarmView.arranged(store.state.slimeResidents(today: today), by: layout)
+        let owned: [Keepsake] = full ? store.state.keepsakes(today: today) : []
+        let things: [Int: FarmThing] = FarmArrange.shown(layout?.decor ?? [], owned: owned)
+        let arranging: Bool = editing && full
         let shelved: [UnfinishedHabit] = store.state.unfinished
         // 沒住進來的舊紀錄也要看得到
         let older: [FarmOlder.Older] = store.state.basket.enumerated().compactMap { pair -> FarmOlder.Older? in
@@ -36,24 +55,33 @@ struct FarmView: View {
         let summary: String? = SlimeRule.farmSummary(raising: raising.count, graduated: residents.count)
         let flowers: Int = store.state.farmFlowers(today: today)
         let postcards: Int = store.state.postcards(today: today).count
-        screen(sub: summary) {
-            // 空的時候只放字，不放圖
-            if nothing {
-                DomyEmptyState(title: "你養的史萊姆都會在這裡")
-            }
-            if !raising.isEmpty {
-                section("在養的") { raisingShelves(raising) }
-            }
-            if !residents.isEmpty {
-                section("畢業的") { graduateShelves(residents, flowers: flowers) }
-            }
-            // 「之後想養的」那一列永遠在，全空的時候也能先寫下想養的
-            links(postcards: postcards)
-            if !shelved.isEmpty {
-                FarmShelved(items: shelved)
-            }
-            if !older.isEmpty {
-                FarmOlder(items: older)
+        screen(sub: arranging ? nil : summary, arranging: arranging) {
+            if arranging {
+                // 佈置中：只留架子和托盤，下面的紙卡先收起來
+                FarmEditor(raising: raising, residents: residents, owned: owned)
+            } else {
+                // 空的時候只放字，不放圖
+                if nothing && things.isEmpty {
+                    DomyEmptyState(title: "你養的史萊姆都會在這裡")
+                }
+                if !raising.isEmpty {
+                    section("在養的") { raisingShelves(raising) }
+                }
+                if !residents.isEmpty {
+                    section("畢業的") { graduateShelves(residents, flowers: flowers) }
+                }
+                // 自己擺的東西（完整版）。沒擺過就沒有這幾層
+                if !things.isEmpty {
+                    DecorShelves(things: things)
+                }
+                // 「之後想養的」那一列永遠在，全空的時候也能先寫下想養的
+                links(postcards: postcards)
+                if !shelved.isEmpty {
+                    FarmShelved(items: shelved)
+                }
+                if !older.isEmpty {
+                    FarmOlder(items: older)
+                }
             }
         }
         .sheet(item: $asking) { resident in
@@ -65,14 +93,54 @@ struct FarmView: View {
         .sheet(isPresented: $queueing) {
             FarmQueueSheet()
         }
+        .sheet(isPresented: $paywall, onDismiss: { paywallClosed() }) {
+            PaywallSheet(from: .decor)
+        }
+    }
+
+    /// 照自己排的順序（FarmLayout.order）。沒佈置過、沒買就是原本的先後
+    static func arranged<T: Identifiable>(_ list: [T], by layout: FarmLayout?) -> [T] where T.ID == String {
+        guard let layout, !layout.order.isEmpty else { return list }
+        let ids: [String] = FarmArrange.sorted(list.map(\.id), by: layout.order)
+        return ids.compactMap { id in list.first { $0.id == id } }
+    }
+
+    // MARK: 佈置
+
+    /// 點「佈置」：買了就進編輯，沒買開付費頁
+    private func startArranging() {
+        if purchases.can(.decor) {
+            editing = true
+        } else {
+            paywall = true
+        }
+    }
+
+    /// 付費頁關掉：買成了直接進編輯
+    private func paywallClosed() {
+        if purchases.can(.decor) { editing = true }
+    }
+
+    /// 大標右邊：平常是「佈置」和齒輪，佈置中只有「好了」
+    private func headerButtons(_ arranging: Bool) -> some View {
+        HStack(spacing: Sp.s2) {
+            if arranging {
+                DomyButton("好了", size: .compact) { editing = false }
+            } else {
+                PaperButton("佈置", size: .small) { startArranging() }
+                    .accessibilityHint("換牠們的位子，在架上擺東西")
+                SettingsGearButton()
+            }
+        }
     }
 
     /// 外框。當成一頁：大標「大家」、副標「在養 N 隻・畢業 M 隻」、右上齒輪。
     /// 推進第二層：標題交給導覽列，副標放在內容最上面
     @ViewBuilder
-    private func screen<Content: View>(sub: String?, @ViewBuilder content: () -> Content) -> some View {
+    private func screen<Content: View>(sub: String?, arranging: Bool,
+                                       @ViewBuilder content: () -> Content) -> some View {
         if paged {
-            DomyScreen(title: "大家", sub: sub, trailing: { SettingsGearButton() }) {
+            DomyScreen(title: "大家", sub: sub, trailing: { headerButtons(arranging) }) {
                 content()
             }
         } else {
@@ -87,6 +155,13 @@ struct FarmView: View {
                 content()
             }
             .navigationTitle("大家")
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button(arranging ? "好了" : "佈置") {
+                        if arranging { editing = false } else { startArranging() }
+                    }
+                }
+            }
         }
     }
 
@@ -106,10 +181,9 @@ struct FarmView: View {
         // 只有一隻就坐正中間；兩隻以上每格一樣寬，上下層才對得齊
         let alone: Bool = list.count == 1
         // 在養的不戴草帽，高出位子的只有頭上的配件（小芽、旗子、鉛筆，SlimeDraw.details 有地點那個特徵才畫）。
-        // 這幾隻都沒有就不留那一截，小標到牠頭頂才不會空一大塊（畫板 Everyone 那一段高 100）
-        let crowned: Bool = list.contains { item in
-            item.slime.look.traits.contains(where: { $0.gene == .place })
-        }
+        // 這幾隻都沒有就不留那一截，小標到牠頭頂才不會空一大塊（畫板 Everyone 那一段高 100）。
+        // 戴著帽子或頭上的小東西（完整版的穿戴）也算，幼體也可能戴
+        let crowned: Bool = FarmSize.crowned(list.map { $0.slime.look }, outfit: purchases.can(.outfit))
         let seat: CGFloat = FarmSize.seat(slot: FarmSize.raisingSlot, tallest: FarmSize.raisingTallest,
                                           crowned: crowned)
         return VStack(spacing: Sp.s3) {
@@ -187,7 +261,7 @@ struct FarmView: View {
 }
 
 /// 架子上面那行小字：「在養的」「畢業的」
-private struct ShelfTitle: View {
+struct ShelfTitle: View {
     var text: String
     init(_ text: String) { self.text = text }
 
@@ -202,7 +276,7 @@ private struct ShelfTitle: View {
 }
 
 /// 一層架子：一排格子，木板墊在後面。每格自己把木板那一段空出來（ShelfSeat），木板下面是那一格的字
-private struct Shelf<Content: View>: View {
+struct Shelf<Content: View>: View {
     /// 木板上面那一段多高（牠坐的地方）
     var seat: CGFloat
     @ViewBuilder var content: Content
@@ -217,7 +291,7 @@ private struct Shelf<Content: View>: View {
 }
 
 /// 這一層沒坐滿補的空位，每格才會一樣寬
-private struct FarmGap: View {
+struct FarmGap: View {
     var body: some View {
         Color.clear
             .frame(maxWidth: .infinity)
@@ -227,7 +301,7 @@ private struct FarmGap: View {
 }
 
 /// 格子裡的固定數字
-private enum FarmSize {
+enum FarmSize {
     /// 在養的：位子多寬、最高多高（照畫板 Everyone，寬 104）
     static let raisingSlot: CGFloat = 104 // domy-ignore: 插畫尺寸
     static let raisingTallest: CGFloat = 96 // domy-ignore: 插畫尺寸
@@ -252,6 +326,19 @@ private enum FarmSize {
     static func seat(slot: CGFloat, tallest: CGFloat, crowned: Bool = true) -> CGFloat {
         (crowned ? slot * SlimeView.headroom : 0) + tallest
     }
+
+    /// 在養的這幾隻有沒有人頭上有東西：地點配件（小芽、旗子、鉛筆），或戴著帽子、頭上的小東西。
+    /// outfit 是穿戴現在能不能用（Purchases.shared.can(.outfit)），沒買的不畫穿戴，也就不用留
+    static func crowned(_ looks: [SlimeLook], outfit: Bool) -> Bool {
+        looks.contains { look in
+            look.traits.contains(where: { $0.gene == .place }) || look.topped(full: outfit)
+        }
+    }
+
+    /// 擺東西的架子：木板上面那一段多高。最高的吊飾 75、最高的擺飾 61，都放得下
+    static let decorSeat: CGFloat = 80 // domy-ignore: 插畫尺寸
+    /// 架上的紀念品畫多大（窗台上是 26，架子上放大）
+    static let keepsake: CGFloat = 44 // domy-ignore: 插畫尺寸
 }
 
 /// 回來的小花：畢業的架子下面一排，位子固定。花只是擺著，不能點
@@ -299,7 +386,7 @@ private struct FarmFlowers: View {
 
 /// 架子上的一格：牠坐在木板上，木板那一段空出來（木板由 Shelf 墊在後面），下面是字。
 /// 在養的、畢業的格子共用；整格都是可點的範圍
-private struct ShelfSeat<Words: View>: View {
+struct ShelfSeat<Words: View>: View {
     var look: SlimeLook
     /// 位子多寬、最高多高
     var slot: CGFloat

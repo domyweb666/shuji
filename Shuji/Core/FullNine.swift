@@ -98,4 +98,6 @@ struct HealthLink: Codable, Equatable {
     var kind: HealthKind
     /// 門檻：steps 是步數，sleep 是小時
     var goal: Double
+    /// 哪一天開始交給健康 App 的。這天之前的日子不補記；舊資料沒有就從種下去那天算
+    var since: DayKey? = nil
 }

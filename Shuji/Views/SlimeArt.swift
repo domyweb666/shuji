@@ -151,12 +151,15 @@ struct SlimeView: View {
     var moving: Bool = true
     /// 頭上開一朵花（回來那一節）
     var bloom: Bool = false
+    /// 換裝頁的試穿：沒買完整版也照 look.outfit 畫。其他地方不給，沒買、退款的人就不畫穿戴
+    var tryOn: Bool = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.colorScheme) private var scheme
     @Environment(\.slimeMood) private var mood
 
-    /// 配件、草帽最多高出位子多少（寬的倍數）
+    /// 配件、草帽、穿戴的帽子最多高出位子多少（寬的倍數）。
+    /// 穿戴的帽子都畫在這個高度裡（.uiux/外觀與佈置-2026-12-25/穿戴.py，最高的離帽緣 25.3 個單位）
     static let headroom: CGFloat = 0.24
     /// 只有呼吸的、會跳的各多久畫一次
     private static let calm: Double = 1.0 / 20
@@ -201,12 +204,20 @@ struct SlimeView: View {
     /// 偶爾跳一下的才需要 30fps，只有呼吸 20 就夠
     private var interval: Double { look.traits.contains(.quick) ? SlimeView.lively : SlimeView.calm }
 
+    /// 真的要畫的樣子：穿戴只留完整版能用、目錄裡有的；沒買、退款就整組拿掉（存檔裡的不動）
+    private func dressed(full: Bool) -> SlimeLook {
+        var out: SlimeLook = look
+        out.outfit = look.worn(full: full)
+        return out
+    }
+
     var body: some View {
-        TimelineView(.animation(minimumInterval: interval, paused: still)) { timeline in
+        let look: SlimeLook = dressed(full: tryOn || Purchases.shared.can(.outfit))
+        return TimelineView(.animation(minimumInterval: interval, paused: still)) { timeline in
             let pose = still ? SlimePose.rest : SlimePose.at(timeline.date, look: look, asleep: asleep)
             SlimeFigure(look: look, width: width, asleep: asleep, blink: pose.blink, dark: scheme == .dark, mood: mood)
                 .equatable()
-                .overlay { headFlower }
+                .overlay { headFlower(look) }
                 .rotationEffect(.degrees(pose.tilt), anchor: .bottom)
                 .scaleEffect(x: CGFloat(pose.wide), y: CGFloat(pose.tall), anchor: .bottom)
                 .offset(y: -CGFloat(pose.lift) * width)
@@ -218,7 +229,7 @@ struct SlimeView: View {
     }
 
     /// 回來那天頭上的花：等藤上的花打開才跟著開，收掉時不等
-    private var headFlower: some View {
+    private func headFlower(_ look: SlimeLook) -> some View {
         let shape = SlimeShape.of(look.kind)
         let size = width * 0.24 * SlimeDraw.scale(look.stage)
         let spot = SlimeDraw.headFlower(look, shape: shape)
@@ -418,12 +429,13 @@ private enum SlimeDraw {
         return 0
     }
 
-    /// 頭上那朵花的中心（1/100 寬，已經算進體型）。有配件就讓到左邊一點
+    /// 頭上那朵花的中心（1/100 寬，已經算進體型）。有配件、戴著帽子或頭上的小東西就讓到左邊一點
     static func headFlower(_ look: SlimeLook, shape: SlimeShape) -> CGPoint {
         let s = Double(scale(look.stage))
         let floor = shape.ratio * 100 * shape.bottom
         if look.stage == .egg { return CGPoint(x: 50, y: floor - eggTall) }
-        let side: Double = place(look) == nil ? 0 : -13
+        let busy: Bool = place(look) != nil || (look.outfit?.onTop ?? false)
+        let side: Double = busy ? -13 : 0
         let x = Double(shape.head.x) * 100 + side
         let y = Double(shape.head.y) * shape.ratio * 100 - (side == 0 ? 2 : -2)
         return CGPoint(x: 50 + (x - 50) * s, y: floor + (y - floor) * s)
@@ -455,14 +467,36 @@ private enum SlimeDraw {
 
         eyes(gc, look: look, shape: shape, asleep: asleep, blink: blink, mood: mood)
 
+        // 穿戴（完整版第 4 項）。疊的順序：眼睛 → 臉上 → 地點配件 → 頭上的小東西與帽子。
+        // look.outfit 進來之前 SlimeView 已經濾過（沒買的是 nil）。擺法要跟 .uiux/外觀與佈置-2026-12-25/穿戴.py 的 slime() 一樣
+        let wear: SlimeOutfit? = look.outfit
+        if let name: String = Wardrobe.image(wear?.face, slot: .face, light: Wardrobe.lightInk(look.kind)) {
+            faceWear(gc, name, shape: shape)
+        }
+        let hatName: String? = Wardrobe.image(wear?.hat, slot: .hat)
+        let headName: String? = Wardrobe.image(wear?.head, slot: .head)
+
         var top = gc
         top.translateBy(x: shape.head.x * 100, y: shape.head.y * CGFloat(h) + 1.2)
         top.rotate(by: .degrees(shape.headTurn))
-        guard look.stage == .graduate else {
-            if let spot = place(look) { accessory(top, spot) }
+        // 畢業的沒選帽子就照舊戴草帽；選了帽子，草帽換掉
+        let hatted: Bool = hatName != nil || look.stage == .graduate
+        guard hatted else {
+            let spot: SlimeTrait? = place(look)
+            if let spot { accessory(top, spot) }
+            if let headName {
+                var g = top
+                if spot != nil {
+                    // 頭上已經有小芽、小旗、鉛筆：往右讓一點、縮一點
+                    g.translateBy(x: 12, y: 2.2)
+                    g.rotate(by: .degrees(14))
+                    g.scaleBy(x: 0.85, y: 0.85)
+                }
+                wearImage(g, headName)
+            }
             return
         }
-        // 畢業：戴草帽，配件改插在帽帶旁邊
+        // 戴帽子（畢業的草帽或選的那一頂）：配件改插在帽子右邊
         top.translateBy(x: 0, y: 2.4)
         top.rotate(by: .radians(-0.07))
         if let spot = place(look) {
@@ -473,7 +507,45 @@ private enum SlimeDraw {
             side.scaleBy(x: 0.86, y: 0.86)
             accessory(side, spot)
         }
-        hat(top)
+        if let hatName {
+            wearImage(top, hatName)
+        } else {
+            hat(top)
+        }
+        // 頭上的小東西別在帽子左邊
+        if let headName {
+            var pin = top
+            pin.translateBy(x: -12.5, y: -8)
+            pin.rotate(by: .degrees(-18))
+            pin.scaleBy(x: 0.72, y: 0.72)
+            wearImage(pin, headName)
+        }
+    }
+
+    // MARK: 穿戴
+
+    /// 一件穿戴的圖：畫布 80×80 個單位，原點在正中間（帽子是帽緣中心、頭上的是頭頂、臉上的是兩眼中點）
+    private static func wearImage(_ gc: GraphicsContext, _ name: String) {
+        let side: Double = Wardrobe.canvas
+        gc.draw(Image(name), in: CGRect(x: -side / 2, y: -side / 2, width: side, height: side))
+    }
+
+    /// 臉上的小東西：放在兩眼中點，照兩眼的連線轉，大小照眼距
+    private static func faceWear(_ gc: GraphicsContext, _ name: String, shape: SlimeShape) {
+        guard shape.eyes.count >= 2 else { return }
+        let h: Double = shape.ratio * 100
+        let ax: Double = Double(shape.eyes[0].x) * 100
+        let ay: Double = Double(shape.eyes[0].y) * h
+        let bx: Double = Double(shape.eyes[1].x) * 100
+        let by: Double = Double(shape.eyes[1].y) * h
+        let gap: Double = ((bx - ax) * (bx - ax) + (by - ay) * (by - ay)).squareRoot()
+        guard gap > 1 else { return }
+        let k: CGFloat = CGFloat(gap / Wardrobe.faceGap)
+        var g = gc
+        g.translateBy(x: CGFloat((ax + bx) / 2), y: CGFloat((ay + by) / 2))
+        g.rotate(by: .radians(atan2(by - ay, bx - ax)))
+        g.scaleBy(x: k, y: k)
+        wearImage(g, name)
     }
 
     // MARK: 眼睛

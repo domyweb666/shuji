@@ -151,6 +151,8 @@ struct SlimeLook: Equatable {
     /// 0 到 1，越自動顏色越飽
     var ease: Double
     var traits: [SlimeTrait]
+    /// 牠身上戴的（完整版第 4 項）。存檔裡有什麼就帶什麼，畫不畫由畫的地方看 worn(full:)（Wardrobe.swift）
+    var outfit: SlimeOutfit? = nil
 }
 
 /// 繼承來的一個特徵。from 是給它的那個習慣的名字
@@ -417,7 +419,8 @@ extension AppState {
         let look = SlimeLook(kind: kind,
                              stage: potato == nil ? SlimeRule.stage(nodes: nodes) : .graduate,
                              ease: SlimeRule.ease(score: score),
-                             traits: own + inherited.map(\.trait))
+                             traits: own + inherited.map(\.trait),
+                             outfit: birth?.outfit)
         return SlimeProfile(id: habitID, title: h.title, generation: line.generation, look: look, nodes: nodes,
                             nodesToNext: potato == nil ? SlimeRule.nodesToNext(nodes: nodes) : nil,
                             score: score, own: own, inherited: inherited, days: potato.map { slimeDays($0) },

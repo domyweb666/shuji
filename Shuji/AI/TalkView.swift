@@ -1,37 +1,36 @@
 import SwiftUI
 
-// 跟蛋對答（任務 8；2026-12-22 說話的從地瓜換成一顆蛋）：首次設定、重新規劃、加一個、想下一個要養什麼都用這一頁。
-// 一頁一題，AI 直接給答案，人只要點；都不是才自己填。
+// 跟蛋對答（2026-12-22 說話的從地瓜換成一顆蛋）：首次設定、重新規劃、加一個、想下一個要養什麼都用這一頁。
+// 2026-12-25 拿掉 AI（docs/完整版買斷-規格.md「AI 拿掉」）：版面留著，題目與選項寫死在 app 裡，完全不連網。
+// 五步：選類別 → 選範本 → 確認時間 → 確認備案 → 開始養（字在 docs/完整版-文字草稿.md 第四節）。
+// 一頁一題，人只要點；都不是才自己填。免費的人每一類可以用前 2 個範本，其餘的只看得到標題，點了開付費頁。
 // 樣子照介面重新規劃 2026-12-23（docs/介面重新規劃-規格.md 三、9，畫板 Onboarding）：
 // 頂列在牆上（左右兩顆紙色圓、中間一點一步）；下面是窗台，蛋坐在墊布上，牠說的那句是頭上的泡泡；
-// 問的那句大字、選項（紙色、高 52）放在木櫃上；出口釘在底部；等 AI 時選項位置放三個空框。
-// 同意頁沒有窗台，照舊是牆底紙卡。
+// 問的那句大字、選項（紙色、高 52）放在木櫃上；出口釘在底部。
 
 struct TalkView: View {
     @Environment(Store.self) private var store
     @Bindable var model: TalkModel
-    /// 只挑最小一步放進排隊，不種、不碰現在的習慣
+    /// 只挑最小一步放進排隊，不養、不碰現在的習慣
     var queueOnly = false
-    /// 首次設定：第 1 步左上空著，小字自我介紹
+    /// 首次設定：第 1 步左上空著，蛋先自我介紹
     var firstTime = false
-    /// 按「不種了」之後。關掉整頁；首次設定沒地方回，就回第 1 步重來（PlantFlow 決定）
+    /// 買了完整版沒（範本全部能用）。不給就問 Purchases；截圖測試直接給
+    var full: Bool? = nil
+    /// 按「不養了」之後。關掉整頁；首次設定沒地方回，就回第 1 步重來（PlantFlow 決定）
     var onCancel: () -> Void = {}
     /// 改成自己填那兩格。排隊不用（它只要一句，在這頁打）
     var onManual: (() -> Void)? = nil
-    /// 有給才在第 1 步右上放「⋯」（連電腦的 Claude、從備份還原）
+    /// 有給才在第 1 步右上放「⋯」（從備份還原）
     var onRestore: (() -> Void)? = nil
-    /// 種好了（排隊：排好了）
+    /// 開始養了（排隊：排好了）
     var onDone: () -> Void
 
-    @State private var connecting = false
-    /// 連電腦那頁一打開就開相機（電腦重開過、要重新掃描）
-    @State private var rescan = false
-    /// 這次開連電腦那頁時換了連線：關掉後接著再問一次
-    @State private var relinked = false
     @State private var quitting = false
+    /// 點了鎖著的範本
+    @State private var paywall = false
     @FocusState private var writing: Bool
     @AccessibilityFocusState private var reading: Bool
-    private let ai = AIClient.shared
 
     private static let inputID = "input"
     /// 蛋的位子多寬（TalkEgg 的 width；蛋本身是它的四成寬，照畫板是 72）
@@ -46,6 +45,8 @@ struct TalkView: View {
     private static let overscroll: CGFloat = 600 // domy-ignore: 只是把牆鋪出畫面外
     /// 最後一頁蛋說的那一句：答完進今天頁是一顆蛋，做第一次牠才孵出來
     static let hatchLine = "做第一次，我就孵出來。"
+    /// 鎖著的範本右邊的小字
+    static let lockedTag = "完整版"
     /// 木櫃上的選項多高（畫板 52）
     private static let optionHeight = Sz.row
     private static let inputHeight = Sz.button + Sp.s1
@@ -59,24 +60,10 @@ struct TalkView: View {
             GeometryReader { geo in
                 ScrollViewReader { reader in
                     ScrollView {
-                        Group {
-                            if model.needsConsent {
-                                // 同意頁在這一頁原地換上來，不另外疊一張卡
-                                AIConsentPage(agree: { model.agree() }, decline: {
-                                    model.decline()
-                                    manual()
-                                })
-                                .padding(.top, Sp.s6)
-                                .padding(.horizontal, Sz.screenMargin)
-                                .padding(.bottom, Sp.s6)
-                                .frame(maxWidth: Theme.contentMaxWidth)
-                            } else {
-                                talk(width: geo.size.width)
-                            }
-                        }
-                        .frame(maxWidth: .infinity, minHeight: geo.size.height, alignment: .top)
-                        .contentShape(Rectangle())
-                        .onTapGesture { writing = false }
+                        talk(width: geo.size.width)
+                            .frame(maxWidth: .infinity, minHeight: geo.size.height, alignment: .top)
+                            .contentShape(Rectangle())
+                            .onTapGesture { writing = false }
                     }
                     .scrollIndicators(.hidden)
                     .scrollBounceBehavior(.basedOnSize)
@@ -93,32 +80,21 @@ struct TalkView: View {
         .background { pageFill }
         .animation(Feel.transition, value: screen)
         .onChange(of: screen) { _, _ in moveReading() }
-        // 連上電腦（或重新掃描換了一條）就把連電腦那頁收起來
-        .onChange(of: ai.bridge) { old, new in
-            guard connecting, new != nil, new != old else { return }
-            relinked = true
-            connecting = false
-        }
-        .sheet(isPresented: $connecting, onDismiss: { connectClosed() }) { connectSheet }
+        .sheet(isPresented: $paywall) { PaywallSheet(from: .templates) }
         .quitConfirm($quitting) { quit() }
-        // 關掉這頁（排隊那張滑掉、整頁關掉、改成自己填）時，還在等的那一句不等了。
-        // 這頁不推子頁；開的都是 sheet（不會觸發 onDisappear），cancel 沒在等就不動
-        .onDisappear { model.cancel() }
     }
 
-    /// 整頁的底：對答是木櫃（上半的牆、窗、窗台跟著內容捲，在 stage 裡）；同意頁是牆。
+    /// 整頁的底是木櫃（上半的牆、窗、窗台跟著內容捲，在 stage 裡）。
     /// 鋪到安全區外、鍵盤後面，手勢條那一段也是木櫃
-    @ViewBuilder
     private var pageFill: some View {
-        if model.needsConsent {
-            Theme.wall.ignoresSafeArea()
-        } else {
-            Image("Home-Front")
-                .resizable()
-                .ignoresSafeArea()
-                .accessibilityHidden(true)
-        }
+        Image("Home-Front")
+            .resizable()
+            .ignoresSafeArea()
+            .accessibilityHidden(true)
     }
+
+    /// 範本全部能用了沒
+    private var isFull: Bool { full ?? Purchases.shared.can(.templates) }
 
     // MARK: 上面那一排
 
@@ -142,18 +118,17 @@ struct TalkView: View {
         }
     }
 
-    private var atFirst: Bool { model.step == .goal }
+    private var atFirst: Bool { model.step == .kind }
 
-    /// 一點一步，照實際會問的步數（第 6 項改法 4）
-    private var current: Int { queueOnly ? min(model.step.rawValue, 2) : model.position }
+    /// 一點一步。排隊只有兩步（選類別、挑一個最小的）
+    private var current: Int { queueOnly ? min(model.position, 2) : model.position }
     private var total: Int { queueOnly ? 2 : model.total }
 
-    /// 第 1 步右上：連電腦的 Claude、從備份還原（多米 2026-12-09 定）
+    /// 第 1 步右上：從備份還原（連電腦的 Claude 2026-12-25 拿掉）
     @ViewBuilder
     private var moreMenu: some View {
         if let onRestore {
             Menu {
-                Button("連電腦的 Claude") { openConnect(scan: false) }
                 Button("從備份還原") { onRestore() }
             } label: {
                 Image(systemName: "ellipsis")
@@ -190,8 +165,6 @@ struct TalkView: View {
         .frame(maxWidth: .infinity, alignment: .top)
     }
 
-    private var isWaiting: Bool { model.phase == .waiting }
-
     // MARK: 窗台
 
     /// 窗台那一景：牆、窗、窗台（HomeScene，跟今天頁同一個），蛋坐在墊布上，牠說的那句在頭上。
@@ -209,7 +182,7 @@ struct TalkView: View {
                 }
             HomeScene(view: store.homeView, sky: TalkView.sky, width: width, moving: true)
                 .frame(width: width, height: TalkView.counterTop + Sz.hairline, alignment: .top)
-            TalkEgg(kind: kind, width: TalkView.egg, thinking: isWaiting, label: isWaiting ? waitingText : nil)
+            TalkEgg(kind: kind, width: TalkView.egg)
                 .padding(.top, max(0, top))
             if let line = eggLine {
                 // 泡泡的尖角落在蛋頭上 8；字多就往上長
@@ -224,72 +197,56 @@ struct TalkView: View {
         .frame(width: width, height: TalkView.counterTop, alignment: .top)
     }
 
-    /// 蛋頭上泡泡裡那一句：這一步的開場白；最後一頁是孵出來那一句。在等（頭上是三個點）、出錯、轉介的時候不說話
+    /// 蛋頭上泡泡裡那一句。第 1 步只有第一次打開才自我介紹，之後這一步蛋不說話
     private var eggLine: String? {
-        guard model.phase == .ready else { return nil }
-        if model.step == .plan { return TalkView.hatchLine }
-        return words.lead.isEmpty ? nil : words.lead
+        switch model.step {
+        case .kind: return firstTime ? "我是一顆蛋，還沒孵出來。" : nil
+        case .floor: return "最累那天也做得到的是？"
+        case .trigger: return "每天一定會做的是？"
+        case .backup: return "哪天很亂，就改做這個。"
+        case .plan: return TalkView.hatchLine
+        }
+    }
+
+    /// 木櫃上的大字：這一步問的那句
+    private var bigLine: String {
+        switch model.step {
+        case .kind: return "你想養成什麼？"
+        case .floor: return model.showsInput ? "打一個最小的" : "挑一個最小的"
+        case .trigger: return "接在它後面"
+        case .backup: return "不順的時候"
+        case .plan: return "預估 \(model.days) 天"
+        }
     }
 
     /// 照現在答的字，開始養的時候會派到哪一隻：蛋先用牠的顏色，進今天頁就是同一顆
     private var eggKind: SlimeKind {
-        store.state.slimeKindPreview(name: model.goal, floor: model.floor, today: store.today)
+        store.state.slimeKindPreview(name: model.name, floor: model.floor, today: store.today)
     }
 
-    /// 第 2 到 6 步（挑一個）照常或在等：選項接在卡下面由上往下排，出口在底部那一列
-    private var listsOptions: Bool {
-        guard model.step.picks else { return false }
-        switch model.phase {
-        case .ready, .waiting: return true
-        case .failed, .unfit: return false
-        }
-    }
+    /// 第 1 到 4 步：選項接在大字下面由上往下排，出口在底部那一列。最後一頁是一顆按鈕
+    private var listsOptions: Bool { model.step != .plan }
 
     @ViewBuilder
     private var card: some View {
-        switch model.phase {
-        case .unfit(let referral):
-            ReferralCard(text: referral)
-                .accessibilityFocused($reading)
-        case .failed(let message):
-            let parts = TalkView.split(message)
-            big(parts.first)
-            if !parts.rest.isEmpty { note { small(parts.rest) } }
-        case .ready, .waiting:
-            // 在算天數的時候先不寫天數
-            if !(isWaiting && model.step == .plan) { big(words.big) }
-            if model.step == .plan { planNote }
-        }
+        big(bigLine)
+        if model.step == .plan { planNote }
     }
 
-    /// 最後那頁的紙卡：開關句、擋住什麼、做完給自己什麼、大約哪天養成。在算天數的時候只有開關句
+    /// 最後那頁的紙卡：開關句、不順的時候、大約哪天養成
     private var planNote: some View {
         note {
-            Text(words.lead)
+            Text("\(model.trigger)，就\(model.floor)。")
                 .domyType(Ty.headline)
                 .foregroundStyle(Theme.ink)
                 .fixedSize(horizontal: false, vertical: true)
-            if !isWaiting {
-                planExtras
-                if !words.foot.isEmpty { small(words.foot) }
-            }
+            // 按了「先不用」就不寫這一行
+            if !model.backup.isEmpty { small("不順的時候：\(model.backup)") }
+            small(TalkModel.dueLine(today: store.today, days: model.days))
         }
     }
 
-    /// 最後那頁：擋住什麼、做完給自己什麼。跳過的不寫
-    @ViewBuilder
-    private var planExtras: some View {
-        if !model.block.isEmpty { small("擋住：\(model.block)") }
-        if !model.reward.isEmpty { small("做完：\(model.reward)") }
-    }
-
-    /// 第一句放大，其他的是怎麼辦
-    private static func split(_ message: String) -> (first: String, rest: String) {
-        guard let dot = message.firstIndex(of: "。") else { return (message, "") }
-        return (String(message[..<dot]), String(message[message.index(after: dot)...]))
-    }
-
-    /// 木櫃上的紙卡：要讀的那幾行（計畫、出錯之後怎麼辦）放這裡，不直接寫在木頭上
+    /// 木櫃上的紙卡：要讀的那幾行放這裡，不直接寫在木頭上
     private func note<C: View>(@ViewBuilder _ content: () -> C) -> some View {
         VStack(alignment: .leading, spacing: Sp.s1) { content() }
             .paperCard()
@@ -315,139 +272,65 @@ struct TalkView: View {
             .accessibilityFocused($reading)
     }
 
-    private struct Words {
-        var lead: String
-        var big: String
-        var foot: String
-    }
+    // MARK: 最後一頁的按鈕
 
-    private static let offTopicLead = "這個我不會，我只懂養習慣。"
-
-    private var words: Words {
-        var w = baseWords
-        // 偏題退回這一步：先講一句只懂養習慣
-        if model.offTopic != nil { w.lead = TalkView.offTopicLead }
-        return w
-    }
-
-    private var baseWords: Words {
-        switch model.step {
-        case .goal:
-            // 首次以外不再自我介紹（第 6 項改法 5）
-            return Words(lead: firstTime ? "我是一顆蛋，還沒孵出來。" : "", big: "你想養成什麼？", foot: "")
-        case .floor:
-            return Words(lead: model.floorOffer.lead.isEmpty ? "最累那天也做得到的是？" : model.floorOffer.lead,
-                         big: model.showsInput ? "打一個最小的" : "挑一個最小的", foot: "")
-        case .trigger:
-            return Words(lead: model.triggerOffer.lead.isEmpty ? "每天一定會做的是？" : model.triggerOffer.lead,
-                         big: "接在它後面", foot: "")
-        case .rival:
-            return Words(lead: model.offer.lead.isEmpty ? "那個時候，最常把你拉走的是？" : model.offer.lead,
-                         big: "誰會跟它搶？", foot: "")
-        case .block:
-            return Words(lead: model.offer.lead.isEmpty ? "前一晚做好，那一刻就不用忍" : model.offer.lead,
-                         big: "先把它擋開", foot: "")
-        case .reward:
-            return Words(lead: model.offer.lead.isEmpty ? "做完馬上就有的" : model.offer.lead,
-                         big: "做完給自己什麼？", foot: "")
-        case .plan:
-            let n = model.days ?? HabitDifficulty.medium.days
-            return Words(lead: "\(model.trigger)，就\(model.floor)。", big: "預估 \(n) 天",
-                         foot: TalkModel.dueLine(today: store.today, days: n))
-        }
-    }
-
-    // MARK: 卡下面那一區（第 1 步、種下去、出錯）
-
+    /// 木櫃上的主要動作用紙色按鈕（梅紫壓在木頭上看不清楚）
     private var controls: some View {
-        VStack(spacing: Sp.s3) {
-            switch model.phase {
-            case .unfit:
-                DomyButton("換一件事", variant: .secondary) { model.restart() }
-            case .failed(let message):
-                // 木櫃上的主要動作用紙色按鈕（梅紫壓在木頭上看不清楚）
-                if message == AIClient.rescanMessage {
-                    // 電腦重開過：直接重新掃描（1-15）
-                    PaperButton("重新掃描", fullWidth: true) { openConnect(scan: true) }
-                } else {
-                    if model.needsFull { FullVersionButton() }
-                    PaperButton("再試一次", fullWidth: true) { model.retry() }
-                }
-                woodLink("自己填") { manual() }
-            case .ready, .waiting:
-                stepControls
-            }
-        }
-        .frame(maxWidth: .infinity)
+        PaperButton("開始養", fullWidth: true) { plant() }
+            .frame(maxWidth: .infinity)
     }
 
-    @ViewBuilder
-    private var stepControls: some View {
-        switch model.step {
-        case .goal:
-            goalControls
-        case .floor, .trigger, .rival, .block, .reward:
-            // 這幾步在卡下面的選項區（pickArea）
-            EmptyView()
-        case .plan:
-            if isWaiting {
-                placeholder(height: Theme.mainButton, radius: Theme.mainButton / 2)
-            } else {
-                PaperButton("開始養", fullWidth: true) { plant() }
-            }
-        }
-    }
-
-    /// 第 1 步：輸入框不動，正上方 8 一顆「自己填」，打字、鍵盤升起都留著（第 2 項改法 1）
-    @ViewBuilder
-    private var goalControls: some View {
-        if model.showsInput {
-            VStack(spacing: Sp.s2) {
-                woodLink("自己填") { manual() }
-                inputRow
-            }
-        } else {
-            ForEach(TalkModel.presets, id: \.self) { p in
-                option(p) { send(p) }
-            }
-            woodLink("自己填") { manual() }
-        }
-    }
-
-    // MARK: 第 2 到 6 步的選項區
+    // MARK: 第 1 到 4 步的選項區
 
     private var pickArea: some View {
         VStack(spacing: Sp.s3) {
-            if isWaiting {
-                // 等 AI：選項的位置先放三個空框，只是裝飾（第 6 項改法 1）
-                ForEach(0..<3, id: \.self) { _ in placeholder() }
-            } else if model.showsInput {
-                if model.draftNegative {
-                    WarnBox { Text(Wording.negativeWarning) }
+            switch model.step {
+            case .kind:
+                ForEach(TemplateCategory.allCases) { c in
+                    option(c.title) { model.pickCategory(c) }
                 }
-                inputRow
-            } else {
-                ForEach(model.offer.options, id: \.self) { o in
-                    option(o) { pick(o) }
+            case .floor:
+                if model.showsInput {
+                    if model.draftNegative {
+                        WarnBox { Text(Wording.negativeWarning) }
+                    }
+                    inputRow
+                } else {
+                    ForEach(model.templateOptions) { t in templateOption(t) }
                 }
+            case .trigger, .backup:
+                if model.showsInput {
+                    inputRow
+                } else {
+                    ForEach(model.options, id: \.self) { o in
+                        option(o) { pick(o) }
+                    }
+                }
+            case .plan:
+                EmptyView()
             }
         }
     }
 
-    /// 等 AI 的空框：cream 細框（跟木櫃上不能按的狀態膠囊 DonePill 同一種線）
-    private func placeholder(height: CGFloat = TalkView.optionHeight, radius: CGFloat = Rd.lg) -> some View {
-        RoundedRectangle(cornerRadius: radius, style: .continuous)
-            .strokeBorder(Theme.cream.opacity(0.6), lineWidth: Sz.hairline * 1.5)
-            .frame(maxWidth: .infinity)
-            .frame(height: height)
-            .accessibilityHidden(true)
+    /// 一個範本：能用的寫「習慣那一句：最小的一步」，點了整份帶進來；
+    /// 鎖著的只寫習慣那一句，右邊小字「完整版」，點了開付費頁
+    @ViewBuilder
+    private func templateOption(_ t: HabitTemplate) -> some View {
+        if model.isLocked(t, full: isFull) {
+            option(t.name, tag: TalkView.lockedTag) {
+                writing = false
+                paywall = true
+            }
+        } else {
+            option(t.optionTitle) { pickTemplate(t) }
+        }
     }
 
-    // MARK: 底部那一列（第 2 到 6 步）
+    // MARK: 底部那一列（第 1 到 4 步）
 
-    /// 釘在畫面底部、安全區上方 12，不跟著選項數量跑；等 AI 的時候也按得到（第 6 項改法 2）
+    /// 釘在畫面底部、安全區上方 12，不跟著選項數量跑
     private var showsLinks: Bool {
-        guard !model.needsConsent, listsOptions else { return false }
+        guard listsOptions else { return false }
         return !model.showsInput || model.step.skippable
     }
 
@@ -466,10 +349,9 @@ struct TalkView: View {
 
     @ViewBuilder
     private var linkButtons: some View {
-        if model.phase == .ready, !model.showsInput {
-            woodLink("換一批") { model.more() }
-        }
-        if !model.showsInput {
+        if model.step == .kind {
+            woodLink("自己填") { manual() }
+        } else if !model.showsInput {
             woodLink("都不是，自己填") { typeOwn() }
         }
         if model.step.skippable {
@@ -480,25 +362,37 @@ struct TalkView: View {
         }
     }
 
-    /// 木櫃上的選項：紙色、高至少 52、字靠左（畫板 Onboarding）。字多就往下長
-    private func option(_ title: String, action: @escaping () -> Void) -> some View {
+    /// 木櫃上的選項：紙色、高至少 52、字靠左（畫板 Onboarding）。字多就往下長。
+    /// tag 是右邊的小字（鎖著的範本寫「完整版」），有 tag 的那一列字淡一階
+    private func option(_ title: String, tag: String? = nil, action: @escaping () -> Void) -> some View {
         let shape = RoundedRectangle(cornerRadius: Rd.lg, style: .continuous)
         return Button {
             Haptic.select()
             action()
         } label: {
-            Text(title)
-                .domyType(Ty.body)
-                .foregroundStyle(Theme.ink)
-                .multilineTextAlignment(.leading)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, Sp.s4)
-                .padding(.vertical, Sp.s3)
-                .frame(maxWidth: .infinity, minHeight: TalkView.optionHeight, alignment: .leading)
-                .background(Theme.paper, in: shape)
-                .contentShape(shape)
+            HStack(spacing: Sp.s3) {
+                Text(title)
+                    .domyType(Ty.body)
+                    .foregroundStyle(tag == nil ? Theme.ink : Theme.sub)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                if let tag {
+                    Text(tag)
+                        .domyType(Ty.footnote)
+                        .fontWeight(.semibold)
+                        .foregroundStyle(Theme.strong)
+                        .fixedSize()
+                }
+            }
+            .padding(.horizontal, Sp.s4)
+            .padding(.vertical, Sp.s3)
+            .frame(maxWidth: .infinity, minHeight: TalkView.optionHeight, alignment: .leading)
+            .background(Theme.paper, in: shape)
+            .contentShape(shape)
         }
         .buttonStyle(DomyPressStyle())
+        .accessibilityLabel(tag.map { "\(title)，\($0)" } ?? title)
     }
 
     /// 木櫃上的文字鈕：cream 字（深梅紫壓在木頭上讀不清楚），可點至少 44。樣子照 DomyButton 的 plain
@@ -533,7 +427,7 @@ struct TalkView: View {
                 .padding(.horizontal, Sp.s5)
                 .frame(minHeight: TalkView.inputHeight)
                 .background(Theme.paper, in: Capsule())
-                .accessibilityLabel(words.big)
+                .accessibilityLabel(bigLine)
             // 送出鈕也是紙色（在木櫃上）：能送是深梅紫箭頭，還不能送整顆變淡
             Button { sendDraft() } label: {
                 Image(systemName: "arrow.up")
@@ -551,83 +445,37 @@ struct TalkView: View {
         .id(TalkView.inputID)
     }
 
-    /// 等 AI 時念給讀屏聽（畫面上不寫，靠蛋頭上三個點和空框表示在等）
-    private var waitingText: String {
-        switch model.step {
-        case .goal, .floor: return "在想最小的一步"
-        case .trigger: return "在想接在哪裡"
-        case .rival: return "在想誰會跟它搶"
-        case .block: return "在想怎麼擋開"
-        case .reward: return "在想做完給你什麼"
-        case .plan: return "在算要多久"
-        }
-    }
-
-    // MARK: 連電腦
-
-    private var connectSheet: some View {
-        VStack(spacing: 0) {
-            HStack {
-                Spacer(minLength: 0)
-                RoundIconButton("xmark", label: "關掉") { connecting = false }
-            }
-            .padding(.horizontal, Sz.screenMargin)
-            .padding(.top, Sp.s4)
-            AIHubView(scanFirst: rescan)
-        }
-        .environment(\.domyBottomInset, Sp.s8)
-        .fullSheet()
-        .tint(Theme.accent)
-    }
-
-    private func openConnect(scan: Bool) {
-        writing = false
-        rescan = scan
-        relinked = false
-        connecting = true
-    }
-
-    private func connectClosed() {
-        rescan = false
-        guard relinked else { return }
-        relinked = false
-        // 重新掃描接上了：剛剛那一題接著再問一次
-        if case .failed = model.phase { model.retry() }
-    }
-
     // MARK: 動作
 
     private func sendDraft() {
         guard model.canSend else { return }
         writing = false
-        switch model.step {
-        case .goal: send(model.draftValue)
-        case .floor, .trigger, .rival, .block, .reward: pick(model.draftValue)
-        case .plan: break
-        }
+        pick(model.draftValue)
     }
 
-    private func send(_ goal: String) {
-        writing = false
-        guard ai.isAvailable else {
-            // 沒有 AI：直接進自己填，剛打的那句帶過去（第 2 項改法 2）
-            model.draft = goal
-            manual()
-            return
-        }
-        model.submitGoal(goal)
-    }
-
+    /// 挑了或打了一句。排隊：最小一步放進排隊就好了，不往下問
     private func pick(_ text: String) {
-        if model.step != .floor {
-            model.pick(text)
-        } else if queueOnly {
-            store.addQueue(TalkModel.clip(text, PlanInput.floorLimit))
-            store.show("排進去了。")
-            onDone()
+        if model.step == .floor, queueOnly {
+            queue(text)
         } else {
-            model.pickFloor(text)
+            model.pick(text)
         }
+    }
+
+    private func pickTemplate(_ t: HabitTemplate) {
+        if queueOnly {
+            queue(t.floor)
+        } else {
+            model.pickTemplate(t)
+        }
+    }
+
+    private func queue(_ floor: String) {
+        let v: String = TalkModel.clip(floor, HabitTemplates.floorLimit)
+        guard !v.isEmpty, !Wording.isNegative(v) else { return }
+        store.addQueue(v)
+        store.show("排進去了。")
+        onDone()
     }
 
     private func typeOwn() {
@@ -635,14 +483,13 @@ struct TalkView: View {
         focusSoon()
     }
 
-    /// 自己填：排隊留在這頁打最小一步；其他換成自己填那兩格，答過的、第 1 步打的字都帶過去
+    /// 自己填：排隊留在這頁打最小一步；其他換成自己填那兩格，答過的帶過去
     private func manual() {
         writing = false
         if queueOnly {
             model.ownFloor()
             focusSoon()
         } else {
-            model.leave()
             onManual?()
         }
     }
@@ -654,7 +501,6 @@ struct TalkView: View {
     }
 
     private func quit() {
-        model.cancel()
         onCancel()
     }
 
@@ -664,12 +510,11 @@ struct TalkView: View {
     }
 
     private func plant() {
-        guard let days = model.days, !model.floor.isEmpty, !model.trigger.isEmpty else { return }
+        guard !model.floor.isEmpty, !model.trigger.isEmpty else { return }
         Haptic.bloom()
-        // 先拿掉排隊那一句，再種（種下去畫面就換掉了）
-        store.removeQueue(model.goal)
-        store.plant(floor: model.floor, trigger: model.trigger, estimatedDays: days,
-                    rival: model.rival, block: model.block, reward: model.reward, name: model.goal)
+        // 排隊裡同一句會在 Store.plant 拿掉。對手、擋開、犒賞、為了什麼（還有沒填的備案）由 HabitPresets 補上
+        store.plant(floor: model.floor, trigger: model.trigger, estimatedDays: model.days,
+                    name: model.name, backup: model.backup)
         onDone()
     }
 
@@ -677,14 +522,7 @@ struct TalkView: View {
 
     /// 換了一頁就變，旁白移到新的大字
     private var screen: String {
-        let kind: String
-        switch model.phase {
-        case .ready: kind = "ready"
-        case .waiting: kind = "waiting"
-        case .failed: kind = "failed"
-        case .unfit: kind = "unfit"
-        }
-        return "\(model.step.rawValue)|\(kind)|\(model.offTopicCount)|\(model.needsConsent)|\(model.offer.options.first ?? "")"
+        "\(model.step.rawValue)|\(model.typing)|\(model.category?.rawValue ?? "")"
     }
 
     private func moveReading() {

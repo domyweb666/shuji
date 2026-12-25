@@ -320,9 +320,10 @@ struct TodayStage: View {
     /// 今天是回來的那一節：頭上開一朵花
     private var back: Bool { doneToday && !chewing && store.state.isReturn(t) }
 
-    /// 成體頭上有沒有配件（小芽、旗子、鉛筆）
+    /// 頭上有沒有東西高出去：成體的配件（小芽、旗子、鉛筆），或戴著帽子、頭上的小東西（完整版的穿戴）
     private func hasTop(_ look: SlimeLook) -> Bool {
-        look.stage == .adult && look.traits.contains(where: { $0.gene == .place })
+        if look.topped(full: Purchases.shared.can(.outfit)) { return true }
+        return look.stage == .adult && look.traits.contains(where: { $0.gene == .place })
     }
 
     /// 牠頭頂上還有東西高出去多少（位子寬的倍數）：配件、頂著的葉子、回來那朵花
@@ -638,8 +639,14 @@ struct TodayStage: View {
             .accessibilityLabel(doneToday && store.state.isReturn(t) ? "接回來了，\(text)" : text)
     }
 
+    /// 今天這一顆是健康 App 記的（走路或睡覺達標）
+    private var fedByHealth: Bool {
+        guard let id = store.state.habit?.id else { return false }
+        return store.state.healthFed(id, on: t)
+    }
+
     private var doneText: String {
-        guard let trip else { return "今天做了" }
+        guard let trip else { return fedByHealth ? "牠自己吃了" : "今天做了" }
         if trip.start == t { return "牠出發了" }
         return picking ? "今天做了" : "便當寄出去了"
     }

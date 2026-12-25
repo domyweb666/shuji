@@ -14,8 +14,6 @@ struct SettingsView: View {
     @State private var restoring = false
     @AppStorage(Appearance.storageKey) private var appearanceCode = Appearance.system.rawValue
     @AppStorage(VeggieHaptics.storageKey) private var hapticsOn = true
-    @AppStorage("shuji.ai.devToken") private var devToken = ""
-    @AppStorage("shuji.ai.baseURL") private var aiBaseURL = ""
     /// 多米回了幾則還沒讀，所有回報加起來（App 回到前景時問官網、清單頁撈到時加總，SupportChatUnread 存的）
     @AppStorage(SupportChatSetup.unreadKey) private var supportUnread = 0
     private let purchases = Purchases.shared
@@ -38,6 +36,8 @@ struct SettingsView: View {
                 store.route.append(.achievements)
             }
             habitSection
+            // 完整版 F 包：顯示連續天數、看這一季、以前的回顧（RecordExtras.swift）
+            FullExtrasSection()
             generalSection
             dataSection
             supportSection
@@ -333,24 +333,7 @@ struct SettingsView: View {
             RowSep()
             DomyToggleRow(label: "假裝買了完整版",
                           isOn: Binding(get: { purchases.debugFull }, set: { purchases.debugFull = $0 }))
-            RowSep()
-            debugField("AI 伺服器網址（空白用 Info.plist 的）", text: $aiBaseURL)
-            RowSep()
-            debugField("開發用通行碼（模擬器沒有 App Attest，至少 32 字）", text: $devToken)
         }
-    }
-
-    private func debugField(_ label: String, text: Binding<String>) -> some View {
-        VStack(alignment: .leading, spacing: Sp.s1) {
-            Eyebrow(label)
-            TextField("", text: text)
-                .autocorrectionDisabled()
-                .textInputAutocapitalization(.never)
-                .font(.system(Ty.footnote.textStyle, design: .monospaced))
-                .foregroundStyle(Theme.fg)
-        }
-        .padding(.horizontal, Sp.s4)
-        .padding(.vertical, Sp.s3)
     }
     #endif
 }

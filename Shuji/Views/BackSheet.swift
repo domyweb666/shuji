@@ -3,10 +3,9 @@ import SwiftUI
 /// 回來卡（03 第 3 項 A 版）：今天記好、牠吃完那一段播完才問，每次打開最多一張。
 /// 只有昨天：先問有沒有做（〔沒做〕左、〔有做〕右）。兩天以上：那幾天是？
 /// 收掉就當作不說，同一段不再問。卡照內容高，標題 title2 置中。
-/// 說了理由、還沒想過不順的時候怎麼辦，就接著問要不要幫忙想（QC-0011）；
-/// 按「幫我想」同一張卡換成不順的時候的內容，不疊卡。
+/// 原本說了理由會接著問「下次怎麼辦」、交給 AI 想（QC-0011），2026-12-25 拿掉 AI 之後選完理由就收。
 /// 卡上不寫「你回來了」：今天頁已經看得到記好了，不再多一句。
-/// 問理由、問下次怎麼辦那兩段，卡上畫現在養的那一隻（2026-12-23 介面重新規劃，原本是有臉的地瓜 TalkPotato）。
+/// 問理由那一段，卡上畫現在養的那一隻（2026-12-23 介面重新規劃，原本是有臉的地瓜 TalkPotato）。
 struct BackSheet: View {
     @Environment(Store.self) private var store
     @Environment(\.dismiss) private var dismiss
@@ -14,9 +13,6 @@ struct BackSheet: View {
     @State private var gap: PendingGap
     @State private var asking: Bool
     @State private var answered = false
-    /// 剛選的理由，接著問下次怎麼辦
-    @State private var reason: String? = nil
-    @State private var thinking = false
 
     /// 卡上那一隻最寬、最高多少
     private static let slimeWidth: CGFloat = 108 // domy-ignore: 插畫尺寸
@@ -29,22 +25,15 @@ struct BackSheet: View {
 
     var body: some View {
         Group {
-            if thinking {
-                // 同一張卡換內容（ObstacleSheet 自己帶外框）
-                ObstacleSheet(interruption: reason ?? "")
-            } else {
-                SheetFrame(fit: true) {
-                    VStack(spacing: Sp.s6) {
-                        if let reason {
-                            nextTime(reason)
-                        } else if asking {
-                            question
-                        } else {
-                            reasons
-                        }
+            SheetFrame(fit: true) {
+                VStack(spacing: Sp.s6) {
+                    if asking {
+                        question
+                    } else {
+                        reasons
                     }
-                    .frame(maxWidth: .infinity)
                 }
+                .frame(maxWidth: .infinity)
             }
         }
         .onDisappear {
@@ -75,23 +64,8 @@ struct BackSheet: View {
             answered = true
             Haptic.select()
             store.closeGap(gap, reason: picked)
-            if !picked.isEmpty, AIClient.shared.isAvailable, store.shouldOfferBackup {
-                store.markBackupOffered()
-                withAnimation(Feel.transition) { reason = picked }
-            } else {
-                dismiss()
-            }
-        }
-    }
-
-    @ViewBuilder
-    private func nextTime(_ reason: String) -> some View {
-        slime
-        title("下次遇到「\(reason)」，怎麼辦？")
-            .fixedSize(horizontal: false, vertical: true)
-        HStack(spacing: Sp.s3) {
-            DomyButton("先不用", variant: .secondary) { dismiss() }
-            DomyButton("幫我想") { withAnimation(Feel.transition) { thinking = true } }
+            // 原本說了理由會接著問「下次怎麼辦」再交給 AI 想（2026-12-25 拿掉），現在選完就收
+            dismiss()
         }
     }
 
@@ -140,9 +114,7 @@ struct StuckSheet: View {
                 RowSep()
                 RowButton(text: "旁邊有更近的東西搶走了") { pick(.tips) }
             }
-            if AIClient.shared.isAvailable {
-                DomyButton("回答三題，幫我找哪裡要改", variant: .plain, size: .compact, fullWidth: true) { pick(.diagnose) }
-            }
+            DomyButton("回答三題，幫我找哪裡要改", variant: .plain, size: .compact, fullWidth: true) { pick(.diagnose) }
         }
     }
 }

@@ -70,6 +70,21 @@ jobs:
           echo "id=${PICK%%|*}" >> "$GITHUB_OUTPUT"
           echo "用 $PICK"
 
+      # 手錶 app 是主 app 的相依 target，它編不過下面的測試也會跟著紅。
+      # 先單獨編一次，紅在這一步就知道是 ShujiWatch/ 或 WatchShared/ 的問題
+      - name: 只編手錶 app（手錶模擬器、不簽章）
+        run: |
+          set -o pipefail
+          mkdir -p build/shots
+          xcodebuild build \
+            -project Shuji.xcodeproj \
+            -scheme ShujiWatch \
+            -configuration Debug \
+            -destination "generic/platform=watchOS Simulator" \
+            -derivedDataPath build/watch \
+            CODE_SIGNING_ALLOWED=NO \
+            | tee build/xcodebuild-watch.log | tail -n 80
+
       - name: 建置並跑單元測試
         run: |
           set -o pipefail
@@ -86,7 +101,45 @@ jobs:
       - name: 失敗時列出編譯錯誤與失敗的測試（完整 log 只留最後 200 行看不到位置）
         if: failure()
         run: |
-          grep -E ": error:|error: |failed \(|XCTAssert" build/xcodebuild-test.log | sort -u | head -150 || true
+          cat build/xcodebuild-watch.log build/xcodebuild-test.log 2>/dev/null \
+            | grep -E ": error:|error: |failed \(|XCTAssert" | sort -u | head -150 || true
+
+      # 雲端的手錶模擬器沒有配對的手機，用 Debug 才有的啟動參數 -watchSample 給假狀態（ShujiWatch/WatchModel.swift）。
+      # 這一步只是拍照給人看，壞了不擋後面
+      - name: 手錶模擬器截圖（沒買、可以按、做完）
+        continue-on-error: true
+        timeout-minutes: 15
+        run: |
+          set -euo pipefail
+          WATCH=$(xcrun simctl list devices available -j | python3 -c '
+          import json, re, sys
+          data = json.load(sys.stdin)["devices"]
+          best = None
+          for runtime, devs in data.items():
+              m = re.search(r"watchOS-(\d+)-(\d+)", runtime)
+              if not m:
+                  continue
+              ver = tuple(int(x) for x in m.groups())
+              for d in devs:
+                  if d.get("isAvailable", True) and d["name"].startswith("Apple Watch"):
+                      key = (ver, d["name"])
+                      if best is None or key > best[0]:
+                          best = (key, d["udid"], d["name"], runtime)
+          if best is None:
+              sys.exit("找不到任何 Apple Watch 模擬器")
+          print(best[1] + "|" + best[2] + "|" + best[3])')
+          echo "用 $WATCH"
+          UDID="${WATCH%%|*}"
+          xcrun simctl boot "$UDID"
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl install "$UDID" build/watch/Build/Products/Debug-watchsimulator/ShujiWatch.app
+          for KIND in locked open done; do
+            xcrun simctl terminate "$UDID" org.domyweb.shuji.watchkitapp || true
+            xcrun simctl launch "$UDID" org.domyweb.shuji.watchkitapp -watchSample "$KIND"
+            sleep 8
+            xcrun simctl io "$UDID" screenshot "build/shots/watch-$KIND.png"
+          done
+          xcrun simctl shutdown "$UDID" || true
 
       - name: 上傳改版截圖
         if: always()

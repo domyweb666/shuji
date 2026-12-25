@@ -2,7 +2,8 @@ import Accessibility
 import SwiftUI
 
 // 週報：一排七滴果凍（介面重新規劃 2026-12-23，docs/介面重新規劃-規格.md 第三節 6）。
-// 原本是七個小盤子（2026-12-22），再之前是 WeekVineView 的那條藤；資料、那一句話、改法卡、預估都跟原本一樣，
+// 原本是七個小盤子（2026-12-22），再之前是 WeekVineView 的那條藤；資料、預估都跟原本一樣。
+// 2026-12-25 拿掉 AI：那一句改成手機自己算（Core/WeekRecap.swift），AI 給的改法卡跟著拿掉。
 // 只換上面那排圖和底色（整頁牆色，卡是紙）。
 // 檔名與型別名（WeekPotatoes、WeekPlate…）先留著沒改。舊的那條藤（WeekVineView.swift）收尾時刪掉了。
 
@@ -24,26 +25,17 @@ enum WeekPlates {
     }
 }
 
-/// 週報整頁：上面一排七滴果凍，下面是那一句、說話的牠、改法、預估。底是牆色，一塊一塊隔 24。
+/// 週報整頁：上面一排七滴果凍，下面是那一句、說話的牠、預估。底是牆色，一塊一塊隔 24。
 /// 整頁打開由外面加 `.fullSheet()`（四問與週報同一張卡；紀錄頁的週報列也是）。
 struct WeekPotatoesView: View {
     var report: WeekReport
     var close: () -> Void
-    /// 測試用的假回覆；正式版永遠是 nil
-    var fake: WeekReviewOutput? = nil
-    /// 從紀錄頁的週報列打開：只能看。AI 那句沒存，只放程式寫的那一句，不出改法
+    /// 從紀錄頁的週報列打開：只能看。2026-12-25 拿掉 AI 之後兩邊看到的一樣（那一句都是手機自己算的），參數留著
     var readOnly = false
 
     @Environment(Store.self) private var store
     /// 牠說的那一句；nil 是還沒算
     @State private var finding: String? = nil
-    @State private var change: WeekChange? = nil
-    @State private var changed = false
-    @State private var needsConsent = false
-    /// 同意送出去之後加一，再問一次
-    @State private var round = 0
-    /// AI 那句已經換上了
-    @State private var replaced = false
 
     /// 說話的那一隻最寬、最高多少
     private static let slimeWidth: CGFloat = 96 // domy-ignore: 插畫尺寸
@@ -78,10 +70,7 @@ struct WeekPotatoesView: View {
         // 整頁牆色（原本上半是天、下半是土色漸層）
         .wallPage()
         .tint(Theme.accent)
-        .task(id: round) { await load() }
-        .sheet(isPresented: $needsConsent) {
-            AIConsentSheet(agree: agree, decline: { needsConsent = false })
-        }
+        .task { load() }
     }
 
     // MARK: 最上面：幾天、第幾週、關掉
@@ -121,7 +110,7 @@ struct WeekPotatoesView: View {
         .accessibilityIdentifier("week-vine")
     }
 
-    // MARK: 那一句、牠、改法、預估
+    // MARK: 那一句、牠、預估
 
     /// 那一句全寬，說話的牠小小一隻站在下面
     private var talk: some View {
@@ -165,40 +154,12 @@ struct WeekPotatoesView: View {
         .accessibilityIdentifier("week-finding")
     }
 
-    /// 有句子才有按鈕；只能看的週不出改法
+    /// 有句子才有按鈕
     @ViewBuilder
     private var answer: some View {
         if finding != nil {
-            if let change, !readOnly {
-                changeCard(change)
-            } else {
-                DomyButton("好", variant: .secondary) { close() }
-            }
+            DomyButton("好", variant: .secondary) { close() }
         }
-    }
-
-    private func changeCard(_ c: WeekChange) -> some View {
-        VStack(alignment: .leading, spacing: Sp.s3) {
-            VStack(alignment: .leading, spacing: Sp.s2) {
-                Text(changed ? "改好了" : c.label)
-                    .domyType(Ty.subheadline)
-                    .foregroundStyle(Theme.sub)
-                Text(c.text)
-                    .domyType(Ty.title1)
-                    .foregroundStyle(Theme.ink)
-            }
-            .fixedSize(horizontal: false, vertical: true)
-            .accessibilityElement(children: .combine)
-            if changed {
-                DomyButton("好", variant: .secondary) { close() }
-            } else {
-                VStack(spacing: Sp.s2) {
-                    DomyButton("就這樣改") { apply(c) }
-                    DomyButton("先不改", variant: .plain, fullWidth: true) { keep() }
-                }
-            }
-        }
-        .paperCard()
     }
 
     /// 做了幾天、大概哪天養成，加一條進度。一張紙卡（原本是白字壓在土上）
@@ -233,68 +194,16 @@ struct WeekPotatoesView: View {
 
     // MARK: 動作
 
-    /// 先放程式寫的那一句，AI 回來再換；卡關掉了（task 取消）就不換
-    private func load() async {
-        guard let input = store.state.weekReviewInput(end: report.end, today: store.today) else {
+    /// 那一句手機自己算（WeekRecap）：這週做了幾天、沒做的日子集中在星期幾、跟上週比。不連網
+    private func load() {
+        guard let input = store.state.weekRecapInput(end: report.end, today: store.today) else {
             close()
             return
         }
-        if finding == nil { settle(WeekWords.fallback(input)) }
-        guard !readOnly, !replaced else { return }
-        if let fake {
-            try? await Task.sleep(for: .seconds(1))
-            if !Task.isCancelled { replace(fake) }
-            return
-        }
-        guard AIClient.shared.isAvailable else { return }
-        guard AIClient.shared.hasConsented else {
-            needsConsent = true
-            return
-        }
-        let out = await WeekReviewAI.ask(input, habitId: store.state.habit?.id)
-        if !Task.isCancelled, let out { replace(out) }
-    }
-
-    /// 程式寫的那一句（沒有改法）
-    private func settle(_ text: String) {
-        withAnimation(Feel.transition) {
-            change = nil
-            finding = text
-        }
+        guard finding == nil else { return }
+        let text: String = WeekRecap.text(input)
+        withAnimation(Feel.transition) { finding = text }
         AccessibilityNotification.Announcement(text).post()
-    }
-
-    /// AI 回來了：換句子，有改法就出改法卡
-    private func replace(_ out: WeekReviewOutput) {
-        let text = WeekWords.sentence(out.finding)
-        let same = text == finding
-        replaced = true
-        withAnimation(Feel.transition) {
-            change = store.state.habit.flatMap { WeekChange(out.change, habit: $0) }
-            finding = text
-        }
-        if !same { AccessibilityNotification.Announcement(text).post() }
-    }
-
-    private func agree() {
-        AIClient.shared.hasConsented = true
-        needsConsent = false
-        round += 1
-    }
-
-    private func apply(_ c: WeekChange) {
-        Haptic.select()
-        store.updateHabit(via: .week) { c.field.apply(c.text, to: &$0) }
-        withAnimation(Feel.change) { changed = true }
-    }
-
-    /// 沒別的要看就關掉；試兩週的結果還在下面就留著
-    private func keep() {
-        if case .trialResult? = report.observation {
-            withAnimation(Feel.change) { change = nil }
-        } else {
-            close()
-        }
     }
 }
 

@@ -275,7 +275,8 @@ final class Store {
     /// 種下去。一般是換掉現在這個（收進 pastHabits，放手測試、試兩週跟著停；紀錄都留著）；
     /// addingHabit 時現在這個放進 others 一起養，新的變成現在看的
     func plant(floor: String, trigger: String, estimatedDays: Int? = nil,
-               rival: String = "", block: String = "", reward: String = "", name: String = "") {
+               rival: String = "", block: String = "", reward: String = "", name: String = "",
+               backup: String = "") {
         let t = today
         let st = stamp()
         let alongside = addingHabit && canAddHabit
@@ -295,7 +296,10 @@ final class Store {
         if state.marks.last(where: { $0.kind.isReminder })?.kind == .remindOff { state.settings.check = true }
         state.justDug = nil
         vineGrow = false
-        var fresh = Habit(floor: floor, trigger: trigger, planted: t, id: makeID("hab"), plantedAt: st.at, tz: st.tz,
+        // backup：範本或對答裡選好的「不順的時候」。空的就照下面補預設
+        var fresh = Habit(floor: floor, trigger: trigger, planted: t,
+                          backup: backup.trimmingCharacters(in: .whitespacesAndNewlines),
+                          id: makeID("hab"), plantedAt: st.at, tz: st.tz,
                           estimatedDays: estimatedDays, rival: rival, block: block, reward: reward,
                           name: name.trimmingCharacters(in: .whitespacesAndNewlines))
         // 一開始就全部設定好：規劃時沒想到的欄位照這類習慣補上預設，我的習慣頁點一下就能換（多米 2026-12-10）
@@ -489,6 +493,25 @@ final class Store {
         save()
         let n = after.stats(today: t).nodes
         return GlanceCopy.t(isReturn ? .siriReturn : .siriDone, ["floor": h.floor, "n": "\(n)"])
+    }
+
+    /// 從外部來源記那天做了（小工具、手錶、健康 App 共用）。記成了回 true。
+    /// 那天已經有紀錄（做了或跳過）就不動，所以同一天重複叫只算一次；種下去之前、還沒到的日子、
+    /// 剛畢業的那隻、放手期間都不記。健康 App 記的那天被使用者復原過，就不再自動記回去。
+    /// habitId 可以是在養的任何一個，不會換掉今天頁在看的那個
+    @discardableResult
+    func recordExternal(habitId: String, day: DayKey, source: RecordSource) -> Bool {
+        let t = today
+        guard let h = state.growing.first(where: { $0.id == habitId }) else { return false }
+        guard day >= h.planted, day <= t else { return false }
+        let v = state.viewing(habitId)
+        guard v.justDug == nil, v.log(on: day) == nil else { return false }
+        guard !v.letgoRuns.contains(where: { HealthSync.covers($0, day) }) else { return false }
+        if source == .health, HealthSync.wasUndone(state.records, habit: habitId, day: day) { return false }
+        addRecord(.done, day: day, source: source, habit: habitId)
+        if habitId == state.habit?.id, day == t { vineGrow = true }
+        save()
+        return true
     }
 
     // MARK: 開始四問、訊號

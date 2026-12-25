@@ -18,6 +18,10 @@
 	<string>掃電腦上的 QR code，連到你自己電腦的 Claude。按「連電腦的 Claude」時才用。</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>連到同一個 Wi-Fi 裡你自己的電腦，用那台電腦的 Claude 回答。</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>把年度回顧的圖片存進你的相簿。</string>
+	<key>NSHealthShareUsageDescription</key>
+	<string>讀你的走路步數和睡眠時間，達標的那天幫你記「今天做了」。資料只留在這支手機，不會傳出去。</string>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsLocalNetworking</key>

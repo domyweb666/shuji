@@ -355,9 +355,6 @@ struct TipsSheet: View {
                     .padding(.vertical, Sp.s3)
                 }
             }
-            if store.state.habit != nil && AIClient.shared.isAvailable {
-                RivalHelper().padding(.top, Sp.s2)
-            }
         }
     }
 }
@@ -525,6 +522,8 @@ struct PotatoSheet: View {
     /// 住了多久、或「等著重新養」。大家頁架子上那幾隻才有
     var stay: String? = nil
     @Environment(Store.self) private var store
+    /// 換裝的卡疊在這張上面（畢業了照樣能換）
+    @State private var dressing: Bool = false
 
     private static let slimeWidth: CGFloat = 120 // domy-ignore: 插畫尺寸
     private static let slimeHeight: CGFloat = 108 // domy-ignore: 插畫尺寸
@@ -551,6 +550,12 @@ struct PotatoSheet: View {
                 RowLabel(text: "回來", value: "\(potato.ret) 次")
                 RowSep()
                 RowLabel(text: "養了", value: "\(potato.planted.short) – \(potato.dug.short)")
+            }
+            if let slime {
+                DomyButton("換裝", variant: .secondary) { dressing = true }
+                    .sheet(isPresented: $dressing) {
+                        OutfitSheet(habitID: slime.id, onDone: { dressing = false })
+                    }
             }
         }
     }

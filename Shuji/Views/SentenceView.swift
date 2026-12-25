@@ -17,6 +17,8 @@ struct SentenceView: View {
                 RowSep()
                 row(.floor)
             }
+            // 讓健康 App 幫我記（完整版第 6 項，HealthLinkRow.swift）
+            HabitHealthSection()
             DomySection(title: "卡住的時候") {
                 row(.backup)
                 RowSep()
@@ -101,7 +103,7 @@ struct HabitFieldRow: View {
 
 /// 一欄的選單：照這類習慣準備好的選項，現在用的那個打勾，點了就換好、關掉。
 /// 最底下一列「自己寫一句」才會出現輸入框（不顯眼，給真的想不到的時候）。
-/// 不順的時候多一列「再幫我想幾個」：有連上 AI 才有，不標 AI（多米：AI 放於無形）
+/// 不順的時候原本多一列「再幫我想幾個」（交給 AI），2026-12-25 拿掉
 struct HabitFieldPicker: View {
     var field: HabitPresets.Field
     @Environment(Store.self) private var store
@@ -109,9 +111,6 @@ struct HabitFieldPicker: View {
     @State private var writing = false
     @State private var text = ""
     @State private var warning: String? = nil
-    @State private var thinking = false
-    /// 打開「再幫我想幾個」前的不順的時候：想完有換就把選單也關掉
-    @State private var backupBefore = ""
     @FocusState private var typing: Bool
 
     private var habit: Habit? { store.state.habit }
@@ -154,19 +153,7 @@ struct HabitFieldPicker: View {
                         typing = true
                     }
                 }
-                if field == .backup && AIClient.shared.isAvailable {
-                    RowSep()
-                    RowButton(text: "再幫我想幾個", chevron: false) {
-                        backupBefore = current
-                        thinking = true
-                    }
-                }
             }
-        }
-        .sheet(isPresented: $thinking) { ObstacleSheet() }
-        .onChange(of: thinking) { _, open in
-            // 想完挑了放進去：這張選單也跟著關
-            if !open, current != backupBefore { dismiss() }
         }
     }
 

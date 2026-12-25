@@ -9,6 +9,7 @@
 /* Begin PBXBuildFile section */
 		5A00000000000000000000EA /* ShujiWidgetExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 5A00000000000000000000E1 /* ShujiWidgetExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		5A00000000000000000000F2 /* VeggieKit in Frameworks */ = {isa = PBXBuildFile; productRef = 5A00000000000000000000F1 /* VeggieKit */; };
+		5A000000000000000000010C /* ShujiWatch.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = 5A0000000000000000000101 /* ShujiWatch.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -26,6 +27,13 @@
 			remoteGlobalIDString = 5A00000000000000000000E0;
 			remoteInfo = ShujiWidgetExtension;
 		};
+		5A000000000000000000010E /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 5A00000000000000000000A0 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 5A0000000000000000000100;
+			remoteInfo = ShujiWatch;
+		};
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXCopyFilesBuildPhase section */
@@ -40,12 +48,24 @@
 			name = "Embed Foundation Extensions";
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		5A000000000000000000010B /* Embed Watch Content */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "$(CONTENTS_FOLDER_PATH)/Watch";
+			dstSubfolderSpec = 16;
+			files = (
+				5A000000000000000000010C /* ShujiWatch.app in Embed Watch Content */,
+			);
+			name = "Embed Watch Content";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		5A00000000000000000000B1 /* Shuji.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Shuji.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		5A00000000000000000000C1 /* ShujiTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = ShujiTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		5A00000000000000000000E1 /* ShujiWidgetExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = ShujiWidgetExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		5A0000000000000000000101 /* ShujiWatch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = ShujiWatch.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -65,6 +85,13 @@
 				ShujiWidget.entitlements,
 			);
 			target = 5A00000000000000000000E0 /* ShujiWidgetExtension */;
+		};
+		5A0000000000000000000109 /* Exceptions for "ShujiWatch" folder in "ShujiWatch" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = 5A0000000000000000000100 /* ShujiWatch */;
 		};
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
@@ -111,6 +138,27 @@
 			path = ShujiWidget;
 			sourceTree = "<group>";
 		};
+		5A0000000000000000000108 /* ShujiWatch */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				5A0000000000000000000109 /* Exceptions for "ShujiWatch" folder in "ShujiWatch" target */,
+			);
+			explicitFileTypes = {
+			};
+			explicitFolders = (
+			);
+			path = ShujiWatch;
+			sourceTree = "<group>";
+		};
+		5A000000000000000000010A /* WatchShared */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			explicitFileTypes = {
+			};
+			explicitFolders = (
+			);
+			path = WatchShared;
+			sourceTree = "<group>";
+		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -136,6 +184,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		5A0000000000000000000103 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -145,6 +200,8 @@
 				5A00000000000000000000A3 /* Shuji */,
 				5A00000000000000000000A6 /* Shared */,
 				5A00000000000000000000A7 /* ShujiWidget */,
+				5A000000000000000000010A /* WatchShared */,
+				5A0000000000000000000108 /* ShujiWatch */,
 				5A00000000000000000000A4 /* ShujiTests */,
 				5A00000000000000000000A2 /* Products */,
 			);
@@ -156,6 +213,7 @@
 				5A00000000000000000000B1 /* Shuji.app */,
 				5A00000000000000000000C1 /* ShujiTests.xctest */,
 				5A00000000000000000000E1 /* ShujiWidgetExtension.appex */,
+				5A0000000000000000000101 /* ShujiWatch.app */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -171,15 +229,18 @@
 				5A00000000000000000000B3 /* Frameworks */,
 				5A00000000000000000000B4 /* Resources */,
 				5A00000000000000000000E9 /* Embed Foundation Extensions */,
+				5A000000000000000000010B /* Embed Watch Content */,
 			);
 			buildRules = (
 			);
 			dependencies = (
 				5A00000000000000000000EB /* PBXTargetDependency */,
+				5A000000000000000000010D /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				5A00000000000000000000A3 /* Shuji */,
 				5A00000000000000000000A6 /* Shared */,
+				5A000000000000000000010A /* WatchShared */,
 			);
 			name = Shuji;
 			packageProductDependencies = (
@@ -235,6 +296,29 @@
 			productReference = 5A00000000000000000000E1 /* ShujiWidgetExtension.appex */;
 			productType = "com.apple.product-type.app-extension";
 		};
+		5A0000000000000000000100 /* ShujiWatch */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 5A0000000000000000000105 /* Build configuration list for PBXNativeTarget "ShujiWatch" */;
+			buildPhases = (
+				5A0000000000000000000102 /* Sources */,
+				5A0000000000000000000103 /* Frameworks */,
+				5A0000000000000000000104 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				5A0000000000000000000108 /* ShujiWatch */,
+				5A000000000000000000010A /* WatchShared */,
+			);
+			name = ShujiWatch;
+			packageProductDependencies = (
+			);
+			productName = ShujiWatch;
+			productReference = 5A0000000000000000000101 /* ShujiWatch.app */;
+			productType = "com.apple.product-type.application";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -253,6 +337,9 @@
 						TestTargetID = 5A00000000000000000000B0;
 					};
 					5A00000000000000000000E0 = {
+						CreatedOnToolsVersion = 16.0;
+					};
+					5A0000000000000000000100 = {
 						CreatedOnToolsVersion = 16.0;
 					};
 				};
@@ -278,6 +365,7 @@
 				5A00000000000000000000B0 /* Shuji */,
 				5A00000000000000000000C0 /* ShujiTests */,
 				5A00000000000000000000E0 /* ShujiWidgetExtension */,
+				5A0000000000000000000100 /* ShujiWatch */,
 			);
 		};
 /* End PBXProject section */
@@ -298,6 +386,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		5A00000000000000000000E4 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		5A0000000000000000000104 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -328,6 +423,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		5A0000000000000000000102 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -340,6 +442,11 @@
 			isa = PBXTargetDependency;
 			target = 5A00000000000000000000E0 /* ShujiWidgetExtension */;
 			targetProxy = 5A00000000000000000000EC /* PBXContainerItemProxy */;
+		};
+		5A000000000000000000010D /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 5A0000000000000000000100 /* ShujiWatch */;
+			targetProxy = 5A000000000000000000010E /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -378,6 +485,7 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_TESTABILITY = YES;
@@ -398,6 +506,7 @@
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MARKETING_VERSION = 1.0;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
@@ -441,6 +550,7 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				ENABLE_NS_ASSERTIONS = NO;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
@@ -455,6 +565,7 @@
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MARKETING_VERSION = 1.0;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				SDKROOT = iphoneos;
@@ -470,7 +581,6 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = Shuji/Shuji.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = "";
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -486,7 +596,6 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = org.domyweb.shuji;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
@@ -506,7 +615,6 @@
 				CODE_SIGN_ENTITLEMENTS = Shuji/Shuji.entitlements;
 				"CODE_SIGN_IDENTITY[sdk=iphoneos*]" = "Apple Distribution";
 				CODE_SIGN_STYLE = Manual;
-				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = "";
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -522,7 +630,6 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = org.domyweb.shuji;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				"PROVISIONING_PROFILE_SPECIFIER[sdk=iphoneos*]" = "Shuji CI App Store";
@@ -540,11 +647,9 @@
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = "";
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = org.domyweb.shuji.tests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
@@ -561,11 +666,9 @@
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = "";
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = org.domyweb.shuji.tests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
@@ -582,7 +685,6 @@
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = ShujiWidget/ShujiWidget.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = "";
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = ShujiWidget/Info.plist;
@@ -594,7 +696,6 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = org.domyweb.shuji.widget;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
@@ -613,7 +714,6 @@
 				CODE_SIGN_ENTITLEMENTS = ShujiWidget/ShujiWidget.entitlements;
 				"CODE_SIGN_IDENTITY[sdk=iphoneos*]" = "Apple Distribution";
 				CODE_SIGN_STYLE = Manual;
-				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = "";
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = ShujiWidget/Info.plist;
@@ -625,7 +725,6 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = org.domyweb.shuji.widget;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				"PROVISIONING_PROFILE_SPECIFIER[sdk=iphoneos*]" = "Shuji Widget CI App Store";
@@ -636,6 +735,64 @@
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		5A0000000000000000000106 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = ShujiWatch/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "習慣史萊姆";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = org.domyweb.shuji.watchkitapp;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "watchos watchsimulator";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 10.0;
+			};
+			name = Debug;
+		};
+		5A0000000000000000000107 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				"CODE_SIGN_IDENTITY[sdk=watchos*]" = "Apple Distribution";
+				CODE_SIGN_STYLE = Manual;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = ShujiWatch/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "習慣史萊姆";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = org.domyweb.shuji.watchkitapp;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				"PROVISIONING_PROFILE_SPECIFIER[sdk=watchos*]" = "Shuji Watch CI App Store";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "watchos watchsimulator";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 10.0;
 			};
 			name = Release;
 		};
@@ -674,6 +831,15 @@
 			buildConfigurations = (
 				5A00000000000000000000E6 /* Debug */,
 				5A00000000000000000000E7 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		5A0000000000000000000105 /* Build configuration list for PBXNativeTarget "ShujiWatch" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				5A0000000000000000000106 /* Debug */,
+				5A0000000000000000000107 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

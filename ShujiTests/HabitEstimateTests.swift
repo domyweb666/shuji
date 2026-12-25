@@ -106,103 +106,7 @@ final class PlanOutputTests: XCTestCase {
     }
 }
 
-@MainActor
-final class TalkModelTests: XCTestCase {
-    func testOptionsThenMoreKeepsWhatWasSeen() {
-        let m = TalkModel()
-        m.arrived(PlanOutput(type: "options", lead: "a", options: ["一", "二", " 二 ", "三", "四"]), at: .floor)
-        XCTAssertEqual(m.step, .floor)
-        XCTAssertEqual(m.floorOffer.options, ["一", "二", "三"])
-        m.arrived(PlanOutput(type: "options", lead: "b", options: ["五", "六", "七"]), at: .floor)
-        XCTAssertEqual(m.floorOffer.options, ["五", "六", "七"])
-        XCTAssertEqual(m.floorOffer.seen, ["一", "二", "三", "五", "六", "七"])
-    }
-
-    func testEstimateFillsDaysByTable() {
-        let m = TalkModel()
-        m.arrived(PlanOutput(type: "estimate", difficulty: .hard), at: .plan)
-        XCTAssertEqual(m.days, HabitDifficulty.hard.days)
-        XCTAssertEqual(m.step, .plan)
-        XCTAssertTrue(m.back())
-        XCTAssertEqual(m.step, .reward)
-    }
-
-    /// 對手、擋對手、犒賞：三選一照常收；回上一步照走過的路回去
-    func testRivalBlockRewardSteps() {
-        let m = TalkModel()
-        m.arrived(PlanOutput(type: "options", options: ["滑手機", "躺沙發", "開電視"]), at: .rival)
-        XCTAssertEqual(m.step, .rival)
-        XCTAssertTrue(m.step.skippable)
-        XCTAssertEqual(m.offer.options, ["滑手機", "躺沙發", "開電視"])
-        m.arrived(PlanOutput(type: "options", options: ["手機放客廳", "前一晚擺好", "登出"]), at: .block)
-        m.arrived(PlanOutput(type: "options", options: ["泡茶", "聽歌", "看窗外"]), at: .reward)
-        XCTAssertEqual(m.offer.options, ["泡茶", "聽歌", "看窗外"])
-        XCTAssertTrue(m.back())
-        XCTAssertEqual(m.step, .rival, "沒選對手，擋對手沒問過，直接回對手")
-        XCTAssertFalse(TalkModel.Step.trigger.skippable)
-        XCTAssertFalse(TalkModel.Step.plan.picks)
-        XCTAssertEqual(TalkModel.Step.reward.next, .plan)
-    }
-
-    /// 每一步只送用得到的：對手不帶 rival，擋對手、犒賞才帶
-    func testInputCarriesOnlyWhatTheStepNeeds() {
-        let i = { (t: TalkModel.Step) in
-            TalkModel.input(for: t, goal: "練吉他", floor: "拿起吉他", trigger: "下班進家門", rival: "滑手機", seen: ["甲"])
-        }
-        XCTAssertEqual(i(.floor).floor, "")
-        XCTAssertEqual(i(.floor).trigger, "")
-        XCTAssertEqual(i(.trigger).trigger, "")
-        XCTAssertEqual(i(.rival).step, .rival)
-        XCTAssertEqual(i(.rival).trigger, "下班進家門")
-        XCTAssertEqual(i(.rival).rival, "")
-        XCTAssertEqual(i(.block).rival, "滑手機")
-        XCTAssertEqual(i(.reward).rival, "滑手機")
-        XCTAssertEqual(i(.reward).exclude, ["甲"])
-        XCTAssertEqual(i(.plan).step, .estimate)
-        XCTAssertEqual(i(.plan).exclude, [])
-    }
-
-    func testOffTopicTwiceHidesInputUntilAsked() {
-        let m = TalkModel()
-        XCTAssertTrue(m.showsInput)
-        m.arrived(PlanOutput(type: "off_topic", lead: "模型的字", options: ["不要顯示"]), at: .floor)
-        XCTAssertEqual(m.step, .goal)
-        XCTAssertNotNil(m.offTopic)
-        XCTAssertTrue(m.showsInput)
-        XCTAssertTrue(m.floorOffer.options.isEmpty, "離題時模型的字全部丟掉")
-        m.arrived(PlanOutput(type: "off_topic"), at: .floor)
-        XCTAssertFalse(m.showsInput)
-        m.typeOwn()
-        XCTAssertTrue(m.showsInput)
-        m.arrived(PlanOutput(type: "options", options: ["一"]), at: .floor)
-        XCTAssertEqual(m.offTopicCount, 0, "連續的才算")
-    }
-
-    func testBackGoesToGoalAndStopsThere() {
-        let m = TalkModel()
-        m.arrived(PlanOutput(type: "options", options: ["一", "二", "三"]), at: .floor)
-        m.typeOwn()
-        XCTAssertTrue(m.back(), "先收起輸入框")
-        XCTAssertEqual(m.step, .floor)
-        XCTAssertTrue(m.back())
-        XCTAssertEqual(m.step, .goal)
-        XCTAssertFalse(m.back())
-    }
-
-    func testNegativeFloorCannotBeSent() {
-        let m = TalkModel()
-        m.ownFloor()
-        m.draft = "不滑手機"
-        XCTAssertFalse(m.canSend)
-        m.draft = "把手機放到客廳"
-        XCTAssertTrue(m.canSend)
-    }
-
-    func testClipCountsLikeTheServer() {
-        XCTAssertEqual(TalkModel.clip("  讀書 ", 60), "讀書")
-        XCTAssertLessThanOrEqual(TalkModel.clip(String(repeating: "🍠", count: 60), 60).utf16.count, 60)
-    }
-}
+// TalkModelTests（AI 一步一步回覆的那一版）2026-12-25 跟著 AI 一起拿掉；寫死版的對答測試在 TalkFlowTests.swift。
 
 @MainActor
 final class ReplanTests: XCTestCase {
@@ -337,19 +241,6 @@ final class ReplanTests: XCTestCase {
 
     func testDueLineHasTheYear() {
         XCTAssertTrue(TalkModel.dueLine(today: DayKey("2026-11-26")!, days: 90).contains("2027 年 2 月 24 日"))
-    }
-
-    /// 進度一點一步（改版 1209 第 6 項）：第 1 題亮 1 個，種下去那頁全亮。細的在 TalkFlowTests
-    @MainActor
-    func testProgressCountsSteps() {
-        let m = TalkModel()
-        XCTAssertEqual(m.position, 1)
-        m.arrived(PlanOutput(type: "options", lead: "", options: ["坐到鋪墊上"]), at: .floor)
-        XCTAssertEqual(m.position, 2)
-        m.arrived(PlanOutput(type: "options", lead: "", options: ["洗完臉"]), at: .trigger)
-        XCTAssertEqual(m.position, 3)
-        m.arrived(PlanOutput(type: "estimate", difficulty: .hard), at: .plan)
-        XCTAssertEqual(m.position, m.total, "種下去那頁全亮")
     }
 
     func testReplanWhileJustDug() {

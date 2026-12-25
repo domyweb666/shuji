@@ -1,0 +1,15 @@
+Outfit-hat-knit	-22.0	-25.2	22.0	6.6
+Outfit-hat-beret	-21.8	-23.2	24.8	4.8
+Outfit-hat-party	-11.0	-25.3	11.0	2.0
+Outfit-hat-chef	-17.0	-24.7	17.0	3.9
+Outfit-head-bow	-14.1	-7.7	13.2	4.3
+Outfit-head-crown	-13.3	-12.0	11.3	4.1
+Outfit-head-cherry	-10.8	-18.8	13.0	3.9
+Outfit-head-star	-10.1	-15.6	9.1	4.7
+Outfit-face-glasses	-21.1	-8.9	21.1	8.9
+Outfit-face-glasses-light	-21.1	-8.9	21.1	8.9
+Outfit-face-shades	-20.9	-5.9	20.9	7.0
+Outfit-face-shades-light	-21.6	-6.4	21.6	7.7
+Outfit-face-bandage	4.3	-22.2	18.7	-12.8
+Outfit-face-mustache	-14.2	7.1	14.2	13.8
+Outfit-face-mustache-light	-14.2	7.1	14.2	13.8

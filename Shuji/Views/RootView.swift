@@ -186,7 +186,8 @@ struct RouteView: View {
         case .basket: FarmView()
         case .family: VeggieFamilyView(config: .shuji)
         case .skipReasons: SkipReasonsView().navigationTitle("跳過的理由")
-        case .ai: AIHubView()
+        // AI 那一頁（連電腦的 Claude）2026-12-25 拿掉，沒有地方再推 .ai。Route.ai 留著當保險，畫設定頁
+        case .ai: SettingsView().navigationTitle("設定")
         case .achievements: VeggieAchievementsView(book: store.achievements)
         // 苗圃那一頁（NurseryView）拿掉了（2026-12-23 收尾）：今天頁點牠是彈一張卡，沒有地方推 .nursery。
         // Route.nursery 留著當保險，畫大家頁（在養的那一隻也在上面）

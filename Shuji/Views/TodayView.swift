@@ -183,7 +183,7 @@ struct TodayView: View {
                     }
                 }
                 // 這兩週沒事做，快長好了：先想下一個
-                if store.state.queue.isEmpty, AIClient.shared.isAvailable {
+                if store.state.queue.isEmpty {
                     textLink("先想下一個要養什麼") { sheet = .next }
                 }
             } else if store.state.longAbsence(today: t) {
@@ -197,11 +197,8 @@ struct TodayView: View {
             } else {
                 Sentence(trigger: h.trigger, floor: floor)
                 if store.state.consecutiveMissed(today: t) >= 2 {
-                    if AIClient.shared.isAvailable {
-                        textLink("連著沒做，找找看哪裡卡住") { sheet = .diagnose }
-                    } else {
-                        textLink("卡住的話，看看時機對不對，或最小一步太大") { goSentence(nil) }
-                    }
+                    // 三問寫死在 app 裡，不用連網，誰都能用
+                    textLink("連著沒做，找找看哪裡卡住") { sheet = .diagnose }
                     if !h.backup.isEmpty { note("不順的時候：\(h.backup)") }
                 }
             }

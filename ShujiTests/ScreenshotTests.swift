@@ -75,91 +75,12 @@ final class ScreenshotTests: XCTestCase {
         try shoot("Today-LetGo-Dark", store: s, dark: true) { RootView() }
     }
 
-    /// 首次設定第 1 步、沒有 AI：從沒種過就是整頁對答。排隊第一個會先填進輸入框，當成正在打的字。
-    /// 鍵盤在另一個視窗，拍不到
+    /// 首次設定第 1 步：從沒養過就是整頁對答，蛋自我介紹，木櫃上六個類別。
+    /// 對答其他幾步、範本沒買與買了、卡住時的三問在 NoAIScreenshotTests.swift（2026-12-25 拿掉 AI）
     func testTalk1() throws {
-        var st = AppState()
-        st.queue = ["每天寫一點東西"]
-        let s = try makeStore(st)
+        let s = try makeStore(AppState())
         try shoot("Talk-1", store: s) { RootView() }
         try shoot("Talk-1-Dark", store: s, dark: true) { RootView() }
-    }
-
-    /// 加一個習慣・第 4 步等 AI。
-    /// 測試機沒有 AI：前三步用 arrived 直接餵 AI 的回覆；第 4 步要真的「在等」，
-    /// 暫時把伺服器指到一個連不上的位址（連線會卡到逾時），拍完取消、設定還原。
-    func testTalkWait() throws {
-        let s = try makeStore(ShotData.state())
-        s.addingHabit = true
-        let m = TalkModel()
-        // 沒有 AI 時 submitGoal／choose 只會停在要問同意，下一行直接餵回覆
-        m.submitGoal("每天寫作")
-        m.arrived(PlanOutput(type: "options", lead: "最累那天也做得到的是？",
-                             options: ["打開檔案寫一句", "寫三行日記", "打開檔案看一眼"]), at: .floor)
-        m.choose("打開檔案寫一句", at: .floor)
-        m.arrived(PlanOutput(type: "options", lead: "每天一定會做的是？",
-                             options: ["咖啡端上桌", "刷完牙", "坐上捷運"]), at: .trigger)
-        #if DEBUG
-        let ai = AIClient.shared
-        let oldBase = ai.baseURLOverride
-        let oldToken = ai.devTokenSetting
-        // https：http 會被 ATS 當場擋下，就等不到了。10.255.255.1 不會回應，連線卡到逾時
-        ai.baseURLOverride = "https://10.255.255.1"
-        ai.devTokenSetting = "screenshot"
-        let consentKey = ai.destination?.consentKey
-        let oldConsent: Any? = consentKey.flatMap { UserDefaults.standard.object(forKey: $0) }
-        defer {
-            m.cancel()
-            ai.baseURLOverride = oldBase
-            ai.devTokenSetting = oldToken
-            if let consentKey {
-                if let oldConsent {
-                    UserDefaults.standard.set(oldConsent, forKey: consentKey)
-                } else {
-                    UserDefaults.standard.removeObject(forKey: consentKey)
-                }
-            }
-        }
-        ai.hasConsented = true
-        m.choose("咖啡端上桌", at: .trigger)
-        var waited = true
-        try shoot("Talk-Wait", store: s, prepare: { _ in waited = m.phase == .waiting }) {
-            ShotAddHabit(model: m)
-        }
-        if !waited || m.phase != .waiting {
-            // 連線馬上失敗（不是卡住）：畫面會是失敗那頁。改拍內建的等待示範（第 2 步），並留一行說明
-            try note("Talk-Wait：拍的時候不是在等 AI（phase=\(m.phase)），Talk-Wait.png 不能用；另拍 Talk-Wait-第2步.png（TalkModel.demo(6)）")
-            let demo = TalkModel.demo(6)
-            try shoot("Talk-Wait-第2步", store: s) { ShotAddHabit(model: demo) }
-            demo.cancel()
-        }
-        #else
-        throw XCTSkip("Talk-Wait 要 Debug 建置（用測試區的伺服器網址）")
-        #endif
-    }
-
-    /// 新手引導第 2 步到最後一頁（說話的是坐在窗台上的蛋，問題與選項在木櫃上；第 1 步是 Talk-1）。
-    /// 測試機沒有 AI，每一步用內建的示範回覆（TalkModel.demo）。蛋的顏色照答的字先派好。
-    /// 最後一頁要看得到那一句「做第一次，我就孵出來。」和按鈕「開始養」。
-    /// 有選項的一步（第 2 步）和最後一頁多拍深色
-    func testTalkEggSteps() throws {
-        #if DEBUG
-        let s = try makeStore(AppState())
-        let steps: [(name: String, demo: Int)] = [
-            (name: "Talk-2-Floor", demo: 2), (name: "Talk-3-Trigger", demo: 3), (name: "Talk-4-Rival", demo: 9),
-            (name: "Talk-5-Block", demo: 10), (name: "Talk-6-Reward", demo: 11), (name: "Talk-7-Plan", demo: 4),
-        ]
-        for step in steps {
-            let m: TalkModel = TalkModel.demo(step.demo)
-            try shoot(step.name, store: s) { ShotFirstTalk(model: m) }
-        }
-        let options: TalkModel = TalkModel.demo(2)
-        try shoot("Talk-2-Floor-Dark", store: s, dark: true) { ShotFirstTalk(model: options) }
-        let last: TalkModel = TalkModel.demo(4)
-        try shoot("Talk-7-Plan-Dark", store: s, dark: true) { ShotFirstTalk(model: last) }
-        #else
-        throw XCTSkip("新手引導每一步要 Debug 建置（TalkModel.demo）")
-        #endif
     }
 
     /// 跳過單（深色）：今天還沒記，按「跳過」打開的那張
@@ -228,18 +149,9 @@ final class ScreenshotTests: XCTestCase {
         }
     }
 
-    /// 四問答完那一張：AI 的句子換上來，下面多一張改法卡（用假的回覆）
-    func testWeekPotatoesChange() throws {
-        let s = try makeStore(ShotData.state(doneToday: true))
-        let reply = WeekReviewOutput(type: "ok", finding: "漏的都在週末。",
-                                     change: WeekReviewOutput.Change(field: "backup", label: "下週六日改成", text: "起床就坐上去"))
-        try shootWeek("Week-Potatoes-Change", store: s, end: DayKey(year: 2026, month: 11, day: 22), fake: reply)
-    }
-
     /// 週報整頁蓋在今天頁上。假紀錄的時區先換成這台模擬器的，回來那天才算得出來（跟 comeBack 同一個原因）。
     /// 七天各是什麼樣子記一行在 _notes.txt，看圖的時候對得上
-    private func shootWeek(_ name: String, store s: Store, end: DayKey, dark: Bool = false,
-                           fake: WeekReviewOutput? = nil) throws {
+    private func shootWeek(_ name: String, store s: Store, end: DayKey, dark: Bool = false) throws {
         s.state.records = s.state.records.map {
             DayRecord(id: $0.id, habit: $0.habit, kind: $0.kind, day: $0.day, at: $0.at,
                       tz: TimeZone.current.identifier, source: $0.source, reason: $0.reason)
@@ -248,11 +160,10 @@ final class ScreenshotTests: XCTestCase {
         let kinds: String = leaves.map { "\($0.day.weekName)\($0.kind)" }.joined(separator: " ")
         try note("\(name)：\(kinds)｜讀屏念「\(WeekPlates.spoken(leaves))」")
         let report: WeekReport = s.state.pastWeekReport(end: end, today: s.today)
-        let readOnly: Bool = fake == nil
         try shoot(name, store: s, dark: dark, settle: 3) {
             RootView()
                 .sheet(isPresented: .constant(true)) {
-                    WeekPotatoesView(report: report, close: {}, fake: fake, readOnly: readOnly)
+                    WeekPotatoesView(report: report, close: {}, readOnly: true)
                         .fullSheet()
                         .environment(s)
                 }
@@ -1313,29 +1224,6 @@ private struct ShotHomeViews: View {
     }
 }
 
-/// 首次設定那一頁（RootView 還沒養任何習慣時放的 OnboardingView），只是對答的 model 由測試給
-private struct ShotFirstTalk: View {
-    var model: TalkModel
-
-    var body: some View {
-        TalkView(model: model, firstTime: true, onCancel: {}, onManual: {}, onRestore: {}, onDone: {})
-            .background(Theme.canvas.ignoresSafeArea())
-            .tint(Theme.accent)
-    }
-}
-
-/// 今天頁切換選單「加一個習慣」整頁蓋上來的那一頁（AddHabitView 的外框），只是對答的 model 由測試給
-private struct ShotAddHabit: View {
-    var model: TalkModel
-
-    var body: some View {
-        TalkView(model: model, firstTime: false, onCancel: {}, onManual: {}, onRestore: {}, onDone: {})
-            .background(Theme.canvas.ignoresSafeArea())
-            .environment(\.domyBottomInset, Sp.s8)
-            .tint(Theme.accent)
-    }
-}
-
 /// 史萊姆總表：一列一隻，由左到右是蛋、幼體、少年、成體、畢業，特徵輪著放
 private struct ShotSlimeSheet: View {
     private static let times: [SlimeTrait] = [.morning, .day, .night]
@@ -1640,7 +1528,6 @@ extension ShotData {
 //   Week-Potatoes(-Dark)         週報七滴果凍：沒做、回來、做了、跳過
 //   Week-Potatoes-Now            這一週：做了、今天還沒做、還沒到
 //   Week-Potatoes-Mixed(-Dark)   四種都有的一週
-//   Week-Potatoes-Change         四問答完，多一張改法卡
 //   Sheet-Review                 開始四問第 1 題
 //   Today-Back-A                 回來卡，只漏昨天（沒有牠）
 //   Today-Back-Slime(-Dark)      回來卡，漏兩天，有牠的那一步
@@ -1650,11 +1537,8 @@ extension ShotData {
 // 畢業頁
 //   Slime-Dug(-Dark)             DugView：「〇〇長大了」、三個數字、「孵下一顆蛋」
 // 新手對答
-//   Talk-1(-Dark)                第一步
-//   Talk-2-Floor(-Dark)          有選項的一步
-//   Talk-3-Trigger、Talk-4-Rival、Talk-5-Block、Talk-6-Reward   中間幾步
-//   Talk-7-Plan(-Dark)           最後一頁
-//   Talk-Wait（或 Talk-Wait-第2步）   加一個習慣，等 AI
+//   Talk-1(-Dark)                第一步：選類別
+//   其餘幾步、範本沒買與買了、卡住時的三問在 NoAIScreenshotTests.swift（圖名寫在那個檔的檔頭）
 // 設定、成就、付費
 //   Settings-Main(-Dark)、Settings-General、Settings-Bottom   設定頁的上、中、底
 //   Settings-Habit(-Dark)、Settings-SkipReasons(-Dark)   我的習慣、跳過的理由

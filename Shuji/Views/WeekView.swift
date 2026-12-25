@@ -10,7 +10,7 @@ struct WeekSheet: View {
     var body: some View {
         Group {
             if let report {
-                WeekPotatoesView(report: report, close: { dismiss() }, fake: fakeReply)
+                WeekPotatoesView(report: report, close: { dismiss() })
             } else {
                 ReviewQuestions(onSubmit: submitted, later: { dismiss() })
             }
@@ -27,33 +27,20 @@ struct WeekSheet: View {
             dismiss()
         }
     }
-
-    private var fakeReply: WeekReviewOutput? {
-        #if DEBUG
-        return WeekDemo.on ? WeekDemo.reply : nil
-        #else
-        return nil
-        #endif
-    }
 }
 
 #if DEBUG
-/// 啟動參數 -weekDemo：週報用假的 AI 回覆（tools/limrun/week.mjs 拍圖用）。
+/// 啟動參數 -weekDemo：直接開週報那一頁（tools/limrun/week.mjs 拍圖用）。那一句是手機自己算的，沒有假回覆了。
 /// 這個 view 直接就是那一頁，用自己的假存檔，不碰真的。
 @MainActor
 struct WeekDemo: View {
     static var on: Bool { ProcessInfo.processInfo.arguments.contains("-weekDemo") }
 
-    static var reply: WeekReviewOutput {
-        WeekReviewOutput(type: "ok", finding: "漏的都在週末。",
-                         change: WeekReviewOutput.Change(field: "backup", label: "下週六日改成", text: "起床就坐上去"))
-    }
-
     @State private var store = WeekDemo.demoStore()
 
     var body: some View {
         if let report = store.state.weekReport(today: store.today) {
-            WeekPotatoesView(report: report, close: {}, fake: WeekDemo.reply)
+            WeekPotatoesView(report: report, close: {})
                 .environment(store)
         }
     }

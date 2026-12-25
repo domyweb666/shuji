@@ -168,15 +168,4 @@ struct AIHubView: View {
     }
 }
 
-/// 跟蛋對答想下一個要養什麼，選好最小一步放進排隊，不動現在養著的
-struct NextHabitSheet: View {
-    @Environment(\.dismiss) private var dismiss
-    @State private var model = TalkModel()
-
-    var body: some View {
-        TalkView(model: model, queueOnly: true, onCancel: { dismiss() }, onDone: { dismiss() })
-            .padding(.top, Sp.s3)
-            .fullSheet()
-            .tint(Theme.accent)
-    }
-}
+// NextHabitSheet（想下一個要養什麼）搬到 Views/OnboardingView.swift（2026-12-25 拿掉 AI）。這一頁現在沒有畫面會開。

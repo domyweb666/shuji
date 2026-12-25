@@ -20,6 +20,14 @@ enum GlanceCopy {
         case widgetFed = "G-11"
         case widgetNth = "G-12"
         case widgetEgg = "G-13"
+        // 完整版的小工具（docs/完整版買斷-規格.md 第 1、2 項）：鎖卡、按鈕、中尺寸一隻一列右邊的字
+        case widgetLocked = "G-14"
+        case widgetLockedHint = "G-15"
+        case widgetLog = "G-16"
+        case widgetLogShort = "G-17"
+        case widgetLogSpoken = "G-18"
+        case widgetRowLetGo = "G-19"
+        case widgetRowDug = "G-20"
     }
 
     static let table: [ID: String] = [
@@ -38,6 +46,13 @@ enum GlanceCopy {
         .widgetFed: "{name}吃飽了",
         .widgetNth: "第 {n} 天",
         .widgetEgg: "還沒孵出來",
+        .widgetLocked: "完整版才有小工具",
+        .widgetLockedHint: "點一下看完整版",
+        .widgetLog: "今天做了",
+        .widgetLogShort: "做了",
+        .widgetLogSpoken: "記{title}今天做了",
+        .widgetRowLetGo: "不用記",
+        .widgetRowDug: "畢業了",
     ]
 
     static func t(_ id: ID, _ args: [String: String] = [:]) -> String {
@@ -54,6 +69,18 @@ enum GlanceCopy {
     /// G-3 小工具還沒記：一天都沒有時不寫數字
     static func widgetNone(nodes: Int) -> String {
         nodes > 0 ? t(.widgetNone, ["n": "\(nodes)"]) : t(.widgetNoneFirst)
+    }
+
+    /// 中尺寸一隻一列時，右邊不放按鈕的那幾種寫什麼：做了「第 N 天」、跳過「今天跳過」、放手中「不用記」、畢業了「畢業了」。
+    /// 還沒做放的是按鈕，回空字串。不寫連續幾天
+    static func widgetRow(status: WidgetSnapshot.Status, nodes: Int) -> String {
+        switch status {
+        case .done: return t(.widgetNth, ["n": "\(nodes)"])
+        case .leave: return t(.widgetLeave)
+        case .letgo: return t(.widgetRowLetGo)
+        case .dug: return t(.widgetRowDug)
+        case .none, .empty: return ""
+        }
     }
 
     /// 小工具上牠下面那兩行，還有牠是不是閉著眼。
