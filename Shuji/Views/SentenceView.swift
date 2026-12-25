@@ -38,6 +38,8 @@ struct SentenceView: View {
                     RowButton(text: Copy.t(.d9stop), chevron: false) { store.stopTrial(trial.id) }
                 }
             }
+            // 從設定頁搬過來的兩列：重新規劃習慣、跳過的理由（房間三面牆 2026-12-25）
+            HabitPlanSection()
             // 最底一區：加一個習慣、收起這個習慣（改版 1209 第 5 項，元件在 SettingsView.swift）
             HabitManageSection()
         }
@@ -58,6 +60,27 @@ struct SentenceView: View {
 
     private func row(_ f: HabitPresets.Field) -> some View {
         HabitFieldRow(field: f, value: habit?.presetValue(f) ?? "", enabled: habit != nil) { picking = f }
+    }
+}
+
+/// 我的習慣多的一區（房間三面牆 2026-12-25，原本在設定頁）：重新規劃習慣、跳過的理由。
+/// 沒有在養的時候剩「跳過的理由」一列（照舊設定頁的條件）
+struct HabitPlanSection: View {
+    @Environment(Store.self) private var store
+    @State private var replanning: Bool = false
+
+    var body: some View {
+        let count: Int = store.state.settings.skipReasons.count
+        DomySection {
+            if store.state.habit != nil {
+                RowButton(text: "重新規劃習慣") { replanning = true }
+                RowSep()
+            }
+            // 我的習慣在第二層：往下推用 append，返回才會回到這一頁
+            RowButton(text: "跳過的理由", value: "\(count) 個") { store.route.append(.skipReasons) }
+        }
+        // 舊的等對答「種下去」那一刻才收（Store.plant），中途取消什麼都沒動
+        .fullScreenCover(isPresented: $replanning) { ReplanView() }
     }
 }
 

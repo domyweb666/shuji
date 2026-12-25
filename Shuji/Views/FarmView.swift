@@ -1,28 +1,40 @@
 import SwiftUI
 
-/// 大家（原本叫農場，2026-12-23 介面重新規劃）：養過的每一隻都坐在這面牆的木架上。
-/// 由上到下，有東西才畫：在養的（一層兩隻）、畢業的（戴草帽，一層三隻，坐不下就往下加一層）、
-/// 擺東西的架子（完整版，有擺才畫）、一張紙卡（明信片、之後想養的）、收起來的、以前養成的（後面這幾段在 FarmSections.swift）。
-/// 完整版多一顆「佈置」：換牠們的位子、在架上擺東西（規則在 Core/FarmArrange.swift，編輯畫面在 FarmDecorate.swift）。
-/// 沒買的人照這裡自動排，點「佈置」開付費頁；退款之後擺好的留在存檔，畫面回到自動排
+/// 架子牆（2026-12-25 房間三面牆，docs/房間三面牆-規格.md 第二節；原本叫大家、更早叫農場）：養過的每一隻都在這面牆上。
+/// 由上到下：軟木板（最近的明信片）、帽架（現在看的那隻的穿戴）、木架（上層組是在養的與擺飾，下層組是畢業的與紀念品，
+/// 排不下往下加層）、地板上的紙箱（再養一隻、之後想養的、收起來的、以前養成的）。
+/// 零件在 ShelfWallParts.swift，軟木板／帽架／木板／紙箱的外觀在 RoomShelfKit.swift。
+/// 完整版可以換牠們的位子、在架上擺東西（規則在 Core/FarmArrange.swift，編輯畫面在 FarmDecorate.swift）：點架上的東西進去。
+/// 沒買的人照這裡自動排，點架上的東西開付費頁；退款之後擺好的留在存檔，畫面回到自動排
 struct FarmView: View {
-    /// 當成左右滑的第 0 頁（2026-12-22 三頁重排）：自己畫大標「大家」和右上角的齒輪，不用系統導覽列。
-    /// false 是推進第二層的舊畫法（Route.farm／Route.basket 留著當保險），標題交給導覽列
+    /// 當成左右滑的第 0 頁（2026-12-22 三頁重排）。
+    /// false 是推進第二層的舊畫法（Route.farm／Route.basket 留著當保險），畫同一面牆，標題交給導覽列
     var paged: Bool = false
     @Environment(Store.self) private var store
+    @Environment(\.domyBottomInset) private var bottomInset
     /// 正在問哪一隻
     @State private var asking: SlimeResident?
     /// 正在看哪一隻畢業的（不能問的那些，開牠的卡）
     @State private var looking: SlimeResident?
-    /// 「之後想養的」那張卡開著沒
-    @State private var queueing: Bool = false
-    /// 正在佈置（完整版）
+    /// 軟木板上點開的那張明信片
+    @State private var card: Postcard?
+    /// 紙箱那張卡開著沒
+    @State private var boxOpen: Bool = false
+    /// 在紙箱按了「再養一隻」：等卡收起來再開對答或付費頁
+    @State private var wantsAdd: Bool = false
+    /// 「再養一隻」的整頁對答
+    @State private var adding: Bool = false
+    /// 養滿了又沒買，按「再養一隻」
+    @State private var habitPaywall: Bool = false
+    /// 帽架那面牆開著沒
+    @State private var dressing: Bool = false
+    /// 正在擺東西（完整版）
     @State private var editing: Bool
-    /// 沒買的人點了「佈置」
+    /// 沒買的人點了架上的東西
     @State private var paywall: Bool = false
     private let purchases = Purchases.shared
 
-    /// arranging：一進來就在佈置（截圖用）
+    /// arranging：一進來就在擺東西（截圖用）
     init(paged: Bool = false, arranging: Bool = false) {
         self.paged = paged
         _editing = State(initialValue: arranging)
@@ -30,72 +42,47 @@ struct FarmView: View {
 
     /// 回來的小花最多畫幾朵（第三批）。核心不設上限，這裡管
     static let flowerSlots = 12
-    /// 一層架子坐幾隻。寬度加總（375 寬的手機）：頁寬 335，架子左右各 8 剩 319。
+    /// 擺東西的畫面一層架子坐幾隻（FarmEditor 還是等寬的格子）。寬度加總（375 寬的手機）：頁寬 335，架子左右各 8 剩 319。
     /// 在養的兩格、中間隔 8，一格 155，位子 104 放得下；畢業的三格、隔兩個 8，一格 101，位子 84 放得下
     static let raisingPerShelf = 2
     static let graduatesPerShelf = 3
 
     var body: some View {
         let today: DayKey = store.today
-        // 佈置只有完整版看得到：沒買、退款是 nil，下面全部照原本自動排
+        // 擺的東西只有完整版看得到：沒買、退款就照原本自動排
         let full: Bool = purchases.can(.decor)
-        let layout: FarmLayout? = store.state.farmArrangement(full: full)
-        let raising: [SlimeRaising] = FarmView.arranged(store.state.slimeRaising(today: today), by: layout)
-        let residents: [SlimeResident] = FarmView.arranged(store.state.slimeResidents(today: today), by: layout)
-        let owned: [Keepsake] = full ? store.state.keepsakes(today: today) : []
-        let things: [Int: FarmThing] = FarmArrange.shown(layout?.decor ?? [], owned: owned)
+        let data: ShelfWallData = ShelfWallData.make(store.state, today: today, decor: full,
+                                                     outfit: purchases.can(.outfit))
         let arranging: Bool = editing && full
-        let shelved: [UnfinishedHabit] = store.state.unfinished
-        // 沒住進來的舊紀錄也要看得到
-        let older: [FarmOlder.Older] = store.state.basket.enumerated().compactMap { pair -> FarmOlder.Older? in
-            store.state.isResident(pair.element, today: today) ? nil : FarmOlder.Older(index: pair.offset, potato: pair.element)
-        }
-        let nothing: Bool = raising.isEmpty && residents.isEmpty && older.isEmpty && shelved.isEmpty
-            && store.state.queue.isEmpty
-        let summary: String? = SlimeRule.farmSummary(raising: raising.count, graduated: residents.count)
-        let flowers: Int = store.state.farmFlowers(today: today)
-        let postcards: Int = store.state.postcards(today: today).count
-        screen(sub: arranging ? nil : summary, arranging: arranging) {
-            if arranging {
-                // 佈置中：只留架子和托盤，下面的紙卡先收起來
-                FarmEditor(raising: raising, residents: residents, owned: owned)
-            } else {
-                // 空的時候只放字，不放圖
-                if nothing && things.isEmpty {
-                    DomyEmptyState(title: "你養的史萊姆都會在這裡")
-                }
-                if !raising.isEmpty {
-                    section("在養的") { raisingShelves(raising) }
-                }
-                if !residents.isEmpty {
-                    section("畢業的") { graduateShelves(residents, flowers: flowers) }
-                }
-                // 自己擺的東西（完整版）。沒擺過就沒有這幾層
-                if !things.isEmpty {
-                    DecorShelves(things: things)
-                }
-                // 「之後想養的」那一列永遠在，全空的時候也能先寫下想養的
-                links(postcards: postcards)
-                if !shelved.isEmpty {
-                    FarmShelved(items: shelved)
-                }
-                if !older.isEmpty {
-                    FarmOlder(items: older)
-                }
+        page(data, arranging: arranging)
+            .sheet(item: $asking) { resident in
+                ResidentAskCard(resident: resident, onDone: { asking = nil })
             }
-        }
-        .sheet(item: $asking) { resident in
-            ResidentAskCard(resident: resident, onDone: { asking = nil })
-        }
-        .sheet(item: $looking) { resident in
-            PotatoSheet(potato: resident.potato, stay: resident.waiting ? "等著重新養" : resident.stay)
-        }
-        .sheet(isPresented: $queueing) {
-            FarmQueueSheet()
-        }
-        .sheet(isPresented: $paywall, onDismiss: { paywallClosed() }) {
-            PaywallSheet(from: .decor)
-        }
+            .sheet(item: $looking) { resident in
+                PotatoSheet(potato: resident.potato, stay: resident.waiting ? "等著重新養" : resident.stay)
+            }
+            .sheet(item: $card) { one in
+                PostcardSheet(card: one, onKeep: { card = nil })
+            }
+            .sheet(isPresented: $boxOpen, onDismiss: { boxClosed() }) {
+                BoxSheet(onAdd: { askToAdd() })
+            }
+            .sheet(isPresented: $paywall, onDismiss: { paywallClosed() }) {
+                PaywallSheet(from: .decor)
+            }
+            .sheet(isPresented: $habitPaywall) {
+                PaywallSheet()
+            }
+            .fullScreenCover(isPresented: $adding) {
+                AddHabitView()
+            }
+            .fullScreenCover(isPresented: $dressing) {
+                OutfitWall(habitID: store.state.habit?.id ?? "", onDone: { dressing = false })
+            }
+            // 在紙箱裡把收起來的養回來，會跳回窗台：紙箱那張卡跟著收
+            .onChange(of: store.page) { _, now in
+                if now != 0 { boxOpen = false }
+            }
     }
 
     /// 照自己排的順序（FarmLayout.order）。沒佈置過、沒買就是原本的先後
@@ -105,9 +92,22 @@ struct FarmView: View {
         return ids.compactMap { id in list.first { $0.id == id } }
     }
 
-    // MARK: 佈置
+    /// 平常是那面牆；擺東西的時候換成編輯畫面
+    @ViewBuilder
+    private func page(_ data: ShelfWallData, arranging: Bool) -> some View {
+        if arranging {
+            editor(data)
+        } else if paged {
+            wall(data)
+        } else {
+            wall(data)
+                .navigationTitle("架子")
+        }
+    }
 
-    /// 點「佈置」：買了就進編輯，沒買開付費頁
+    // MARK: 擺東西
+
+    /// 點架上的東西：買了就進編輯，沒買開付費頁
     private func startArranging() {
         if purchases.can(.decor) {
             editing = true
@@ -121,146 +121,213 @@ struct FarmView: View {
         if purchases.can(.decor) { editing = true }
     }
 
-    /// 大標右邊：平常是「佈置」和齒輪，佈置中只有「好了」
-    private func headerButtons(_ arranging: Bool) -> some View {
-        HStack(spacing: Sp.s2) {
-            if arranging {
-                DomyButton("好了", size: .compact) { editing = false }
-            } else {
-                // 沒買的人：按鈕左邊一張「完整版」小籤，點了是付費頁（startArranging）
-                // 小籤和按鈕都照自己的字寬，不被左邊的副標擠：小籤不斷成兩行，按鈕跟買了的時候一樣大
-                if !purchases.can(.decor) {
-                    Chip("完整版")
-                        .lineLimit(1)
-                        .fixedSize()
-                }
-                PaperButton("佈置", size: .small) { startArranging() }
-                    .fixedSize()
-                    .accessibilityHint("換牠們的位子，在架上擺東西")
-                SettingsGearButton()
-            }
-        }
-    }
-
-    /// 外框。當成一頁：大標「大家」、副標「在養 N 隻・畢業 M 隻」、右上齒輪。
-    /// 推進第二層：標題交給導覽列，副標放在內容最上面
+    /// 擺東西的畫面：只有架子和托盤，右上「好了」
     @ViewBuilder
-    private func screen<Content: View>(sub: String?, arranging: Bool,
-                                       @ViewBuilder content: () -> Content) -> some View {
+    private func editor(_ data: ShelfWallData) -> some View {
         if paged {
-            DomyScreen(title: "大家", sub: sub, trailing: { headerButtons(arranging) }) {
-                content()
+            DomyScreen(title: "擺東西", sub: nil, trailing: {
+                DomyButton("好了", size: .compact) { editing = false }
+            }) {
+                FarmEditor(raising: data.raising, residents: data.residents, owned: data.owned)
             }
         } else {
             DomyScreen {
-                if let sub {
-                    Text(sub)
-                        .domyType(Ty.subheadline)
-                        .foregroundStyle(Theme.sub)
-                        .monospacedDigit()
-                        .padding(.horizontal, Sp.s1)
-                }
-                content()
+                FarmEditor(raising: data.raising, residents: data.residents, owned: data.owned)
             }
-            .navigationTitle("大家")
+            .navigationTitle("擺東西")
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button(arranging ? "好了" : "佈置") {
-                        if arranging { editing = false } else { startArranging() }
-                    }
+                    Button("好了") { editing = false }
                 }
             }
         }
     }
 
-    /// 一段：小標題加下面那幾層架子
-    private func section<Content: View>(_ title: String, @ViewBuilder _ content: () -> Content) -> some View {
-        VStack(alignment: .leading, spacing: Sp.s2) {
-            ShelfTitle(title)
-            content()
+    // MARK: 那面牆
+
+    /// 直向可以捲；東西不超高時地板貼底，跟另外兩面牆同一條線
+    private func wall(_ data: ShelfWallData) -> some View {
+        GeometryReader { geo in
+            // 這一頁的原點就在安全區下面，所以 top 是 0
+            let room = RoomLayout(size: geo.size, top: 0, bottomInset: bottomInset)
+            ScrollView {
+                RoomWall {
+                    wallContent(data, room: room)
+                }
+                .frame(minHeight: geo.size.height)
+                .overlay(alignment: .bottomLeading) {
+                    box(room)
+                }
+            }
+            .scrollIndicators(.hidden)
         }
+        .wallPage()
     }
 
-    // MARK: 在養的
-
-    private func raisingShelves(_ list: [SlimeRaising]) -> some View {
-        let rows: [[SlimeRaising]] = FarmView.chunks(list, by: FarmView.raisingPerShelf)
+    private func wallContent(_ data: ShelfWallData, room: RoomLayout) -> some View {
         let today: DayKey = store.today
-        // 只有一隻就坐正中間；兩隻以上每格一樣寬，上下層才對得齊
-        let alone: Bool = list.count == 1
-        // 在養的不戴草帽，高出位子的只有頭上的配件（小芽、旗子、鉛筆，SlimeDraw.details 有地點那個特徵才畫）。
-        // 這幾隻都沒有就不留那一截，小標到牠頭頂才不會空一大塊（畫板 Everyone 那一段高 100）。
-        // 戴著帽子或頭上的小東西（完整版的穿戴）也算，幼體也可能戴
-        let crowned: Bool = FarmSize.crowned(list.map { $0.slime.look }, outfit: purchases.can(.outfit))
-        let seat: CGFloat = FarmSize.seat(slot: FarmSize.raisingSlot, tallest: FarmSize.raisingTallest,
-                                          crowned: crowned)
-        return VStack(spacing: Sp.s3) {
-            ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
-                Shelf(seat: seat) {
-                    ForEach(row) { item in
-                        // 今天做了就在打盹，跟今天頁一樣
-                        RaisingCell(item: item, asleep: store.state.didLog(item.id, on: today),
-                                    crowned: crowned) { open(item.id) }
-                    }
-                    if !alone {
-                        ForEach(row.count..<FarmView.raisingPerShelf, id: \.self) { _ in FarmGap() }
-                    }
-                }
+        // 一層能排多寬：牆寬 − 56（左右各 20，木板裡左右各 8）
+        let limit: CGFloat = max(0, room.contentWidth - Sz.screenMargin * 2 - Sp.s2 * 2)
+        let asleep: (String) -> Bool = { id in store.state.didLog(id, on: today) }
+        return VStack(spacing: 0) {
+            cork(data.cards, rows: room.corkRows, today: today)
+            rack(data.watching)
+                .padding(.top, ShelfWallSize.rackGap)
+            if data.empty {
+                emptyLine
             }
+            ShelfWallRows(items: data.upper, seat: data.upperSeat, limit: limit, asleep: asleep,
+                          onRaising: { open($0.id) }, onResident: { tap($0) }, onThings: { startArranging() })
+                .padding(.top, ShelfWallSize.shelfGap)
+            ShelfWallRows(items: data.lower, seat: data.lowerSeat, limit: limit, asleep: asleep,
+                          onRaising: { open($0.id) }, onResident: { tap($0) }, onThings: { startArranging() })
+                .padding(.top, ShelfWallSize.shelfGap)
+            floorStrip(flowers: data.flowers)
+        }
+        .padding(.horizontal, Sz.screenMargin)
+        .padding(.top, room.wallTop)
+        .frame(maxWidth: Theme.contentMaxWidth)
+        // 牆上的小字封頂在 xxLarge
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+    }
+
+    // MARK: 軟木板
+
+    /// 最近拿到的幾張（牆夠高 6 張兩列，不夠 3 張一列），不足的是空圖釘。點一張看那張，點板子看全部
+    private func cork(_ cards: [Postcard], rows: Int, today: DayKey) -> some View {
+        let slots: Int = rows > 1 ? RoomRule.corkSlots : RoomRule.corkRow
+        let pinned: [Postcard?] = RoomRule.corkboard(cards, slots: slots)
+        return Corkboard(cards: pinned,
+                         isNew: { one in RoomRule.isNew(one, today: today) },
+                         onCard: { one in card = one },
+                         onAll: { store.route.append(.postcards) },
+                         look: { one in store.state.slimeProfile(one.habit, today: one.day)?.look })
+    }
+
+    // MARK: 帽架
+
+    /// 牆上那一排：前 4 件，現在看的那隻戴著的那件鉤子是空的。點了攤開整面帽架。
+    /// 沒有在看的那隻、或牠還是蛋：畫著但不能點
+    @ViewBuilder
+    private func rack(_ watching: SlimeProfile?) -> some View {
+        let hatched: Bool = rackHatched(watching)
+        let hooks: [OutfitItem?] = rackHooks(watching)
+        if hatched {
+            HatRack(items: hooks, onTap: { _ in dressing = true })
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("帽架")
+                .accessibilityAddTraits(.isButton)
+                .accessibilityAction { dressing = true }
+        } else {
+            HatRack(items: hooks, onTap: { _ in })
+                .allowsHitTesting(false)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("帽架")
+                .accessibilityHint("孵出來才能戴")
         }
     }
 
-    /// 點在養的：換成看牠，回到今天頁
+    /// 現在看的那隻孵出來了沒（沒有在看的也算沒有）
+    private func rackHatched(_ watching: SlimeProfile?) -> Bool {
+        guard let watching else { return false }
+        return watching.look.stage != .egg
+    }
+
+    /// 牆上那一排掛哪幾件：目錄前幾件，戴著的那件換成空鉤子（nil）
+    private func rackHooks(_ watching: SlimeProfile?) -> [OutfitItem?] {
+        var wornIDs: [String] = []
+        if let watching, let worn: SlimeOutfit = watching.look.worn(full: purchases.can(.outfit)) {
+            for slot in OutfitSlot.allCases {
+                if let id: String = worn[slot] { wornIDs.append(id) }
+            }
+        }
+        var hooks: [OutfitItem?] = []
+        for item in Wardrobe.all.prefix(ShelfWallSize.hooks) {
+            if wornIDs.contains(item.id) {
+                hooks.append(nil)
+            } else {
+                hooks.append(item)
+            }
+        }
+        return hooks
+    }
+
+    // MARK: 木架
+
+    /// 一隻都沒有的時候牆上那一行字
+    private var emptyLine: some View {
+        Text("你養的史萊姆都會在這裡")
+            .domyType(Ty.subheadline)
+            .foregroundStyle(Theme.sub)
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity)
+            .padding(.top, Sp.s4)
+    }
+
+    /// 點在養的：換成看牠，回到窗台
     private func open(_ id: String) {
         if id != store.state.habit?.id { store.switchHabit(to: id) }
         store.route = []
         store.page = 1
     }
 
-    // MARK: 畢業的
+    /// 點畢業的：可以問的開每月問一句，其他的開牠的卡
+    private func tap(_ resident: SlimeResident) {
+        if resident.due && !resident.waiting {
+            asking = resident
+        } else {
+            looking = resident
+        }
+    }
 
-    private func graduateShelves(_ residents: [SlimeResident], flowers: Int) -> some View {
-        let rows: [[SlimeResident]] = FarmView.chunks(residents, by: FarmView.graduatesPerShelf)
-        let alone: Bool = residents.count == 1
-        let seat: CGFloat = FarmSize.seat(slot: FarmSize.graduateSlot, tallest: FarmSize.graduateTallest)
-        return VStack(spacing: Sp.s3) {
-            ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
-                Shelf(seat: seat) {
-                    ForEach(row) { resident in
-                        FarmCell(resident: resident, onAsk: { asking = resident }, onLook: { looking = resident })
-                    }
-                    if !alone {
-                        ForEach(row.count..<FarmView.graduatesPerShelf, id: \.self) { _ in FarmGap() }
-                    }
-                }
-            }
-            // 停了一陣子再回來記，每一次一朵。0 朵整排不畫
+    // MARK: 地板與紙箱
+
+    /// 木架下面到地板線那一條：左邊空給紙箱，右邊是回來的小花（0 朵不畫）
+    private func floorStrip(flowers: Int) -> some View {
+        HStack(alignment: .bottom, spacing: Sp.s2) {
+            Color.clear
+                .frame(width: ShelfWallSize.boxWidth, height: ShelfWallSize.boxClear)
+                .accessibilityHidden(true)
             if flowers > 0 {
+                // 停了一陣子再回來記，每一次一朵
                 FarmFlowers(count: flowers)
+            } else {
+                Spacer(minLength: 0)
             }
         }
     }
 
-    // MARK: 下面那張紙卡
+    /// 紙箱：離左邊 24，底壓過地板線 18
+    private func box(_ room: RoomLayout) -> some View {
+        StorageBox { boxOpen = true }
+            .padding(.leading, room.contentLeft + RoomSize.boxLeft)
+            .padding(.bottom, max(0, room.floorHeight - RoomSize.boxSink))
+    }
 
-    /// 兩列：明信片（有才出現）、之後想養的
-    private func links(postcards: Int) -> some View {
-        let waiting: Int = store.state.queue.count
-        return Card {
-            if postcards > 0 {
-                RowButton(text: "明信片", value: "\(postcards) 張") { store.route.append(.postcards) }
-                RowSep()
-            }
-            RowButton(text: "之後想養的", value: waiting > 0 ? "\(waiting) 個" : nil) { queueing = true }
+    /// 紙箱裡按了「再養一隻」：先收卡
+    private func askToAdd() {
+        wantsAdd = true
+        boxOpen = false
+    }
+
+    /// 紙箱那張卡收好了：還有位子開整頁對答，滿了又沒買開付費頁（跟窗台的加一個同一套）
+    private func boxClosed() {
+        guard wantsAdd else { return }
+        wantsAdd = false
+        if store.canAddHabit {
+            adding = true
+        } else if !purchases.isFull {
+            habitPaywall = true
         }
     }
 
-    /// 在養的那一格木板下第一行：牠的名字。蛋還沒有名字。平常看的和佈置中都用這個
+    /// 在養的那一格木板下的字：蛋還沒有名字。架上的和擺東西的畫面都用這個
     static func raisingName(_ slime: SlimeProfile) -> String {
         slime.look.stage == .egg ? "還沒孵" : slime.name
     }
 
-    /// 幾個一層（在養的、畢業的都用）
+    /// 幾個一層（擺東西的畫面在養的、畢業的都用）
     static func chunks<T>(_ list: [T], by size: Int) -> [[T]] {
         let step: Int = max(1, size)
         var out: [[T]] = []
@@ -427,109 +494,6 @@ struct ShelfSeat<Words: View>: View {
         }
         .frame(maxWidth: .infinity, minHeight: Sz.touch)
         .contentShape(Rectangle())
-    }
-}
-
-/// 在養的一格：牠現在的樣子（蛋就畫蛋），木板下兩行：名字、習慣名與第幾天。整格能點，點了回今天頁看牠
-private struct RaisingCell: View {
-    var item: SlimeRaising
-    /// 今天做了
-    var asleep: Bool
-    /// 這幾層有沒有人頭上有配件（整段在養的用同一個值）
-    var crowned: Bool = true
-    var onOpen: () -> Void
-
-    private var status: String { "第 \(item.day) 天" }
-
-    /// 木板下第一行：牠的名字。蛋還沒有名字
-    private var name: String { FarmView.raisingName(item.slime) }
-
-    /// 「阿圓，少年，每天寫作，第 32 天」。念牠的名字，沒取過就是角色名
-    private var spoken: String {
-        "\(item.slime.name)，\(item.slime.look.stage.label)，\(item.slime.title)，\(status)"
-    }
-
-    var body: some View {
-        Button(action: onOpen) {
-            ShelfSeat(look: item.slime.look, slot: FarmSize.raisingSlot, tallest: FarmSize.raisingTallest,
-                      asleep: asleep, crowned: crowned) {
-                Text(name)
-                    .domyType(Ty.subheadline)
-                    .fontWeight(.semibold)
-                    .foregroundStyle(Theme.ink)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-                Text("\(item.slime.title)・\(status)")
-                    .domyType(Ty.footnote)
-                    .foregroundStyle(Theme.sub)
-                    .monospacedDigit()
-                    .multilineTextAlignment(.center)
-                    .lineLimit(3)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-        }
-        .buttonStyle(DomyPressStyle())
-        .accessibilityLabel(spoken)
-        .accessibilityHint("點兩下回今天頁看牠")
-    }
-}
-
-/// 畢業的一格：戴草帽坐在木板上，木板下名字（沒取過就是角色名）、習慣名；等著重新養的多一行。
-/// 整格能點：可以問的開每月問一句，其他的開牠的卡（住了多久寫在卡裡）
-private struct FarmCell: View {
-    var resident: SlimeResident
-    var onAsk: () -> Void
-    var onLook: () -> Void
-
-    private var canAsk: Bool { resident.due && !resident.waiting }
-    private var status: String { resident.waiting ? "等著重新養" : resident.stay }
-    private var name: String { resident.slime.name }
-
-    /// 「仙草，早睡，住了 5 個月」
-    private var spoken: String { "\(name)，\(resident.slime.title)，\(status)" }
-    private var hint: String { canAsk ? "點兩下回答還在不在" : "點兩下看牠的卡" }
-
-    var body: some View {
-        Button(action: canAsk ? onAsk : onLook) {
-            // 等著重新養的在打盹
-            ShelfSeat(look: resident.slime.look, slot: FarmSize.graduateSlot, tallest: FarmSize.graduateTallest,
-                      asleep: resident.waiting) {
-                // 可以問的那隻，名字旁邊一顆小圓點（放格子角落會離牠太遠）
-                HStack(spacing: Sp.s1) {
-                    Text(name)
-                        .domyType(Ty.subheadline)
-                        .fontWeight(.semibold)
-                        .foregroundStyle(Theme.ink)
-                        .multilineTextAlignment(.center)
-                        // 取的名字最長 8 個字，一格排不下就換行
-                        .fixedSize(horizontal: false, vertical: true)
-                    if canAsk { dot }
-                }
-                Text(resident.slime.title)
-                    .domyType(Ty.footnote)
-                    .foregroundStyle(Theme.sub)
-                    .multilineTextAlignment(.center)
-                    .lineLimit(2)
-                    .fixedSize(horizontal: false, vertical: true)
-                if resident.waiting {
-                    Text(status)
-                        .domyType(Ty.footnote)
-                        .foregroundStyle(Theme.sub)
-                        .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            }
-        }
-        .buttonStyle(DomyPressStyle())
-        .accessibilityLabel(spoken)
-        .accessibilityHint(hint)
-    }
-
-    private var dot: some View {
-        Circle()
-            .fill(Theme.accent)
-            .frame(width: FarmSize.dot, height: FarmSize.dot)
-            .accessibilityHidden(true)
     }
 }
 

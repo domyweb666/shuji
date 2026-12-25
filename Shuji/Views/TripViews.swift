@@ -103,10 +103,11 @@ extension HomeWindow {
     /// 氣球圖的高寬比
     static let balloonRatio: CGFloat = 420.0 / 265.0
 
-    /// 氣球停在哪。貼著窗洞的左上，窗戶關著的時候才不會被牠整顆擋住；打開就往中間一點，讓開落腳處的東西
+    /// 氣球停在哪。窗戶關著的時候貼著窗洞上緣、偏右（2026-12-25 房間三面牆：左上貼著便條，原本的位置會被蓋住；
+    /// 再往右是風鈴）；打開就往中間一點，讓開落腳處的東西
     func balloon(_ view: HomeView, open: Bool) -> CGRect {
         let wide: CGFloat = min(picture.width * 0.24, hole.height * 0.55 / HomeWindow.balloonRatio)
-        let at: CGFloat = !open ? 0.14 : (view == .dingceng ? 0.17 : 0.3)
+        let at: CGFloat = !open ? 0.68 : (view == .dingceng ? 0.17 : 0.3)
         return CGRect(x: hole.minX + hole.width * at - wide / 2, y: hole.minY + Sp.s2,
                       width: wide, height: wide * HomeWindow.balloonRatio)
     }

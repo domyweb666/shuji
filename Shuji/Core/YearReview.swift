@@ -178,7 +178,7 @@ enum YearReviewWords {
     static func graduatedSub(_ r: YearReview) -> String {
         if r.graduated == 0 { return "畢業不急，慢慢來。" }
         let names: [String] = r.graduatedTitles
-        return names.isEmpty ? "牠們都搬到大家頁了。" : names.joined(separator: "、")
+        return names.isEmpty ? "牠們都搬到架子上了。" : names.joined(separator: "、")
     }
 
     // 第 4 頁：最常跳過的原因

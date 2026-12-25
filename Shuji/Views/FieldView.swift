@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 紀錄頁大標題下面那一行：直接講答案（預估什麼時候養成）。純文字，測試在 RecordPageTests
+/// 掛曆翻到分析那一頁的第一行：直接講答案（預估什麼時候養成）。純文字，測試在 RecordPageTests
 enum RecordWords {
     /// 例：「照這個步調，2 月中養成。」隔年寫「明年 2 月中」。
     /// 資料不夠就不寫（nil）：種下第一天還沒有步調可以算、推不出日期。
@@ -24,23 +24,50 @@ enum RecordWords {
     }
 }
 
-/// 紀錄（原本叫「田」，2026-12-13 多米改名）：大標「紀錄」、右邊獎盃和進設定的齒輪（2026-12-22 三頁重排，這頁排第 2 頁）；下面一條系統分段控制「月曆｜分析」。
-/// 2026-12-23 介面重新規劃：大標下面第一行直接講答案（預估什麼時候養成）；月曆一張紙卡，做過的日子是一滴果凍；
-/// 三個數字（做了、跳過、漏掉）另一張紙卡。點日子跳小卡（補記昨天、復原都在小卡裡）。
-/// 分析照方向 B 一張大圖：每週做了幾天的直條和三個數字，再兩張小圖（星期幾、幾點做）。
-/// 三頁左右滑換頁，這頁裡面不能再有橫滑的東西（會搶手勢）：看過的週報改成直排的列，放在分析下面。
+/// 截圖用（ShujiTests/RoomCalendarShots.swift）：月曆牆一打開就停在哪。正式 app 不設，是 nil
+struct CalShotStart: Equatable {
+    /// 掛曆翻到分析那一頁
+    var charts: Bool = false
+    /// 信的清單開著
+    var letters: Bool = false
+    /// 往前翻幾個月
+    var back: Int = 0
+}
+
+private struct CalShotStartKey: EnvironmentKey {
+    static let defaultValue: CalShotStart? = nil
+}
+
+extension EnvironmentValues {
+    /// 截圖用：月曆牆一打開停在哪（見 CalShotStart）
+    var calShotStart: CalShotStart? {
+        get { self[CalShotStartKey.self] }
+        set { self[CalShotStartKey.self] = newValue }
+    }
+}
+
+/// 月曆牆（房間三面牆的右邊那一面，2026-12-25；docs/房間三面牆-規格.md 第二節「月曆牆」）。原本是「紀錄」頁。
+/// 牆上由上到下：掛曆（WallCalendar）、掛曆下面左邊一疊信（LetterStack）、右邊鉤子上的草帽（StrawHatHook）。
+/// 掛曆正面是月曆：做過的日子是一滴果凍，點日子跳小卡（補記昨天、復原都在小卡裡）。
+/// 按紙最下面那顆翻到背面是分析：預估哪時候養成、每週做了幾天、星期幾、幾點做、跳過原因、這個月跳過與漏掉幾天。
+/// 用按鈕翻，不做上下滑的手勢（三面牆左右滑、牆自己上下捲，再加一個會搶）；「減少動態」只淡入。
+/// 大標、獎盃、齒輪拿掉了（貼紙在櫃門、設定在抽屜）；連著幾天在窗台的蠟燭；看過的週報、年度回顧、看這一季都是信（LettersSheet.swift）。
 /// 開始四問、長好了嗎不在這裡：時間到了打開 app 自動問（AutoAsk）。
 struct FieldView: View {
+    /// 掛曆的兩面。字是舊的分段控制留下來的，畫面上不出現
     enum Side: String, CaseIterable { case month = "月曆", charts = "分析" }
 
     @Environment(Store.self) private var store
-    @State private var side = Side.month
-    /// 往前幾個月
-    @State private var back = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.calShotStart) private var shotStart
+    /// 翻到哪一面；nil 是還沒翻過（正面）
+    @State private var flippedTo: Side? = nil
+    /// 往前翻到幾個月前；nil 是還沒翻過（這個月）
+    @State private var turned: Int? = nil
     /// 點了月曆哪一天：跳那天的小卡
     @State private var dayPick: DayPick? = nil
-    /// 點了週報那一列：整頁打開那一週（只能看）
-    @State private var openWeek: ReviewedWeek? = nil
+    /// 信的清單開著
+    @State private var lettersOpen: Bool = false
 
     struct DayPick: Identifiable {
         let day: DayKey
@@ -49,71 +76,108 @@ struct FieldView: View {
 
     private var t: DayKey { store.today }
 
+    private var side: Side {
+        if let flippedTo { return flippedTo }
+        let charts: Bool = shotStart?.charts ?? false
+        return charts ? Side.charts : Side.month
+    }
+
+    /// 往前幾個月
+    private var back: Int {
+        if let turned { return turned }
+        return shotStart?.back ?? 0
+    }
+
     var body: some View {
-        DomyScreen {
-            header
-            // 年度回顧那張卡（完整版第 8 項）：12/20 到隔年 1/31 才有，自己決定出不出（YearReviewView.swift）
-            YearReviewEntry()
-            // 沒有在種的：只留大標和右上兩顆
-            if store.state.habit != nil {
-                Picker("紀錄", selection: $side) {
-                    ForEach(Side.allCases, id: \.self) { s in
-                        Text(s.rawValue).tag(s)
-                    }
+        GeometryReader { geo in
+            let width: CGFloat = min(geo.size.width, Theme.contentMaxWidth)
+            ScrollView {
+                RoomWall {
+                    wall(width: width)
                 }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                VStack(spacing: Sp.s3) {
-                    switch side {
-                    case .month: monthSide
-                    case .charts: chartSide
-                    }
-                }
+                .frame(minHeight: geo.size.height)
             }
+            .scrollIndicators(.hidden)
+            .scrollBounceBehavior(.basedOnSize)
         }
+        .wallPage()
         .onChange(of: store.state.habit?.id) {
             dayPick = nil
-            back = 0
+            turned = nil
+        }
+        .onAppear {
+            if shotStart?.letters == true { lettersOpen = true }
         }
         .sheet(item: $dayPick) { pick in RecordDayCard(day: pick.day) }
-        .sheet(item: $openWeek) { w in
-            WeekPotatoesView(report: store.state.pastWeekReport(end: w.end, today: t),
-                             close: { openWeek = nil }, readOnly: true)
-                .fullSheet()
-        }
+        .sheet(isPresented: $lettersOpen) { LettersSheet() }
     }
 
-    // MARK: 頂端
+    // MARK: 牆上的東西
 
-    private var header: some View {
-        VStack(alignment: .leading, spacing: Sp.s1) {
-            HStack(spacing: Sp.s3) {
-                Text("紀錄")
-                    .domyType(Ty.largeTitle)
-                    .foregroundStyle(Theme.fg)
-                    .accessibilityAddTraits(.isHeader)
-                Spacer(minLength: 0)
-                achievementButton
-                // 原本這裡是「農場 N」膠囊；農場變成第 0 頁了（2026-12-22 三頁重排），換成進設定的齒輪
-                SettingsGearButton()
+    /// 掛曆左右 26；紙的頂在牆頂下 20（釘子在紙上面 16，所以這一塊離牆頂 4）。掛曆到下面那一排隔 24
+    private func wall(width: CGFloat) -> some View {
+        VStack(alignment: .leading, spacing: Sp.s6) {
+            calendar
+                .padding(.horizontal, RoomSize.calendarSide)
+            underCalendar(width: width)
+        }
+        .frame(maxWidth: Theme.contentMaxWidth)
+        .padding(.top, Sp.s5)
+        .padding(.bottom, Sp.s5)
+    }
+
+    /// 掛曆：正面月曆、背面分析，同一張紙
+    private var calendar: some View {
+        let flipped: Bool = side == Side.charts
+        let slide: AnyTransition = AnyTransition.opacity.combined(with: AnyTransition.move(edge: .bottom))
+        let turn: AnyTransition = reduceMotion ? AnyTransition.opacity : slide
+        return WallCalendar(flipTitle: flipped ? "翻回月曆" : "翻下一頁",
+                            flipIcon: flipped ? "chevron.up" : "chevron.down",
+                            onFlip: { flip() }) {
+            ZStack(alignment: .top) {
+                if flipped {
+                    chartPage
+                        .transition(turn)
+                } else {
+                    monthPage
+                        .transition(turn)
+                }
             }
-            // 第一行直接講答案；資料不夠就不寫
-            if let line = answerLine { headerLine(line) }
-            // 連著幾天有做（完整版第 7 項）：只有完整版、設定開著才出，自己決定出不出（RecordExtras.swift）
-            RecordStreakLine()
-            // 兩個以上習慣才寫是哪一個
-            if let name = store.state.fieldHabitName { headerLine(name) }
+            .frame(maxWidth: .infinity)
+            // 掛曆上的字封頂在 xxLarge
+            .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         }
-        // DomyScreen 沒有標題時頂端只留 8，這裡補到 pageTop
-        .padding(.top, Theme.pageTop - Sp.s2)
     }
 
-    /// 大標下面的一行字。壓在牆上，用 sub（faint 在牆上不夠深）
-    private func headerLine(_ text: String) -> some View {
-        Text(text)
-            .domyType(Ty.subheadline)
-            .foregroundStyle(Theme.sub)
-            .fixedSize(horizontal: false, vertical: true)
+    private func flip() {
+        Haptic.select()
+        let next: Side = side == Side.charts ? Side.month : Side.charts
+        withAnimation(Feel.transition) { flippedTo = next }
+    }
+
+    /// 掛曆下面那一排：左邊一疊信，右邊鉤子上的草帽。窄的手機草帽縮一點，不壓到最上面那封信
+    private func underCalendar(width: CGFloat) -> some View {
+        let all: [RoomLetter] = store.state.letters(today: t)
+        let done: Double? = store.state.hatProgress(today: t)
+        let left: CGFloat = RoomSize.calendarSide - Sp.s1
+        let room: CGFloat = width - left - Sp.s2 - RoomSize.envelope.width - Sp.s1 - Sz.screenMargin
+        let hat: CGFloat = min(RoomSize.hat, max(Sz.touch * 2, room))
+        let jelly: Color? = slimeShape?.shell
+        return ZStack(alignment: .topLeading) {
+            StrawHatHook(done: done, width: hat) { sayHat(done) }
+                .frame(maxWidth: .infinity, alignment: .topTrailing)
+                .padding(.trailing, Sz.screenMargin)
+            LetterStack(top: all.first, count: all.count, jelly: jelly) { lettersOpen = true }
+                .padding(.leading, left)
+        }
+        .frame(maxWidth: .infinity, alignment: .topLeading)
+    }
+
+    /// 點草帽：跳一句提示條，不給數字
+    private func sayHat(_ done: Double?) {
+        guard let line: String = RoomRule.hatLine(done) else { return }
+        Haptic.select()
+        store.show(line)
     }
 
     /// 預估什麼時候養成，照 fieldEstimate 現成的算法
@@ -128,80 +192,84 @@ struct FieldView: View {
         return SlimeShape.of(profile.look.kind)
     }
 
-    /// 成就：圓的小鈕，在齒輪左邊
-    private var achievementButton: some View {
-        Button { store.route = [.achievements] } label: {
-            Image(systemName: "trophy")
-                .font(Ty.callout.font)
-                .foregroundStyle(Theme.fg)
-                .frame(width: Sz.touch, height: Sz.touch)
-                .background(Theme.surface, in: Circle())
-                .contentShape(Circle())
-        }
-        .buttonStyle(DomyPressStyle())
-        .accessibilityLabel("成就，解鎖了 \(store.achievements.count) 個")
-    }
+    // MARK: 正面：月曆（月份列 48、星期列 20、每列 40）
 
-    // MARK: 月曆（畫板 Record：月曆一張紙卡、三個數字一張紙卡，兩張隔 12）
-
-    @ViewBuilder
-    private var monthSide: some View {
-        if let m = store.state.monthReport(today: t, back: back) {
-            monthCard(m)
-            DomyStatGrid(items: [
-                DomyStat(value: "\(m.done)", unit: "天", label: "做了"),
-                DomyStat(value: "\(m.leave)", unit: "天", label: "跳過"),
-                DomyStat(value: "\(RecordWords.missed(m))", unit: "天", label: "漏掉"),
-            ], columns: 3)
-        }
-    }
-
-    /// 月曆那張紙卡：上面一列月份與左右箭頭（高 44），下面月格。卡內距 左右 16、上 8、下 16
-    private func monthCard(_ m: MonthReport) -> some View {
+    private var monthPage: some View {
+        let report: MonthReport? = store.state.monthReport(today: t, back: back)
+        // 沒有在養的：空白的這個月
+        let m: MonthReport = report ?? blankMonth()
         let shape: SlimeShape? = slimeShape
         // 對不到是哪一隻：梅紫淡底配深字（籤的那一組，淺深都讀得清楚）
         let jelly: Color = shape?.shell ?? Theme.soft
         let jellyInk: Color = shape?.ink ?? Theme.strong
-        return Card {
-            VStack(spacing: Sp.s2) {
-                monthHeader(m)
-                MonthGrid(month: m, today: t, picked: dayPick?.day, jelly: jelly, jellyInk: jellyInk) { d in
-                    Haptic.select()
-                    dayPick = DayPick(day: d)
-                }
+        return VStack(spacing: 0) {
+            monthHeader(m, blank: report == nil)
+            MonthGrid(month: m, today: t, picked: dayPick?.day, jelly: jelly, jellyInk: jellyInk, compact: true) { d in
+                Haptic.select()
+                dayPick = DayPick(day: d)
             }
-            .padding(.horizontal, Sp.s4)
-            .padding(.top, Sp.s2)
-            .padding(.bottom, Sp.s4)
+            .padding(.horizontal, Sp.s2)
         }
     }
 
-    /// 月份靠左，兩個箭頭靠右（畫板 Record）。右箭頭的圖示貼齊月格右緣
-    private func monthHeader(_ m: MonthReport) -> some View {
-        HStack(spacing: 0) {
-            HStack(spacing: Sp.s2) {
-                Text(verbatim: "\(m.year)年\(m.month)月")
-                    .domyType(Ty.headline)
-                    .monospacedDigit()
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-                    .foregroundStyle(Theme.ink)
-                    .accessibilityAddTraits(.isHeader)
-                // 翻到別的月才出，點了回這個月
-                if back > 0 {
-                    DomyButton("今天", variant: .secondary, size: .compact) {
-                        withAnimation(Feel.change) { back = 0 }
-                    }
-                }
-            }
-            Spacer(minLength: Sp.s2)
-            monthArrow("chevron.left", "上個月", enabled: store.state.monthReport(today: t, back: back + 1) != nil,
-                       align: .center) { back += 1 }
-            monthArrow("chevron.right", "下個月", enabled: back > 0, align: .trailing) { back -= 1 }
+    /// 這個月每一格都空白（沒有在養的時候畫）
+    private func blankMonth() -> MonthReport {
+        let first = DayKey(year: t.year, month: t.month, day: 1)
+        let next: DayKey = t.month == 12
+            ? DayKey(year: t.year + 1, month: 1, day: 1)
+            : DayKey(year: t.year, month: t.month + 1, day: 1)
+        var days: [MonthDay] = []
+        for i in 0..<DayKey.days(from: first, to: next) {
+            let d: DayKey = first.adding(i)
+            days.append(MonthDay(day: d, kind: d > t ? MonthDay.Kind.future : MonthDay.Kind.before))
         }
+        return MonthReport(year: t.year, month: t.month, lead: first.weekday, days: days, done: 0, back: 0, leave: 0)
     }
 
-    private func monthArrow(_ icon: String, _ label: String, enabled: Bool, align: Alignment,
+    /// 今年的月份只寫「12 月」，別的年寫「2025年12月」
+    private func monthTitle(_ m: MonthReport) -> String {
+        m.year == t.year ? "\(m.month) 月" : "\(m.year)年\(m.month)月"
+    }
+
+    /// 月份靠左，右邊「這個月 13 天」與兩個箭頭。翻到別的月才有「今天」鈕
+    private func monthHeader(_ m: MonthReport, blank: Bool) -> some View {
+        let count: String = blank ? "現在沒有在養的" : "這個月 \(m.done) 天"
+        let earlier: Bool = store.state.monthReport(today: t, back: back + 1) != nil
+        return HStack(spacing: Sp.s2) {
+            Text(verbatim: monthTitle(m))
+                .domyType(Ty.title3)
+                .monospacedDigit()
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .foregroundStyle(Theme.ink)
+                .accessibilityLabel("\(m.year)年\(m.month)月")
+                .accessibilityAddTraits(.isHeader)
+            // 翻到別的月才出，點了回這個月
+            if back > 0 {
+                DomyButton("今天", variant: .secondary, size: .compact) {
+                    withAnimation(Feel.change) { turned = 0 }
+                }
+            }
+            Spacer(minLength: 0)
+            Text(count)
+                .domyType(Ty.subheadline)
+                .monospacedDigit()
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .foregroundStyle(Theme.sub)
+            if !blank {
+                HStack(spacing: 0) {
+                    monthArrow("chevron.left", "上個月", enabled: earlier) { turned = back + 1 }
+                    monthArrow("chevron.right", "下個月", enabled: back > 0) { turned = back - 1 }
+                }
+            }
+        }
+        .padding(.leading, Sp.s4)
+        .padding(.trailing, blank ? Sp.s4 : Sp.s1)
+        .frame(height: RoomSize.monthRow)
+    }
+
+    private func monthArrow(_ icon: String, _ label: String, enabled: Bool,
                             _ action: @escaping () -> Void) -> some View {
         Button {
             withAnimation(Feel.change) { action() }
@@ -209,7 +277,7 @@ struct FieldView: View {
             Image(systemName: icon)
                 .font(Ty.headline.font)
                 .foregroundStyle(enabled ? Theme.strong : Theme.disabled)
-                .frame(width: Sz.touch, height: Sz.touch, alignment: align)
+                .frame(width: Sz.touch, height: Sz.touch)
                 .contentShape(Rectangle())
         }
         .buttonStyle(DomyPressStyle())
@@ -217,19 +285,41 @@ struct FieldView: View {
         .accessibilityLabel(label)
     }
 
-    // MARK: 分析（方向 B 一張大圖）
+    // MARK: 背面：分析
 
     @ViewBuilder
-    private var chartSide: some View {
-        if let c = store.state.recordChart(today: t) { WeekChartCard(chart: c) }
-        smallCharts
-        if let line = store.state.skipLine(today: t) {
-            Card { RowLabel(text: "跳過原因", value: line) }
-                .accessibilityElement(children: .combine)
+    private var chartPage: some View {
+        if store.state.habit == nil {
+            paperLine("現在沒有在養的")
+        } else {
+            VStack(spacing: 0) {
+                // 第一行直接講答案；資料不夠就不寫
+                if let line = answerLine { paperLine(line) }
+                if let c = store.state.recordChart(today: t) { WeekChartCard(chart: c) }
+                smallCharts
+                if let line = store.state.skipLine(today: t) {
+                    RowSep()
+                    RowLabel(text: "跳過原因", value: line)
+                        .accessibilityElement(children: .combine)
+                }
+                if let m = store.state.monthReport(today: t, back: 0) {
+                    RowSep()
+                    paperLine("這個月：跳過 \(m.leave) 天・漏掉 \(RecordWords.missed(m)) 天")
+                }
+            }
         }
-        weekList
-        // 季稽核的舊入口（交給 AI 的那一版）2026-12-25 整條拿掉。
-        // 新的「看這一季」在牠的卡上（SlimeCard）和設定裡（RecordExtras），這一頁沒有入口
+    }
+
+    /// 紙上的一行字
+    private func paperLine(_ text: String) -> some View {
+        Text(text)
+            .domyType(Ty.subheadline)
+            .monospacedDigit()
+            .foregroundStyle(Theme.sub)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, Sp.s4)
+            .padding(.vertical, Sp.s3)
     }
 
     /// 星期幾、幾點做兩張小卡並排；資料不夠的那張不出，只剩一張就佔整排
@@ -244,22 +334,6 @@ struct FieldView: View {
             }
             // 兩張一樣高
             .fixedSize(horizontal: false, vertical: true)
-        }
-    }
-
-    /// 看過的週報：原本是橫滑的一列週卡，改成直排的列（換頁是左右滑，頁裡不能再橫滑）
-    @ViewBuilder
-    private var weekList: some View {
-        let weeks = store.state.reviewedWeeks(today: t)
-        if !weeks.isEmpty {
-            DomySection(title: "看過的週報") {
-                ForEach(Array(weeks.enumerated()), id: \.element.id) { i, w in
-                    if i > 0 { RowSep() }
-                    RowButton(text: "第 \(w.number) 週", value: "\(w.done) 天") { openWeek = w }
-                        // 讀屏的字自己寫（ReviewedWeek.spoken 在 AI/WeekReview.swift，那邊的字不歸這一頁管）
-                        .accessibilityLabel("第 \(w.number) 週，做了 \(w.done) 天")
-                }
-            }
         }
     }
 }
@@ -307,7 +381,7 @@ private struct RecordDayCard: View {
     private func actions(_ c: DayCard) -> some View {
         switch c.action {
         case .goToday:
-            DomyButton("回今天頁按住", variant: .secondary) {
+            DomyButton("回窗台按住", variant: .secondary) {
                 dismiss()
                 withAnimation(Feel.transition) { store.page = 1 }
             }
@@ -346,6 +420,8 @@ struct MonthGrid: View {
     /// 這兩個是一對，淺深模式同色；日期不能用 Theme.ink（深色模式會變成淺字壓在亮果凍上）
     var jelly: Color
     var jellyInk: Color
+    /// 掛在牆上的掛曆用：星期列高 20、每列高 40（`RoomSize.weekRow`／`dayRow`），上下不再多留
+    var compact: Bool = false
     var pick: (DayKey) -> Void
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 0), count: 7)
 
@@ -363,16 +439,21 @@ struct MonthGrid: View {
     /// 白殼那隻（湯圓）在淺色紙上、深殼那隻（仙草）在深色紙上，都要靠這一圈才看得出形狀
     private static let edgeFade: Double = 0.5
 
+    /// 一格多高（不含上下的留白）、星期那一列多高（nil 是照字高）
+    private var rowHeight: CGFloat { compact ? RoomSize.dayRow : Sz.touch }
+    private var weekHeight: CGFloat? { compact ? RoomSize.weekRow : nil }
+
     var body: some View {
         LazyVGrid(columns: columns, spacing: 0) {
             ForEach(0..<7, id: \.self) { i in
                 Text(DayKey.weekNames[i])
                     .domyType(Ty.footnote)
                     .foregroundStyle(Theme.sub)
+                    .frame(height: weekHeight)
                     .accessibilityHidden(true)
             }
             ForEach(0..<month.lead, id: \.self) { i in
-                Color.clear.frame(height: Sz.touch).id("lead-\(i)")
+                Color.clear.frame(height: rowHeight).id("lead-\(i)")
             }
             ForEach(month.days, id: \.day) { d in cell(d) }
         }
@@ -405,8 +486,8 @@ struct MonthGrid: View {
             .frame(width: width, height: height)
             .background(done ? jelly : Color.clear, in: JellyDropShape())
             .overlay { outline(d.kind, isToday: isToday) }
-            .frame(maxWidth: .infinity, minHeight: Sz.touch)
-            .padding(.vertical, Sp.s1)
+            .frame(maxWidth: .infinity, minHeight: rowHeight)
+            .padding(.vertical, compact ? 0 : Sp.s1)
             .contentShape(Rectangle())
     }
 

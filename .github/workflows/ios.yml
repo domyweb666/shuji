@@ -47,6 +47,10 @@ jobs:
       - name: Xcode 版本
         run: xcodebuild -version
 
+      # Xcode 26 的 Metal 編譯器要另外下載，沒裝的話 SlimeDent.metal 編不過
+      - name: 裝 Metal 工具
+        run: xcodebuild -downloadComponent MetalToolchain
+
       - name: 挑一台可用的 iPhone 模擬器（最新 iOS runtime，用 UDID 指定）
         id: sim
         run: |

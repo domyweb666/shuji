@@ -2,7 +2,9 @@ import SwiftUI
 import UIKit
 import VeggieKit
 
-/// 三頁：大家｜今天｜紀錄（2026-12-22 重排，設定收到大家、紀錄右上角的齒輪），左右滑換頁（多米 2026-12-13：「不用下面選單了，改用左右滑」）。
+/// 三面牆：架子｜窗台｜月曆（2026-12-25 房間三面牆，docs/房間三面牆-規格.md；膠囊的字與讀屏群組名跟著改，型別與頁碼照舊）。
+/// 抽屜（DrawerTray）疊在最上層；牠開口問（SillAskLayer）疊在窗台那一頁上；抽屜或便條大卡開著時膠囊藏起來。
+/// 原本是三頁：大家｜今天｜紀錄（2026-12-22 重排，設定收到大家、紀錄右上角的齒輪），左右滑換頁（多米 2026-12-13：「不用下面選單了，改用左右滑」）。
 /// 最下面是一顆紙色膠囊寫「大家／今天／紀錄」，可以點（2026-12-23 介面重新規劃，原本是三個不能點的小點）。三頁的底都是牆色。
 /// 從沒種過（第一次用）才是整頁的首次設定；收起最後一個之後三頁照舊在，今天頁換成空狀態（03 第 1 項）。
 struct RootView: View {
@@ -18,10 +20,12 @@ struct RootView: View {
     private static let minute = Timer.publish(every: 60, on: .main, in: .common).autoconnect()
 
     /// 三頁的名字（分頁膠囊上的字）
-    private static let pageNames: [String] = ["大家", "今天", "紀錄"]
+    private static let pageNames: [String] = ["架子", "窗台", "月曆"]
 
-    /// 分頁膠囊在不在：第一次用（首次設定）和推進第二層時不在
-    private var tabsShown: Bool { !store.state.isFirstRun && store.route.isEmpty }
+    /// 分頁膠囊在不在：第一次用（首次設定）、推進第二層、抽屜或便條大卡開著時不在
+    private var tabsShown: Bool {
+        !store.state.isFirstRun && store.route.isEmpty && !RoomState.shared.coversTabs
+    }
 
     var body: some View {
         @Bindable var store = store
@@ -34,6 +38,8 @@ struct RootView: View {
                         .navigationBarTitleDisplayMode(.inline)
                 }
         }
+        // 抽屜拉開的那一層：蓋在三面牆與膠囊上面，提示條還在它上面
+        .overlay { DrawerTray() }
         .overlay(alignment: .bottom) {
             if let text = store.toast {
                 ToastView(text: text, icon: store.toastIcon, action: store.toastAction,
@@ -64,9 +70,6 @@ struct RootView: View {
             try? await Task.sleep(for: .seconds(0.8))
             guard !Task.isCancelled, store.state.log(on: store.today)?.t == .done else { return }
             presentAsk()
-        }
-        .sheet(item: $ask) { which in
-            AskSheet(ask: which)
         }
     }
 
@@ -103,7 +106,7 @@ struct RootView: View {
         }
         .overlay(alignment: .top) {
             // 捲上去的字不要疊在時間上：狀態列那一條三頁都是牆色
-            Theme.wall.frame(height: 0).background(Theme.wall.ignoresSafeArea(edges: .top)) // domy-ignore: 只借安全區那一條，自己不佔高
+            Theme.wall.frame(height: 0).background { statusStrip.ignoresSafeArea(edges: .top) } // domy-ignore: 只借安全區那一條，自己不佔高
         }
         .background {
             // 不算鍵盤，只要手勢條那一段
@@ -122,13 +125,20 @@ struct RootView: View {
         }
     }
 
+    /// 狀態列那一條：牆色。便條大卡開著的時候跟著壓暗（大卡畫在這一條下面，自己蓋不到；顏色與深淺跟 SillNoteSheet 的壓暗同一組）。
+    /// 抽屜的壓暗疊在整個 NavigationStack 上面，本來就蓋得到
+    private var statusStrip: some View {
+        let dim: Double = RoomState.shared.noteOpen ? SillSize.dim : 0
+        return Theme.wall.overlay(Theme.roomNoteInk.opacity(dim))
+    }
+
     /// 左右滑的三頁（2026-12-13 從系統分頁列換回來，分頁列整條拿掉）。
     /// 不用 TabView(.page)：它的頁面只有安全區那麼高，忽略安全區之後內容會上下置中、標題跑掉
     private func pager(page: Binding<Int>) -> some View {
         ScrollView(.horizontal) {
             HStack(spacing: 0) {
                 pageBox(0, page.wrappedValue) { FarmView(paged: true) }
-                pageBox(1, page.wrappedValue) { TodayView() }
+                pageBox(1, page.wrappedValue) { sill }
                 pageBox(2, page.wrappedValue) { FieldView() }
             }
             .scrollTargetLayout()
@@ -159,10 +169,20 @@ struct RootView: View {
             if let now = shown, now != page.wrappedValue { page.wrappedValue = now }
         }
         .scrollIndicators(.hidden)
+        // 捏著牠的時候不翻頁；便條大卡或抽屜開著也不翻
+        .modifier(SlimeHoldLock(also: RoomState.shared.coversTabs))
         // 底下讓出分頁膠囊那一條
         .environment(\.domyBottomInset, PageTabs.clearance + bottomSafe)
         // 內容鋪到螢幕最底，木櫃不會在手勢條上面斷掉
         .ignoresSafeArea(.container, edges: .bottom)
+    }
+
+    /// 窗台那一頁：上面疊牠開口問的那一層（SillAsk.swift）。牠在窗台問的時候，窗台不畫長按排與泡泡。
+    /// 「放手兩週到了」不是 AutoAsk，SillAskLayer 自己看 store 問，所以這裡補上 showLetGoEnd
+    private var sill: some View {
+        TodayView()
+            .environment(\.sillAsking, SillAskLayer.asking(ask) || store.showLetGoEnd)
+            .overlay { SillAskLayer(ask: $ask) }
     }
 
     private func pageBox<Content: View>(_ tag: Int, _ current: Int, @ViewBuilder _ content: () -> Content) -> some View {

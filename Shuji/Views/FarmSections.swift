@@ -1,7 +1,7 @@
 import SwiftUI
 
-// 大家頁架子下面那幾段（2026-12-23 介面重新規劃）：之後想養的（從紙卡那一列點開的卡）、收起來的、以前養成的。
-// 入口跟原本一樣多，只是從一格一格有插畫的卡換成紙卡裡一列一列的字；小籤用 BasketCards.swift 原本那幾個。
+// 紙箱裡那幾段（2026-12-25 房間三面牆：從架子下面搬進紙箱點開的卡 BoxSheet，ShelfWallParts.swift）：
+// 之後想養的、收起來的、以前養成的。一列一列的字；小籤用 BasketCards.swift 原本那幾個。
 
 /// 收起來的：養到一半先停下來的，一個一列。點了開原本那張卡（現在養回來、排進排隊）
 struct FarmShelved: View {
@@ -21,7 +21,7 @@ struct FarmShelved: View {
     }
 }
 
-/// 之後想養的那張卡：從大家頁紙卡的「之後想養的」那一列點開。右上有關掉
+/// 之後想養的那張卡（單獨一張）。現在入口在紙箱裡（BoxSheet 直接放 FarmQueue），這張留著給舊截圖測試
 struct FarmQueueSheet: View {
     var body: some View {
         SheetFrame(close: true) {

@@ -116,6 +116,49 @@ final class ContrastTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(ratio(Theme.fg2, Theme.sheetBackground, .dark), 4.5)
     }
 
+    // MARK: 房間三面牆（docs/房間三面牆-規格.md 第六節，值照 gen.py 的 DAY／NIGHT）
+
+    func testRoomColorValues() {
+        assertHex(Theme.roomNote, .light, 0xFFF4D2)
+        assertHex(Theme.roomNote, .dark, 0xE6D9B4)
+        assertHex(Theme.roomNoteInk, .light, 0x2A211C)
+        assertHex(Theme.roomNoteInk, .dark, 0x2A211C)
+        assertHex(Theme.roomCork, .light, 0xD7B585)
+        assertHex(Theme.roomCork, .dark, 0x7D6A63)
+        assertHex(Theme.roomCorkLine, .light, 0xA9763F)
+        assertHex(Theme.roomCorkLine, .dark, 0x55443F)
+        assertHex(Theme.roomRail, .light, 0xC98F5A)
+        assertHex(Theme.roomRail, .dark, 0x7A5F62)
+        assertHex(Theme.roomBrass, .light, 0xE2B96A)
+        assertHex(Theme.roomLine, .dark, 0x5A3A22)
+    }
+
+    func testRoomNoteReadable() {
+        // 便條固定淺黃底深字：主字淺 14.35、深 11.22；次字淺 6.00、深 4.69
+        for style in [UIUserInterfaceStyle.light, .dark] {
+            XCTAssertGreaterThanOrEqual(ratio(Theme.roomNoteInk, Theme.roomNote, style), 4.5)
+            XCTAssertGreaterThanOrEqual(ratio(Theme.roomNoteSub, Theme.roomNote, style), 4.5)
+        }
+    }
+
+    func testRoomThingsStandOut() {
+        // 紙箱上「收起來」那張籤 9.80；銅件的描邊對銅 5.52；草帽的描邊對帽簷 6.29、對帽頂 5.29
+        XCTAssertGreaterThanOrEqual(ratio(Theme.roomLine, Theme.roomBoxLabel, .light), 4.5)
+        XCTAssertGreaterThanOrEqual(ratio(Theme.roomLine, Theme.roomBrass, .light), 3)
+        XCTAssertGreaterThanOrEqual(ratio(Theme.roomLine, Theme.roomStraw, .light), 3)
+        XCTAssertGreaterThanOrEqual(ratio(Theme.roomLine, Theme.roomStrawCrown, .light), 3)
+        // 軟木板的框在淺色牆上 3.22；草帽沒編到的虛線在深色牆上 7.22
+        XCTAssertGreaterThanOrEqual(ratio(Theme.roomCorkLine, Theme.wall, .light), 3)
+        XCTAssertGreaterThanOrEqual(ratio(Theme.roomStrawGhost, Theme.wall, .dark), 3)
+        XCTAssertGreaterThanOrEqual(ratio(Theme.roomStrawGhost, Theme.wall, .light), 3)
+        // 「開窗」小籤、掛曆的翻頁鈕：深梅紫字在紙上
+        XCTAssertGreaterThanOrEqual(ratio(Theme.strong, Theme.paper, .light), 4.5)
+        XCTAssertGreaterThanOrEqual(ratio(Theme.strong, Theme.paper, .dark), 4.5)
+        // 「新」：白字在梅紫上（淺 5.53）
+        XCTAssertGreaterThanOrEqual(ratio(Theme.onAccent, Theme.accent, .light), 4.5)
+        XCTAssertGreaterThanOrEqual(ratio(Theme.onAccent, Theme.accent, .dark), 4.5)
+    }
+
     func testAccentColorAssetIsPlum() throws {
         // 系統確認框、選單打勾吃的是 AccentColor 資產，要跟 Theme.accent 同一個梅紫
         // 測試掛在 app 上跑（TEST_HOST），Bundle.main 就是 app

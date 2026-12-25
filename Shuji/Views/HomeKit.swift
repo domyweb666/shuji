@@ -74,7 +74,8 @@ struct PageTabs: View {
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
         .animation(Feel.change, value: selection)
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("頁面")
+        // 房間三面牆（2026-12-25）：架子｜窗台｜月曆
+        .accessibilityLabel("三面牆")
     }
 
     private func tab(_ i: Int, _ name: String) -> some View {

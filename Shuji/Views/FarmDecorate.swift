@@ -1,7 +1,8 @@
 import SwiftUI
 
-// 大家頁佈置的畫面（docs/完整版買斷-規格.md 第 5 項）。規則與格子的編法在 Core/FarmArrange.swift。
-// 這裡有：架上的一樣東西怎麼畫（FarmThingView）、擺東西的那幾層架子（DecorShelves，平常看的）、
+// 架子擺東西的畫面（docs/完整版買斷-規格.md 第 5 項）。規則與格子的編法在 Core/FarmArrange.swift。
+// 入口是點架子牆上的擺飾、紀念品或「擺東西」空位（2026-12-25 房間三面牆，FarmView.startArranging）。
+// 這裡有：架上的一樣東西怎麼畫（FarmThingView）、擺東西的那幾層架子（DecorShelves，舊畫法，架子牆不用了，收尾再刪）、
 // 佈置中的整塊畫面（FarmEditor：換牠們的位子、把托盤裡的東西擺上架、拿掉）。
 //
 // 佈置有兩種操作，做的事一樣：

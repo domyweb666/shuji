@@ -104,6 +104,51 @@ enum Theme {
     /// 輸入框的邊：淺 #8F8073（對紙 3.67、對牆 3.13）、深 #A39DB2（對紙 3.60、對牆 4.29）
     static let inputBorder = Color(domyLight: 0x8F8073, domyDark: 0xA39DB2)
 
+    // MARK: 房間三面牆（2026-12-25，docs/房間三面牆-規格.md 第六節；值照 .uiux/房間三面牆-2026-12-25/gen.py 的 DAY／NIGHT）
+    // 都是房間裡的東西自己的顏色（便條、軟木板、帽架、銅把手、紙箱、草帽），不是字與底的介面色。
+
+    /// 便條的紙：淺黃，深色只調暗一階（還是淺底）
+    static let roomNote = Color(domyLight: 0xFFF4D2, domyDark: 0xE6D9B4)
+    /// 便條上的主字（淺深同色）：對便條淺 14.35、深 11.22
+    static let roomNoteInk = hex(0x2A211C)
+    /// 便條上的次字（淺深同色）：對便條淺 6.00、深 4.69
+    static let roomNoteSub = hex(0x6A5A4E)
+    /// 軟木板的面與框
+    static let roomCork = Color(domyLight: 0xD7B585, domyDark: 0x7D6A63)
+    static let roomCorkLine = Color(domyLight: 0xA9763F, domyDark: 0x55443F)
+    /// 帽架那根桿
+    static let roomRail = Color(domyLight: 0xC98F5A, domyDark: 0x7A5F62)
+    /// 銅：窗把手、抽屜把手、櫃門把手、掛鉤、便條上的膠帶（淺深同色）
+    static let roomBrass = hex(0xE2B96A)
+    /// 房間裡插畫的描邊（深棕，淺深同色）：對銅 5.52、對草帽 5.29 以上、對紙箱的籤 9.80
+    static let roomLine = hex(0x5A3A22)
+    /// 木櫃上的框線（抽屜、櫃門）與地板線上的那道深影，用的時候配透明度
+    static let roomEdge = hex(0x281206)
+    /// 還沒拿到的明信片那格虛線、空圖釘
+    static let roomEmpty = Color(domyLight: 0x5A3A22, domyDark: 0xE6DCF0)
+    /// 釘著明信片的紅圖釘、牆上的釘子
+    static let roomPin = hex(0xD9564F)
+    static let roomNail = hex(0xB9B2AA)
+    /// 明信片的白邊（印好的，淺深同色）
+    static let roomCard = hex(0xFFFFFF)
+    /// 草帽三色：帽簷、帽頂、編織紋（散開的草也用帽頂色）
+    static let roomStraw = hex(0xEBC777)
+    static let roomStrawCrown = hex(0xE2B45C)
+    static let roomStrawWeave = hex(0xC9973F)
+    /// 草帽的帽帶（印好的梅紫，淺深同色）
+    static let roomStrawBand = hex(0x8B5A71)
+    /// 草帽還沒編到的那一圈虛線：深色牆上換成淺的（對深色牆 7.22）
+    static let roomStrawGhost = Color(domyLight: 0x5A3A22, domyDark: 0xD5CCDD)
+    /// 紙箱：箱蓋、箱身、封箱膠帶、箱上的籤（籤上的字用 roomLine）
+    static let roomBoxFlap = hex(0xD9B07A)
+    static let roomBox = hex(0xC99C63)
+    static let roomBoxTape = hex(0xE8D2A6)
+    static let roomBoxLabel = hex(0xFFFAF3)
+    /// 燭火、火心、光暈（光暈用的時候配透明度）
+    static let roomFlame = hex(0xFFB43B)
+    static let roomFlameCore = hex(0xFFE9A8)
+    static let roomGlow = hex(0xFFD678)
+
     // MARK: 插畫色（Garden）開始
     // tools/check-ui-tokens.mjs 檢查：從這行到「插畫色（Garden）結束」不准引用介面的梅紫代號
     // （accent、strong、soft、tint、bright、brand）。值都寫成色碼，調介面梅紫時地瓜和花不會被一起拉走。

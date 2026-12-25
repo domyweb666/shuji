@@ -815,9 +815,11 @@ struct SlimeTraitChips: View {
 
 // MARK: - 捏一捏
 
-/// 捏一捏（docs/史萊姆-農場-規格.md 第三批）：按住牠一下再拖，身體跟著手指壓扁、拉高，放開彈回來。
-/// 苗圃和今天頁共用。不存檔、不記次數。減少動態時不捏。
-/// 掛在 SlimeView 外面：變形的支點在腳底，只有牠身上那一塊收得到手勢，位子不會跟著變形跑
+/// 捏一捏（docs/史萊姆-農場-規格.md 第三批）：身體跟著手指壓扁、拉高，放開彈回來。
+/// 今天頁和畢業頁共用。不存檔、不記次數。減少動態時不捏。
+/// 掛在 SlimeView 外面：變形的支點在腳底，只有牠身上那一塊收得到手勢，位子不會跟著變形跑。
+/// 2026-12-25 一碰就陷：平常手指一碰就有反應、手指那一塊凹下去，有給 lift 的還能拎著走（Core/SlimeSoft.swift）。
+/// 瞄準中（拉彈弓）和減少動態走原本那條：按住 delay 再拖
 struct SlimeSqueeze: ViewModifier {
     /// 身體多寬（點），拖多遠算捏到底照這個比
     var width: CGFloat
@@ -833,6 +835,8 @@ struct SlimeSqueeze: ViewModifier {
     /// onPull 拉到哪（沒按住是 nil）；onFling 放手，回 true 就是飛出去了，不做捏完那些事
     var onPull: ((CGSize?) -> Void)? = nil
     var onFling: ((CGSize) -> Bool)? = nil
+    /// 能拎到哪（今天頁窗台那隻才給）。沒給就只捏、身體不走
+    var lift: SlimeSoft.Bounds? = nil
     @State private var flung: Bool = false
     /// 輪到第幾個、做了幾次、這次做哪個
     @State private var turn: Int = 0
@@ -843,14 +847,59 @@ struct SlimeSqueeze: ViewModifier {
     @State private var smileTask: Task<Void, Never>? = nil
     /// 按住之後手指拖了多遠；沒按住是 nil。放開、被打斷都會自己回到 nil
     @GestureState private var pinch: CGSize? = nil
+    /// 一碰就陷那條路：手指、身體現在的樣子、位子多大、這一隻是不是正被捏著、上次啵和落地是幾時
+    @GestureState private var touch: SlimeTouch? = nil
+    @State private var soft: SlimeSoft = SlimeSoft()
+    @State private var seat: CGSize = CGSize.zero
+    @State private var gripping: Bool = false
+    @State private var poppedAt: Date = Date.distantPast
+    @State private var landedAt: Date = Date.distantPast
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// 截圖用：固定畫成被按著、或拎在半空
+    @Environment(\.slimeSoftShot) private var shot
 
     /// 按住多久才算捏（拉彈弓也是同一個）。比這個早滑走的是在捲頁面，比這個早放開的是點一下
     static let delay: Double = 0.15
     /// 放開之後笑多久
     private static let smileSeconds: Double = 0.9
 
+    /// 一碰就陷：平常都走這條。瞄準中（拉彈弓）、減少動態走原本那條
+    private var softMode: Bool { !reduceMotion && onFling == nil }
+
     func body(content: Content) -> some View {
+        Group {
+            if softMode {
+                softBody(content)
+            } else {
+                oldBody(content)
+            }
+        }
+        .onChange(of: pinch != nil) { _, down in
+            if down {
+                Haptic.squeeze()
+                SoundPlayer.shared.squeeze()
+            } else if flung {
+                flung = false
+            } else {
+                SoundPlayer.shared.unsqueeze()
+                smile()
+                release()
+            }
+        }
+        .onChange(of: pinch) { _, now in onPull?(now) }
+        .onChange(of: touch) { old, now in touched(old, now) }
+        .onDisappear {
+            // 捏到一半畫面收掉：捲動要放開
+            guard gripping else { return }
+            gripping = false
+            SlimeHold.shared.held = false
+        }
+    }
+
+    // MARK: 原本那條（拉彈弓、減少動態）
+
+    @ViewBuilder
+    private func oldBody(_ content: Content) -> some View {
         let held: Bool = pinch != nil
         let shape: CGSize = squished
         // 被捏著擠成 > <，放開笑一下
@@ -864,31 +913,142 @@ struct SlimeSqueeze: ViewModifier {
             // 按住、放開那一下用彈的；拖的過程直接跟手指
             .animation(Feel.open, value: held)
             .contentShape(Rectangle())
-        Group {
-            if let onTap {
-                if reduceMotion && onFling == nil {
-                    figure.onTapGesture { onTap() }
-                } else {
-                    // 先看是不是按住：按住那一段成立了，點一下就不算
-                    figure.gesture(squeeze.exclusively(before: TapGesture().onEnded { onTap() }))
-                }
+        if let onTap {
+            if reduceMotion && onFling == nil {
+                figure.onTapGesture { onTap() }
             } else {
-                figure.gesture(squeeze, including: reduceMotion ? .subviews : .all)
+                // 先看是不是按住：按住那一段成立了，點一下就不算
+                figure.gesture(squeeze.exclusively(before: TapGesture().onEnded { onTap() }))
+            }
+        } else {
+            figure.gesture(squeeze, including: reduceMotion ? .subviews : .all)
+        }
+    }
+
+    // MARK: 一碰就陷（2026-12-25）
+
+    /// 身體畫成位子的幾倍
+    private var bodyScale: CGFloat {
+        guard let look else { return 1 }
+        return SlimeView.bodyScale(look.stage)
+    }
+
+    /// 現在要畫的樣子。沒人碰、都回原形的時候就是 Pose.rest，畫面跟沒有這一層一樣
+    private var shownPose: SlimeSoft.Pose {
+        guard let shot, let lift, seat.width > 0, seat.height > 0 else { return soft.pose }
+        return SlimeSoft.sample(shot, width: Double(seat.width), height: Double(seat.height),
+                                foot: Double(anchor.y), scale: Double(bodyScale), bounds: lift)
+    }
+
+    private func softBody(_ content: Content) -> some View {
+        let pose: SlimeSoft.Pose = shownPose
+        // 截圖固定畫的那兩種也算被捏著
+        let held: Bool = touch != nil || (shot != nil && lift != nil)
+        // 被捏著、拎在半空擠成 > <，放開笑一下
+        let face: SlimeMood? = (held || pose.lifted) ? SlimeMood.squeeze : (pleased ? SlimeMood.happy : nil)
+        let spot: CGPoint = CGPoint(x: CGFloat(pose.dentX) * seat.width, y: CGFloat(pose.dentY) * seat.height)
+        let depth: CGFloat = seat.width > 0 ? CGFloat(pose.dent) : 0
+        return acted(content)
+            .transformEnvironment(\.slimeMood) { mood in
+                if let face { mood = face }
+            }
+            // 凹在最裡面：跟著身體一起壓扁、一起走
+            .modifier(SlimeDentFX(spot: spot, radius: width * bodyScale * SlimeSoftTune.dentRadius, depth: depth,
+                                  pad: width * SlimeSoftTune.dentPad))
+            .modifier(SlimeLean(shift: CGFloat(pose.lean), foot: anchor.y))
+            .scaleEffect(x: CGFloat(pose.wide), y: CGFloat(pose.tall), anchor: anchor)
+            // 收手勢的那一塊不跟著變形，但跟著牠走（拎在半空也抓得到）
+            .overlay { handle }
+            .offset(x: CGFloat(pose.dx), y: CGFloat(pose.dy))
+            .background { ticker }
+    }
+
+    /// 收手勢的那一塊，順便量位子多大
+    private var handle: some View {
+        GeometryReader { geo in
+            Color.clear
+                .contentShape(Rectangle())
+                .gesture(softDrag(frame: geo.frame(in: .global)))
+                .onChange(of: geo.size, initial: true) { _, size in seat = size }
+        }
+    }
+
+    /// 只有這一個拖的手勢，不疊點擊（疊了會慢，見 AchievementDetailView）。點一下在 touched 裡自己認
+    private func softDrag(frame: CGRect) -> some Gesture {
+        DragGesture(minimumDistance: 0, coordinateSpace: .global)
+            .updating($touch) { value, state, _ in
+                let far: CGFloat = hypot(value.translation.width, value.translation.height)
+                if let before = state {
+                    state = SlimeTouch(start: before.start, move: value.translation, far: max(before.far, far),
+                                       began: before.began, frame: before.frame)
+                } else {
+                    state = SlimeTouch(start: value.startLocation, move: value.translation, far: far,
+                                       began: Date(), frame: frame)
+                }
+            }
+    }
+
+    /// 身體還在動才一格一格算；回原形就停
+    private var ticker: some View {
+        TimelineView(.animation(minimumInterval: SlimeSoftTune.frame, paused: soft.isResting || shot != nil)) { line in
+            Color.clear.onChange(of: line.date) { old, now in tick(now.timeIntervalSince(old)) }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    private func tick(_ dt: Double) {
+        let events: [SlimeSoft.Event] = soft.step(dt, bounds: lift ?? SlimeSoft.Bounds.none)
+        let now: Date = Date()
+        for event in events {
+            switch event {
+            case .unstick:
+                // 啵、落地各自隔 fxGap 才再出聲、再震
+                if now.timeIntervalSince(poppedAt) > SlimeSoftTune.fxGap {
+                    poppedAt = now
+                    Haptic.unstick()
+                    SoundPlayer.shared.unstick()
+                }
+            case .land(let power):
+                if now.timeIntervalSince(landedAt) > SlimeSoftTune.fxGap {
+                    landedAt = now
+                    Haptic.bump(power)
+                    SoundPlayer.shared.land()
+                }
             }
         }
-        .onChange(of: held) { _, down in
-            if down {
+    }
+
+    /// 手指按下、拖、放開（被捲動搶走、被打斷也會到這裡，now 是 nil）
+    private func touched(_ old: SlimeTouch?, _ now: SlimeTouch?) {
+        if let now {
+            if old == nil {
+                soft.fit(width: Double(now.frame.width), height: Double(now.frame.height),
+                         foot: Double(anchor.y), scale: Double(bodyScale))
+                soft.grab(x: Double(now.start.x - now.frame.minX), y: Double(now.start.y - now.frame.minY),
+                          canLift: lift != nil)
+                gripping = true
+                SlimeHold.shared.held = true
                 Haptic.squeeze()
                 SoundPlayer.shared.squeeze()
-            } else if flung {
-                flung = false
-            } else {
-                SoundPlayer.shared.unsqueeze()
-                smile()
-                release()
             }
+            soft.drag(dx: Double(now.move.width), dy: Double(now.move.height))
+        } else if let old {
+            let lifted: Bool = soft.pose.lifted
+            soft.release()
+            gripping = false
+            SlimeHold.shared.held = false
+            SoundPlayer.shared.unsqueeze()
+            // 幾乎沒動、很快就放開：點一下
+            let quick: Bool = Date().timeIntervalSince(old.began) < SlimeSoftTune.tapSeconds
+            if let onTap, quick, old.far < SlimeSoftTune.tapTravel {
+                onTap()
+                return
+            }
+            smile()
+            // 還在半空就不做動作，等牠掉回去
+            if !lifted { release() }
         }
-        .onChange(of: pinch) { _, now in onPull?(now) }
     }
 
     /// 有給 look 才掛動作；沒給的（苗圃）跟原本一樣
@@ -924,8 +1084,7 @@ struct SlimeSqueeze: ViewModifier {
         }
     }
 
-    /// 先按住一下，接著才跟手指。直接用拖的手勢會把捲動吃掉；
-    /// 這樣還沒按住就滑走的，按住那一段先失敗，頁面照樣捲
+    /// 原本那條：先按住一下，接著才跟手指。還沒按住就滑走的，按住那一段先失敗，頁面照樣捲
     private var squeeze: some Gesture {
         LongPressGesture(minimumDuration: SlimeSqueeze.delay)
             .sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .global))

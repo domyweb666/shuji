@@ -20,10 +20,10 @@ struct SlimeFamilyView: View {
                 }
             }
             nextEgg
-            // 有畢業的坐在大家頁的架子上才有入口
+            // 有畢業的坐在架子上才有入口
             if !store.state.slimeResidents(today: store.today).isEmpty {
-                // 大家是第 0 頁（2026-12-22 三頁重排）：收掉第二層、滑過去，不再多推一層
-                DomyButton("去看大家", variant: .secondary) {
+                // 架子是第 0 頁（2026-12-22 三頁重排）：收掉第二層、滑過去，不再多推一層
+                DomyButton("去看架子", variant: .secondary) {
                     store.route = []
                     store.page = 0
                 }

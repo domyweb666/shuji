@@ -898,11 +898,11 @@ final class Store {
 
     // MARK: 設定
 
-    /// 從今天、田、這週的田過來改開關句：先推設定、再推開關句那頁（返回會先到設定，再回原本那一頁）。
-    /// 設定不是一頁了（2026-12-22），所以不換頁
+    /// 從便條的「卡住了」、看這一季過來改開關句：直接推開關句那頁，返回就回原本那一面牆
+    /// （2026-12-25 房間三面牆：設定收進抽屜了，不再先經過舊設定頁）
     func openSentence(_ target: SettingsTarget?) {
         settingsTarget = target
-        route = [.settings, .sentence]
+        route = [.sentence]
     }
 
     /// 改開關句：每個改到的欄位留一筆改版（原值、新值、從哪裡改）

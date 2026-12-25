@@ -162,7 +162,7 @@ struct PostcardRow: View {
     }
 }
 
-/// 全部的明信片：最上面是兩個遠門，下面十扇窗十排。從大家頁紙卡的「明信片」那一列、牠的卡的「去過的地方」進來
+/// 全部的明信片：最上面是兩個遠門，下面十扇窗十排。從架子牆的軟木板（點板子或空圖釘）、牠的卡的「去過的地方」進來
 struct PostcardsView: View {
     @Environment(Store.self) private var store
     @State private var picked: Postcard? = nil

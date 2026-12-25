@@ -1,14 +1,15 @@
 import SwiftUI
 
-/// 主畫面「今天」。狀態照原型 renderMain 的順序：
-/// 挖出來了 → 放手測試 → 停了超過兩週 → 今天做了 → 今天跳過 → 還沒做（按住）。
-/// 版面：日期一行（右邊跳過／復原）→ 習慣那句當大標題 → 坐在窗台上的史萊姆 → 木櫃上的格子和長按鈕（TodayStage、HomeScene）。
-/// 2026-12-22 史萊姆當主角、藤不畫了（docs/史萊姆為主-第一批規格.md）。2026-12-23 介面重新規劃：地瓜圓盤換成木櫃上的長按鈕，
-/// 按住就是「今天做了」；記好、跳過、放手時同一個位置換樣子。要讀的字都在牆上。
+/// 窗台那面牆（中間那一頁；2026-12-25 房間三面牆，docs/房間三面牆-規格.md 第二節「窗台」）。
+/// 狀態：畢業了（DugView）→ 沒有在養的（TodayEmpty）→ 平常（窗、牠、木櫃，TodayStage）。
+/// 版面：窗從安全區下 20 長到窗台；習慣那句話寫在窗框左上的便條上，點便條開大卡（改這個習慣、今天跳過／復原今天、卡住了）；
+/// 木櫃上是長按排、抽屜、櫃門貼紙，最底下一條地板。原本的日期列、大標、右上的跳過、切換選單都拿掉了。
+/// 放手兩週到了那一整頁也拿掉：由牠在窗台問（SillAsk.swift），LetGoEndView 這個型別先留著。
 struct TodayView: View {
     @Environment(Store.self) private var store
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.domyBottomInset) private var bottomInset
     @State private var sheet: TodaySheet? = nil
     @State private var adding = false
     @State private var paywall = false
@@ -16,7 +17,7 @@ struct TodayView: View {
     @State private var stageBusy: Bool = false
     /// 該問的時候它還在演，演完補問
     @State private var askWaiting: Bool = false
-    /// 窗戶打開了（TodayStage.opened）：開關句今天用不到了，先收掉讓窗戶長高
+    /// 窗戶打開了（TodayStage.opened）：窗框上的便條先收掉，才看得到要瞄哪裡
     @State private var windowOpen: Bool = false
 
     enum TodaySheet: String, Identifiable {
@@ -34,8 +35,6 @@ struct TodayView: View {
                 DugView(onAdd: addHabit)
             } else if store.state.habit == nil {
                 emptyState
-            } else if store.showLetGoEnd {
-                LetGoEndView(onAdd: addHabit)
             } else {
                 content
             }
@@ -63,7 +62,12 @@ struct TodayView: View {
         // 聲音引擎先在背景開好，第一次按住就不會頓（效能審查 2026-11-26 第 1 列）
         .onAppear { warmSound() }
         .onChange(of: store.page) { _, page in
-            if page == 1 { warmSound() }
+            if page == 1 {
+                warmSound()
+            } else {
+                // 滑到別面牆：便條大卡跟著收
+                RoomState.shared.noteOpen = false
+            }
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active && store.page == 1 { warmSound() }
@@ -78,7 +82,7 @@ struct TodayView: View {
 
     private var t: DayKey { store.today }
 
-    /// 切換選單、設定的「加一個習慣」：還有位子開整頁對答，滿了又沒買開付費單
+    /// 畢業頁的「加一個習慣」（舊呼叫留著）：還有位子開整頁對答，滿了又沒買開付費單
     private func addHabit() {
         if store.canAddHabit { adding = true } else if !Purchases.shared.isFull { paywall = true }
     }
@@ -96,128 +100,108 @@ struct TodayView: View {
         TodayEmpty(onAdd: { adding = true })
     }
 
+    // MARK: 平常
+
+    /// 整頁的寬高算一次版面（RoomLayout），窗、牠、木櫃照它排；便條疊在窗框左上，大卡蓋在整頁上
     private var content: some View {
         GeometryReader { geo in
+            // 這一頁在上安全區裡面，所以 top 給 0：原點就是安全區的下緣
+            let room = RoomLayout(size: geo.size, top: 0, bottomInset: bottomInset)
             ScrollView {
-                VStack(spacing: 0) {
-                    VStack(alignment: .leading, spacing: Sp.s6) {
-                        VStack(alignment: .leading, spacing: Sp.s2) {
-                            // 兩個以上才出切換列（5 改法 1）
-                            if store.state.growing.count > 1 { HabitSwitcher(onAdd: addHabit) }
-                            header
-                        }
-                        words
-                    }
-                    .animation(Feel.transition, value: store.state.log(on: t)?.t)
-                    .padding(.horizontal, Sz.screenMargin)
-                    .padding(.top, Theme.pageTop)
-                    .frame(maxWidth: Theme.contentMaxWidth)
-                    .fixedSize(horizontal: false, vertical: true)
-                    // 字和史萊姆之間至少隔一級；畫面矮的時候 TodayStage 會先縮牠
-                    Spacer(minLength: Sp.s5)
-                    TodayStage(watched: slimeWatched, busy: $stageBusy, opened: $windowOpen) { recordNode() }
+                ZStack(alignment: .topLeading) {
+                    TodayStage(room: room, watched: slimeWatched, busy: $stageBusy, opened: $windowOpen) { recordNode() }
+                    if !windowOpen { noteOnFrame(room) }
                 }
-                .frame(minHeight: geo.size.height)
+                .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
+                .animation(Feel.transition, value: windowOpen)
             }
             .scrollIndicators(.hidden)
             // 捏著牠的時候不捲
             .modifier(SlimeHoldLock())
+            .overlay { noteLayer(room) }
         }
         .background(Theme.homeWall(scheme))
-    }
-
-    private var header: some View {
-        let st = store.state.stats(today: t)
-        return HStack(spacing: Sp.s2) {
-            Text(GlanceCopy.todaySub(date: t.long, nodes: st.nodes))
-                .domyType(Ty.subheadline)
-                .foregroundStyle(Theme.fg2)
-                .contentTransition(.numericText())
-                .animation(Feel.change, value: st.nodes)
-                .accessibilityAddTraits(.isHeader)
-            Spacer(minLength: 0)
-            if store.state.habit != nil && store.state.letgo == nil { corner }
-        }
-        .frame(minHeight: Sz.iconButton)
     }
 
     /// 選單上的名字（舊呼叫留著）：規劃時打的那句；自己填、舊的習慣用最小一步
     static func title(_ h: Habit) -> String { h.title }
 
-    /// 還沒記是「跳過」，記了或跳過了是「復原」
+    // MARK: 便條
+
+    /// 窗框左上那張便條：習慣那句話加一行小字，點了開大卡
     @ViewBuilder
-    private var corner: some View {
-        if store.state.log(on: t) == nil {
-            HeaderPill(title: "跳過") { sheet = .skip }
-        } else {
-            HeaderPill(title: "復原") {
-                Haptic.remove()
-                store.undoToday()
-            }
+    private func noteOnFrame(_ room: RoomLayout) -> some View {
+        if let h: Habit = store.state.habit {
+            SillNoteButton(trigger: h.trigger, floor: store.state.activeFloor,
+                           sub: SillNoteWords.sub(store.state, today: t)) { openNote() }
+                .frame(width: room.noteWidth)
+                .padding(.leading, room.noteOrigin.x)
+                .padding(.top, room.noteOrigin.y)
+                .transition(.opacity)
         }
     }
 
-    // MARK: 土面上的字
-
+    /// 便條大卡（開著的時候 RootView 把分頁膠囊藏起來）
     @ViewBuilder
-    private var words: some View {
-        if let h = store.state.habit {
-            let floor = store.state.activeFloor
-            if store.state.letgoDaysLeft(today: t) != nil {
-                Sentence(trigger: h.trigger, floor: floor)
-                // 拆兩行：重點字不折到第二行（2-17）
-                VStack(alignment: .leading, spacing: Sp.s1) {
-                    note("放手測試中，照常做就好，不用記。")
-                    if let end = store.state.letgoEndText {
-                        Text(end)
-                            .domyType(Ty.subheadline)
-                            .foregroundStyle(Theme.fg2)
-                    }
-                }
-                // 這兩週沒事做，快長好了：先想下一個
-                if store.state.queue.isEmpty {
-                    textLink("先想下一個要養什麼") { sheet = .next }
-                }
-            } else if store.state.longAbsence(today: t) {
-                absence(h)
-            } else if let log = store.state.log(on: t) {
-                // 記好、跳過之後只留這句，今天的樣子交給木櫃上的膠囊。窗戶打開了就連這句也收掉
-                if !(windowOpen && log.t == .done) { Sentence(trigger: h.trigger, floor: floor) }
-                // 規劃時選了犒賞：記好了就提醒去拿（多米 2026-11-26）
-                if log.t == .done, !h.reward.isEmpty { note("給自己：\(h.reward)") }
-                if store.state.returnedFromLong(today: t) { textLink("上次卡在哪？") { sheet = .stuck } }
+    private func noteLayer(_ room: RoomLayout) -> some View {
+        if RoomState.shared.noteOpen, let h: Habit = store.state.habit {
+            SillNoteSheet(trigger: h.trigger, floor: store.state.activeFloor,
+                          sub: SillNoteWords.sub(store.state, today: t), why: noteWhy(h), rows: noteRows(),
+                          top: room.windowTop + SillSize.bigDrop, onClose: { closeNote() })
+                .transition(.opacity)
+        }
+    }
+
+    private func openNote() {
+        Haptic.select()
+        withAnimation(Feel.transition) { RoomState.shared.noteOpen = true }
+    }
+
+    private func closeNote() {
+        withAnimation(Feel.transition) { RoomState.shared.noteOpen = false }
+    }
+
+    /// 停了很久回來：大卡上多一行當初寫的為了什麼
+    private func noteWhy(_ h: Habit) -> String? {
+        guard store.state.longAbsence(today: t), !h.why.isEmpty else { return nil }
+        return h.why
+    }
+
+    /// 大卡上的幾列：改這個習慣；今天跳過（已經記了是復原今天）；卡住了。放手中沒有跳過，第三列換成先想下一個
+    private func noteRows() -> [SillNoteRow] {
+        var rows: [SillNoteRow] = []
+        rows.append(SillNoteRow(id: "edit", title: "改這個習慣", action: { editHabit() }))
+        if store.state.letgo == nil {
+            if store.state.log(on: t) == nil {
+                let lit: Bool = store.state.candle(today: t, full: Purchases.shared.can(.streak)).isLit
+                rows.append(SillNoteRow(id: "skip", title: "今天跳過", note: lit ? "蠟燭不會熄" : nil,
+                                        action: { openSheet(.skip) }))
             } else {
-                Sentence(trigger: h.trigger, floor: floor)
-                if store.state.consecutiveMissed(today: t) >= 2 {
-                    // 三問寫死在 app 裡，不用連網，誰都能用
-                    textLink("連著沒做，找找看哪裡卡住") { sheet = .diagnose }
-                    if !h.backup.isEmpty { note("不順的時候：\(h.backup)") }
-                }
+                rows.append(SillNoteRow(id: "undo", title: "復原今天", action: { undoToday() }))
             }
+            rows.append(SillNoteRow(id: "stuck", title: "卡住了", action: { openSheet(.stuck) }))
+        } else if store.state.queue.isEmpty {
+            // 這兩週沒事做，快長好了：先想下一個
+            rows.append(SillNoteRow(id: "next", title: "先想下一個要養什麼", action: { openSheet(.next) }))
         }
+        return rows
     }
 
-    @ViewBuilder
-    private func absence(_ h: Habit) -> some View {
-        // 先歡迎，卡在哪等接上了再問
-        VStack(alignment: .leading, spacing: Sp.s2) {
-            Text("你回來了")
-                .domyType(Ty.title1)
-                .foregroundStyle(Theme.fg)
-            Text("牠還在，之前養的都還在。")
-                .domyType(Ty.title3)
-                .foregroundStyle(Theme.fg)
-            if !h.why.isEmpty {
-                Text("你說這是為了：\(h.why)")
-                    .domyType(Ty.subheadline)
-                    .foregroundStyle(Theme.fg)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-        }
-        Text("如果\(h.trigger)，我就\(store.state.activeFloor)。")
-            .domyType(Ty.headline)
-            .foregroundStyle(Theme.fg)
-            .fixedSize(horizontal: false, vertical: true)
+    private func editHabit() {
+        RoomState.shared.noteOpen = false
+        store.settingsTarget = nil
+        store.route = [.sentence]
+    }
+
+    private func openSheet(_ which: TodaySheet) {
+        RoomState.shared.noteOpen = false
+        sheet = which
+    }
+
+    private func undoToday() {
+        closeNote()
+        Haptic.remove()
+        store.undoToday()
     }
 
     private func stuck(_ c: StuckSheet.Choice) {
@@ -230,32 +214,9 @@ struct TodayView: View {
         }
     }
 
-    private func note(_ text: String) -> some View {
-        Text(text)
-            .domyType(Ty.body)
-            .foregroundStyle(Theme.fg)
-            .fixedSize(horizontal: false, vertical: true)
-    }
-
-    /// 靠左的文字連結，可以換行
-    private func textLink(_ text: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(text)
-                .domyType(Ty.callout)
-                .foregroundStyle(Theme.strong)
-                .multilineTextAlignment(.leading)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(minHeight: Sz.touch)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(DomyPressStyle())
-        // 44 點的點擊高度上下各多出一截，扣掉才跟別的段落一樣遠
-        .padding(.vertical, -Sp.s3)
-    }
-
-    /// 看著今天頁史萊姆才動（別頁、上面有表單、推進子頁都停）
+    /// 看著窗台牠才動（別面牆、上面有表單或大卡、抽屜開著、推進子頁都停）
     private var slimeWatched: Bool {
-        store.page == 1 && store.route.isEmpty && sheet == nil && !adding && !paywall
+        store.page == 1 && store.route.isEmpty && sheet == nil && !adding && !paywall && !RoomState.shared.coversTabs
     }
 
     /// 聲音跟手機側邊的靜音鍵走，app 裡不再有開關
@@ -325,9 +286,9 @@ struct Sentence: View {
     private func strong(_ t: String) -> Text { Text(t).bold().foregroundStyle(Theme.fg) }
 }
 
-/// 沒有在養的時候（收起最後一個之後）：照平常的今天頁畫同一個家，牆、窗、窗台、木櫃都在。
-/// 窗台上放一顆還沒孵的蛋（顏色跟按「養一個」之後對答裡那顆同一隻）；那句字和按鈕放在木櫃上平常放長按鈕的地方。
-/// 牆上沒有字，多出來的高度給窗戶
+/// 沒有在養的時候（收起最後一個之後）：照平常的窗台畫同一個家，牆、窗、窗台、木櫃、地板都在（2026-12-25 改用 RoomLayout）。
+/// 窗台上放一顆還沒孵的蛋（顏色跟按「養一個」之後對答裡那顆同一隻）；那句字和按鈕放在木櫃上平常放長按鈕的那一排。
+/// 沒有便條；抽屜、櫃門貼紙照樣在；罐子是空的、蠟燭不亮
 struct TodayEmpty: View {
     @Environment(Store.self) private var store
     @Environment(\.domyBottomInset) private var bottomInset
@@ -335,44 +296,46 @@ struct TodayEmpty: View {
     var onAdd: () -> Void
 
     private static let eggWidth: CGFloat = 144 // domy-ignore: 插畫尺寸
-    /// 窗台線以上最少、最多留多高；蛋底在窗台線下面多少；窗台線到櫃面多高（跟 TodayStage 同一組數字）
-    private static let skyMin: CGFloat = 160 // domy-ignore: 插畫畫布高度
-    private static let skyMax: CGFloat = 480 // domy-ignore: 插畫畫布高度
+    /// 蛋底在窗台線下面多少（跟 TodayStage 同一個數字）
     private static let foot: CGFloat = 10 // domy-ignore: 插畫位置
-    private static let strip: CGFloat = 36 // domy-ignore: 插畫尺寸
-    /// 木櫃上那一排最寬多少（跟 TodayStage 的同一個數字）
-    private static let rowWidth: CGFloat = 318 // domy-ignore: 畫板木櫃上那一排的寬，套件沒有這個代號
 
     var body: some View {
         GeometryReader { geo in
+            // 這一頁在上安全區裡面，所以 top 給 0
+            let room = RoomLayout(size: geo.size, top: 0, bottomInset: bottomInset)
             ScrollView {
-                VStack(spacing: 0) {
-                    Spacer(minLength: Theme.pageTop)
-                    scene
-                    counter
-                }
-                .frame(minHeight: geo.size.height)
+                stage(room)
+                    .frame(width: geo.size.width, height: geo.size.height, alignment: .top)
             }
             .scrollIndicators(.hidden)
         }
         .background(Theme.homeWall(scheme))
     }
 
-    /// 看著今天頁風鈴和蛋才動
+    /// 看著窗台風鈴和蛋才動
     private var watched: Bool { store.page == 1 && store.route.isEmpty }
 
-    /// 窗、窗台和蛋。這一塊的底正好是櫃面的上緣，下面接 counter 自己鋪的木櫃圖
-    private var scene: some View {
-        GeometryReader { geo in
-            let sky: CGFloat = max(0, geo.size.height - TodayEmpty.strip)
-            ZStack(alignment: .top) {
-                HomeScene(view: store.homeView, sky: sky, width: geo.size.width, moving: watched)
-                egg(sky: sky, width: geo.size.width)
-            }
-            .frame(width: geo.size.width, height: geo.size.height, alignment: .top)
+    /// 一塊從窗框頂排到這一頁的底：窗與窗台（木櫃畫到地板線）、地板、蠟燭與罐子、蛋、木櫃上那一排、抽屜與櫃門
+    private func stage(_ room: RoomLayout) -> some View {
+        let top: CGFloat = room.windowTop
+        let sky: CGFloat = room.sceneSky
+        let width: CGFloat = room.size.width
+        let ground: CGFloat = max(0, room.floorY - top)
+        let row: CGRect = room.holdRow
+        return ZStack(alignment: .top) {
+            HomeScene(view: store.homeView, sky: sky, width: width, moving: watched)
+                .frame(height: ground, alignment: .top)
+            RoomFloor(height: room.floorHeight)
+                .padding(.top, ground)
+            SillProps(sky: sky, width: width)
+            egg(sky: sky, width: width)
+            counter
+                .frame(width: max(0, row.width), height: row.height)
+                .padding(.top, max(0, row.minY - top))
+            SillCabinetBase(room: room, top: top)
         }
-        .frame(minHeight: TodayEmpty.skyMin + TodayEmpty.strip, maxHeight: TodayEmpty.skyMax + TodayEmpty.strip)
-        .layoutPriority(1)
+        .frame(width: width, height: max(0, room.size.height - top), alignment: .top)
+        .padding(.top, top)
     }
 
     /// 還沒孵的蛋坐在墊布上。純裝飾，讀屏不唸
@@ -389,40 +352,29 @@ struct TodayEmpty: View {
             .padding(.top, max(0, sky + TodayEmpty.foot - h * CGFloat(shape.bottom)))
     }
 
-    /// 提示條（「收起來了／復原」）的上緣比分頁膠囊讓出的那一段高多少：條高 44，條底比那一段的上緣低 4
-    private static var toastRise: CGFloat { PageTabs.toastClearance - PageTabs.clearance + Sz.touch }
-
-    /// 木櫃上：那一句、紙色按鈕（兩個隔 16）。
-    /// 按鈕下面多留一條提示條的高度再加 12：剛收起來那幾秒提示條浮在分頁膠囊上面，不會蓋到按鈕；
-    /// 這一段是從窗戶上面的牆借來的，窗戶跟著往上移
+    /// 木櫃上那一排：左邊那一句（cream 字）、右邊紙色按鈕
     private var counter: some View {
-        VStack(spacing: Sp.s4) {
+        HStack(spacing: Sp.s3) {
             Text("現在沒有在養的")
-                .domyType(Ty.title3)
+                .domyType(Ty.headline)
                 .foregroundStyle(Theme.cream)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
+                .lineLimit(2)
+                .minimumScaleFactor(0.7)
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityAddTraits(.isHeader)
-            PaperButton("養一個", fullWidth: true) { onAdd() }
+            PaperButton("養一個") { onAdd() }
         }
-        .frame(maxWidth: TodayEmpty.rowWidth)
-        .padding(.horizontal, Sz.screenMargin)
-        .padding(.top, Sp.s6)
-        .padding(.bottom, bottomInset + TodayEmpty.toastRise + Sp.s3)
-        .frame(maxWidth: .infinity)
-        .background {
-            Image("Home-Front")
-                .resizable()
-                .accessibilityHidden(true)
-        }
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
     }
 }
 
 /// 畢業那頁（原本叫「挖出來了」；docs/介面重新規劃-規格.md 三、7）：牠戴草帽坐在窗台場景裡，上面大標題「〇〇長大了」；
-/// 木櫃上一張紙卡三個數字、一句話、「孵下一顆蛋」。留下的基因照舊，放在標題下面
+/// 木櫃上一張紙卡三個數字、一句話、「孵下一顆蛋」，木櫃下面露出地板（2026-12-25 房間三面牆：地板高照 RoomLayout）。
+/// 這一頁不畫抽屜、貼紙、便條；切換選單也拿掉了（要換一隻到架子牆點牠）。留下的基因照舊，放在標題下面
 struct DugView: View {
     @Environment(Store.self) private var store
     @Environment(\.domyBottomInset) private var bottomInset
+    /// 舊呼叫留著：原本給切換選單的「加一個習慣」用，現在這一頁沒有地方按
     var onAdd: () -> Void = {}
 
     private static let slimeWidth: CGFloat = 160 // domy-ignore: 插畫尺寸
@@ -430,16 +382,18 @@ struct DugView: View {
     private static let skyMin: CGFloat = 160 // domy-ignore: 插畫畫布高度
     private static let skyMax: CGFloat = 400 // domy-ignore: 插畫畫布高度
     private static let foot: CGFloat = 10 // domy-ignore: 插畫位置
-    private static let strip: CGFloat = 36 // domy-ignore: 插畫尺寸
 
     var body: some View {
         GeometryReader { geo in
+            let room = RoomLayout(size: geo.size, top: 0, bottomInset: bottomInset)
             ScrollView {
                 VStack(spacing: 0) {
                     top
                     Spacer(minLength: Sp.s6)
                     scene
                     counter
+                    // 木櫃站在地板上：內容不超高時地板線跟另外兩面牆同一條
+                    RoomFloor(height: room.floorHeight)
                 }
                 .frame(minHeight: geo.size.height)
             }
@@ -453,11 +407,10 @@ struct DugView: View {
     /// 看著今天頁牠才動
     private var watched: Bool { store.page == 1 && store.route.isEmpty }
 
-    /// 牆上：切換列（兩個以上才出）、大標題、留下的基因
+    /// 牆上：大標題、留下的基因
     private var top: some View {
         let slime: SlimeProfile? = store.state.justDug.flatMap { graduate($0) }
         return VStack(alignment: .leading, spacing: Sp.s2) {
-            if store.state.growing.count > 1 { HabitSwitcher(canShelve: false, onAdd: onAdd) }
             DomyHeader(title: heading, sub: store.today.long)
             if let slime, !slime.own.isEmpty { genes(slime) }
         }
@@ -470,7 +423,7 @@ struct DugView: View {
     /// 窗、窗台和牠。這一塊的底正好是櫃面的上緣，下面接 counter 自己鋪的木櫃圖
     private var scene: some View {
         GeometryReader { geo in
-            let sky: CGFloat = max(0, geo.size.height - DugView.strip)
+            let sky: CGFloat = max(0, geo.size.height - RoomSize.strip)
             ZStack(alignment: .top) {
                 HomeScene(view: store.homeView, sky: sky, width: geo.size.width, moving: watched)
                 // 舊紀錄對不到是哪一隻就不畫，只留窗台（跟 Sheets.swift 的 PotatoSheet 同一個做法）
@@ -480,7 +433,7 @@ struct DugView: View {
             }
             .frame(width: geo.size.width, height: geo.size.height, alignment: .top)
         }
-        .frame(minHeight: DugView.skyMin + DugView.strip, maxHeight: DugView.skyMax + DugView.strip)
+        .frame(minHeight: DugView.skyMin + RoomSize.strip, maxHeight: DugView.skyMax + RoomSize.strip)
         .layoutPriority(1)
     }
 
@@ -521,7 +474,7 @@ struct DugView: View {
         }
         .padding(.horizontal, Sz.screenMargin)
         .padding(.top, Sp.s6)
-        .padding(.bottom, Sp.s3 + bottomInset)
+        .padding(.bottom, Sp.s5)
         .frame(maxWidth: Theme.contentMaxWidth)
         .frame(maxWidth: .infinity)
         .background {

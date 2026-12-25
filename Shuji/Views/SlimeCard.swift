@@ -71,7 +71,7 @@ private struct CardCaption: View {
     }
 }
 
-/// 點今天頁的史萊姆（或蛋）彈出來：牠自己、名字與改名字、「習慣名・養了 N 天」、繼承的小籤、兩條進度、牠會的、
+/// 點窗台上的史萊姆（或蛋）彈出來：牠自己、名字與改名字、「習慣名・做了 N 天」、繼承的小籤、兩條進度、牠會的、
 /// 去過的地方（牠帶回來的明信片，最近三張）、看牠的家譜
 struct SlimeCardSheet: View {
     var slime: SlimeProfile
@@ -81,8 +81,6 @@ struct SlimeCardSheet: View {
     @Environment(\.dismiss) private var dismiss
     /// 取名字的卡疊在這張上面（跟 HabitFieldPicker 疊 ObstacleSheet 同一個做法）
     @State private var naming: Bool = false
-    /// 換裝的卡（完整版第 4 項）也是疊在這張上面
-    @State private var dressing: Bool = false
 
     /// 改完名字這張卡要馬上換字：外面傳進來的那份可能還是舊的，自己再算一次
     private var live: SlimeProfile {
@@ -93,7 +91,7 @@ struct SlimeCardSheet: View {
         let p: SlimeProfile = live
         let tagged: Bool = p.second || !p.inherited.isEmpty
         let hatched: Bool = p.look.stage != .egg
-        // 在養的才有第幾天；畢業的沒有
+        // 在養的才寫做了幾天；畢業的沒有
         let day: Int? = store.state.slimeRaising(today: store.today).first(where: { $0.id == p.id })?.day
         let cards: [Postcard] = store.state.postcards(today: store.today)
         // 牠自己帶回來的，新的在前
@@ -110,14 +108,8 @@ struct SlimeCardSheet: View {
             if !mine.isEmpty {
                 places(mine, total: cards.count)
             }
-            // 兩顆次要按鈕靠在一起（隔 12）。蛋還沒有頭也沒有臉，孵出來才能換裝
+            // 兩顆次要按鈕靠在一起（隔 12）。換穿戴搬到架子牆的帽架了（2026-12-25 房間三面牆）
             VStack(spacing: Sp.s3) {
-                if hatched {
-                    DomyButton("換裝", variant: .secondary) { dressing = true }
-                        .sheet(isPresented: $dressing) {
-                            OutfitSheet(habitID: p.id, onDone: { dressing = false })
-                        }
-                }
                 // 養滿 90 天才出現，自己決定出不出（SeasonAuditView.swift）
                 SeasonAuditEntry(habitID: p.id)
                 DomyButton("看牠的家譜", variant: .secondary) { onFamily() }
@@ -133,11 +125,12 @@ struct SlimeCardSheet: View {
         p.name == p.kindName ? p.title : "\(p.kindName)・\(p.title)"
     }
 
-    /// 同一行後面再接「養了 N 天」（在養的才有）：從開始養那天數到今天，開始那天算 1。
-    /// 不寫「第 N 天」：今天頁標頭的「第 N 天」數的是做了幾天，兩個數字不一樣，同一個畫面上會打架
+    /// 同一行後面再接「做了 N 天」（在養的才有；day 有值就是在養的）：跟窗台便條、架上那行小字同一個數字（做了幾天）。
+    /// 2026-12-25 房間三面牆：原本寫「養了 N 天」（從開始養那天數到今天），主畫面現在只出現「做了 N 天」，這裡跟著改。
+    /// 蛋一天都還沒做，寫「還沒做過」（SlimeRule.fedText）
     static func subtitle(_ p: SlimeProfile, day: Int?) -> String {
-        guard let day else { return subtitle(p) }
-        return "\(subtitle(p))・養了 \(day) 天"
+        guard day != nil else { return subtitle(p) }
+        return "\(subtitle(p))・\(SlimeRule.fedText(nodes: p.nodes))"
     }
 
     // MARK: 最上面：牠、名字、習慣
