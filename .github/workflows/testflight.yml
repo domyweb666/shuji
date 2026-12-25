@@ -142,9 +142,6 @@ jobs:
           ASC_KEY_P8_PATH="$AUTH_KEY_PATH" node tools/ci/appstore_profile.mjs
           ASC_KEY_P8_PATH="$AUTH_KEY_PATH" BUNDLE_ID="$WIDGET_BUNDLE_ID" PROFILE_NAME="$WIDGET_PROFILE_NAME" \
             node tools/ci/appstore_profile.mjs
-          # 手錶 app 的描述檔跟 iOS 同一種（IOS_APP_STORE），同一支腳本
-          ASC_KEY_P8_PATH="$AUTH_KEY_PATH" BUNDLE_ID="$WATCH_BUNDLE_ID" PROFILE_NAME="$WATCH_PROFILE_NAME" \
-            node tools/ci/appstore_profile.mjs
 
       - name: archive（手動簽章，用上一步的描述檔）
         env:

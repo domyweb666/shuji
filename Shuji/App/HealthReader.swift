@@ -9,7 +9,8 @@ import HealthKit
 final class HealthReader {
     static let shared = HealthReader()
 
-    private let health: HKHealthStore? = HKHealthStore.isHealthDataAvailable() ? HKHealthStore() : nil
+    // 這條出版分支沒有 HealthKit 權限，一律當成這台沒有健康 App
+    private let health: HKHealthStore? = nil
     /// 已經請系統盯著的種類（一種只掛一次）
     private var watching: Set<HealthKind> = []
     private var syncing = false

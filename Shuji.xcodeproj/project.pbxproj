@@ -229,13 +229,11 @@
 				5A00000000000000000000B3 /* Frameworks */,
 				5A00000000000000000000B4 /* Resources */,
 				5A00000000000000000000E9 /* Embed Foundation Extensions */,
-				5A000000000000000000010B /* Embed Watch Content */,
 			);
 			buildRules = (
 			);
 			dependencies = (
 				5A00000000000000000000EB /* PBXTargetDependency */,
-				5A000000000000000000010D /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				5A00000000000000000000A3 /* Shuji */,
