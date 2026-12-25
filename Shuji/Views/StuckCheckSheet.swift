@@ -57,12 +57,12 @@ struct DiagnoseSheet: View {
         .background(Theme.wall)
     }
 
-    /// 釘在最下面：上面留 12，下面離安全區 16
+    /// 釘在最下面：上面留 12，下面離安全區 20（跟週報最底下那顆「好」同一個高度）
     private var doneBar: some View {
         DomyButton("好") { dismiss() }
             .padding(.horizontal, Sz.screenMargin)
             .padding(.top, Sp.s3)
-            .padding(.bottom, Sp.s4)
+            .padding(.bottom, Sp.s5)
             .frame(maxWidth: Theme.contentMaxWidth)
             .frame(maxWidth: .infinity)
             .background(Theme.wall)

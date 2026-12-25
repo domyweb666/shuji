@@ -7,6 +7,8 @@ import WatchKit
 enum WatchSize {
     /// 牠最高多高
     static let slime: CGFloat = 62
+    /// 只有一句話的畫面上面那隻（比一隻一頁的小）
+    static let noteSlime: CGFloat = 48
     /// 按住的鈕、做完那一條的高（手錶上手指按得到的最小高度是 44）
     static let pill: CGFloat = 44
     static let gap: CGFloat = 6
@@ -21,7 +23,8 @@ struct WatchRootView: View {
     var body: some View {
         if let state = model.state {
             if !state.full {
-                WatchNote(text: "完整版才有，請在 iPhone 上買")
+                // 上面畫牠（芋圓，紫色那隻），下面那一句；斷在逗號後面，「上買」不會孤在第二行
+                WatchNote(text: "完整版才有，\n請在 iPhone 上買", kind: "taro")
             } else if model.pets.isEmpty {
                 WatchNote(text: "還沒開始養。先在 iPhone 上養一隻。")
             } else {
@@ -39,14 +42,25 @@ struct WatchRootView: View {
 }
 
 /// 只有一句話的畫面（沒買、還沒養、還沒連過手機）
+/// kind：有給就在那句話上面畫那一種的牠（小一點，純裝飾，讀屏不念）
 struct WatchNote: View {
     var text: String
+    var kind: String? = nil
 
     var body: some View {
-        Text(text)
-            .font(.body)
-            .multilineTextAlignment(.center)
-            .padding(.horizontal, WatchSize.side)
+        VStack(spacing: WatchSize.gap) {
+            if let kind {
+                WatchSlimeView(look: WatchSlimeLook.of(kind), egg: false, happy: false)
+                    .frame(maxHeight: WatchSize.noteSlime)
+                    .accessibilityHidden(true)
+            }
+            Text(text)
+                .font(.body)
+                .multilineTextAlignment(.center)
+                // 小錶面一行放不下的時候先縮一點字，不多斷一行
+                .minimumScaleFactor(0.8)
+        }
+        .padding(.horizontal, WatchSize.side)
     }
 }
 

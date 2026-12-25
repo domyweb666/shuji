@@ -120,6 +120,8 @@ struct TodayView: View {
                 .frame(minHeight: geo.size.height)
             }
             .scrollIndicators(.hidden)
+            // 捏著牠的時候不捲
+            .modifier(SlimeHoldLock())
         }
         .background(Theme.homeWall(scheme))
     }
@@ -387,9 +389,14 @@ struct TodayEmpty: View {
             .padding(.top, max(0, sky + TodayEmpty.foot - h * CGFloat(shape.bottom)))
     }
 
-    /// 木櫃上：那一句、紙色按鈕（兩個隔 12）
+    /// 提示條（「收起來了／復原」）的上緣比分頁膠囊讓出的那一段高多少：條高 44，條底比那一段的上緣低 4
+    private static var toastRise: CGFloat { PageTabs.toastClearance - PageTabs.clearance + Sz.touch }
+
+    /// 木櫃上：那一句、紙色按鈕（兩個隔 16）。
+    /// 按鈕下面多留一條提示條的高度再加 12：剛收起來那幾秒提示條浮在分頁膠囊上面，不會蓋到按鈕；
+    /// 這一段是從窗戶上面的牆借來的，窗戶跟著往上移
     private var counter: some View {
-        VStack(spacing: Sp.s3) {
+        VStack(spacing: Sp.s4) {
             Text("現在沒有在養的")
                 .domyType(Ty.title3)
                 .foregroundStyle(Theme.cream)
@@ -400,8 +407,8 @@ struct TodayEmpty: View {
         }
         .frame(maxWidth: TodayEmpty.rowWidth)
         .padding(.horizontal, Sz.screenMargin)
-        .padding(.top, Sp.s5)
-        .padding(.bottom, Sp.s3 + bottomInset)
+        .padding(.top, Sp.s6)
+        .padding(.bottom, bottomInset + TodayEmpty.toastRise + Sp.s3)
         .frame(maxWidth: .infinity)
         .background {
             Image("Home-Front")
@@ -437,6 +444,8 @@ struct DugView: View {
                 .frame(minHeight: geo.size.height)
             }
             .scrollIndicators(.hidden)
+            // 捏著牠的時候不捲
+            .modifier(SlimeHoldLock())
         }
         .background(Theme.wall)
     }

@@ -137,8 +137,10 @@ private enum PaywallSize {
     /// 三張小圖一樣大：方的
     static let picture: CGFloat = 72 // domy-ignore: 插畫尺寸
     /// 換裝那張：牠多寬（上面還要留帽子的高度）、旁邊那盆多高
-    static let slime: CGFloat = 40 // domy-ignore: 插畫尺寸
-    static let decor: CGFloat = 26 // domy-ignore: 插畫尺寸
+    static let slime: CGFloat = 48 // domy-ignore: 插畫尺寸
+    /// 換裝那張：牠的身體最高多少（比這個高的品種照高縮）
+    static let slimeTall: CGFloat = 38 // domy-ignore: 插畫尺寸
+    static let decor: CGFloat = 20 // domy-ignore: 插畫尺寸
     /// 小工具那張：那一小塊小工具多大
     static let widget: CGFloat = 36 // domy-ignore: 插畫尺寸
 }
@@ -288,6 +290,15 @@ struct PaywallSheet: View {
         .frame(maxWidth: Theme.contentMaxWidth)
         .frame(maxWidth: .infinity)
         .background(Theme.wall)
+        // 這一條的上緣往上 16 是一段牆色的淡出：捲動的內容到這裡是慢慢淡掉，不是被一刀切斷，看得出下面還有。
+        // 捲到底時內容底下本來就留了 16（SheetFrame），最後一張卡整張在淡出的上面
+        .overlay(alignment: .top) {
+            LinearGradient(colors: [Theme.wall.opacity(0), Theme.wall], startPoint: .top, endPoint: .bottom)
+                .frame(height: Sp.s4)
+                .offset(y: -Sp.s4)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
     }
 
     /// 出了問題用提醒框，其他是灰字
@@ -334,9 +345,9 @@ private struct PaywallPicture: View {
     /// 進來的那一項：底換梅紫淡底
     var picked: Bool
 
-    /// 換裝那張畫的牠：蜜蜜成體，戴毛線帽和圓眼鏡（Wardrobe 的 id）
+    /// 換裝那張畫的牠：芋圓成體（紫色那隻，跟其他畫面的主角同一隻），戴毛線帽和圓眼鏡（Wardrobe 的 id）
     private static let model = SlimeLook(
-        kind: .honey, stage: .adult, ease: 1, traits: [],
+        kind: .taro, stage: .adult, ease: 1, traits: [],
         outfit: SlimeOutfit(hat: "hat-knit", face: "face-glasses"))
 
     var body: some View {
@@ -375,15 +386,22 @@ private struct PaywallPicture: View {
 
     /// 戴著帽子和眼鏡的牠，旁邊一盆盆栽。沒買的人也要看得到穿戴，所以用試穿的畫法（tryOn）；不動
     private var dress: some View {
-        HStack(alignment: .bottom, spacing: Sp.s1) {
-            SlimeView(look: PaywallPicture.model, width: PaywallSize.slime, moving: false, tryOn: true)
-                // 帽子高出位子的那一截
-                .padding(.top, PaywallSize.slime * SlimeView.headroom)
+        // 牠是主角：站在中間偏左一點，盆栽小小的靠右下，兩個站在同一條底線上（離小圖底 12）。
+        // 牠最高 38，上面帽子再高出寬的 0.24，整個還在小圖裡面
+        let width: CGFloat = SlimeView.fitted(PaywallPicture.model.kind, width: PaywallSize.slime,
+                                              height: PaywallSize.slimeTall)
+        return ZStack(alignment: .bottom) {
+            SlimeView(look: PaywallPicture.model, width: width, moving: false, tryOn: true)
+                .offset(x: -Sp.s1)
             Image("Decor-Plant")
                 .resizable()
                 .scaledToFit()
                 .frame(height: PaywallSize.decor)
+                .frame(maxWidth: .infinity, alignment: .trailing)
+                .padding(.trailing, Sp.s1)
         }
+        .padding(.bottom, Sp.s3)
+        .frame(width: PaywallSize.picture, height: PaywallSize.picture, alignment: .bottom)
     }
 
     /// 走路、睡覺兩個小圖，右下角一個打好的勾

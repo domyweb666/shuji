@@ -128,8 +128,14 @@ struct FarmView: View {
                 DomyButton("好了", size: .compact) { editing = false }
             } else {
                 // 沒買的人：按鈕左邊一張「完整版」小籤，點了是付費頁（startArranging）
-                if !purchases.can(.decor) { Chip("完整版") }
+                // 小籤和按鈕都照自己的字寬，不被左邊的副標擠：小籤不斷成兩行，按鈕跟買了的時候一樣大
+                if !purchases.can(.decor) {
+                    Chip("完整版")
+                        .lineLimit(1)
+                        .fixedSize()
+                }
                 PaperButton("佈置", size: .small) { startArranging() }
+                    .fixedSize()
                     .accessibilityHint("換牠們的位子，在架上擺東西")
                 SettingsGearButton()
             }

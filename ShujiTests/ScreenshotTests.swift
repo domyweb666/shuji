@@ -449,6 +449,18 @@ final class ScreenshotTests: XCTestCase {
         try shoot("Slime-Today-Done", store: s, settle: 4.5, prepare: { _ in self.comeBack(s) }) { RootView() }
     }
 
+    /// 一碰就陷（2026-12-25）：手指按在牠身體左上，整隻陷下去、變寬，手指那一塊凹進去，眼睛擠成 > <
+    func testSoftPinch() throws {
+        let s = try makeStore(ShotData.slimeNow())
+        try shoot("Soft-Pinch", store: s) { RootView().environment(\.slimeSoftShot, SlimeSoft.Sample.pinch) }
+    }
+
+    /// 拎到半空：牠離開墊子、垂著拉高一點，不超出窗台這一塊
+    func testSoftLift() throws {
+        let s = try makeStore(ShotData.slimeNow())
+        try shoot("Soft-Lift", store: s) { RootView().environment(\.slimeSoftShot, SlimeSoft.Sample.lift) }
+    }
+
     /// 剛開始養、還沒做過：一顆蛋坐在窗台上，木櫃上沒有長大的點，長按鈕的果凍滴是蛋殼色
     func testSlimeEgg() throws {
         var st = ShotData.slimeFamily()
@@ -1040,7 +1052,7 @@ final class ScreenshotTests: XCTestCase {
     /// 那一段在一屏以外，所以捲到底拍
     func testPaywallFromYear() throws {
         let s = try makeStore(ShotData.state())
-        try shoot("Paywall-From-Year", store: s, prepare: { root in self.scrollPaywall(from: root) }) {
+        try shoot("Paywall-From-Year", store: s, inspect: { host in self.scrollPaywall(from: host) }) {
             RootView().sheet(isPresented: .constant(true)) { PaywallSheet(from: .yearReview).environment(s) }
         }
     }
@@ -1048,15 +1060,23 @@ final class ScreenshotTests: XCTestCase {
     /// 付費頁捲到底：「還有」整段，下面是固定在底部的購買與恢復購買
     func testPaywallBottom() throws {
         let s = try makeStore(ShotData.state())
-        try shoot("Paywall-Bottom", store: s, prepare: { root in self.scrollPaywall(from: root) }) {
+        try shoot("Paywall-Bottom", store: s, inspect: { host in self.scrollPaywall(from: host) }) {
             RootView().sheet(isPresented: .constant(true)) { PaywallSheet().environment(s) }
         }
     }
 
-    /// 彈出卡不在 root 底下（是另外呈現的那一個畫面），從視窗找到它再捲到底
-    private func scrollPaywall(from root: UIView) {
-        guard let sheet: UIView = root.window?.rootViewController?.presentedViewController?.view else { return }
-        scrollPage(in: sheet, to: nil)
+    /// 彈出卡不在 host.view 底下（是另外呈現的那一個畫面），從 host 找到它再捲到底。
+    /// 要等畫面定下來之後才捲（shoot 的 inspect，跟 NoAIScreenshotTests 的 scrollSheetToBottom 同一個時間點）：
+    /// 原本放在 prepare，視窗才掛上一秒，卡還沒呈現或內容還沒量好，等於沒捲
+    private func scrollPaywall(from host: UIViewController) {
+        guard let sheet: UIView = host.presentedViewController?.view else { return }
+        var all: [UIScrollView] = []
+        collect(UIScrollView.self, in: sheet, into: &all)
+        for v in all where v.contentSize.height > v.bounds.height + 1 {
+            let bottom: CGFloat = max(0, v.contentSize.height - v.bounds.height + v.adjustedContentInset.bottom)
+            v.setContentOffset(CGPoint(x: 0, y: bottom), animated: false)
+        }
+        spin(0.5)
     }
 
     /// 挑風景：沒買（每週自動換打勾、右邊寫完整版）、買了而且挑了海邊（深色）
@@ -1505,6 +1525,7 @@ extension ShotData {
 // 今天頁
 //   Main                         還沒做，兩個習慣（上面有切換列）
 //   Slime-Today(-Dark)           還沒做：牠坐在窗台上、木櫃上長大的點、長按鈕「按住，今天做了」
+//   Soft-Pinch、Soft-Lift        一碰就陷：按在身體左上凹下去、拎到半空
 //   Slime-Egg(-Dark)             蛋的時候：還沒做過，長按鈕的果凍滴是蛋殼色
 //   Feel-Hold(-Dark)             長按鈕按到七成
 //   Today-Done                   做完，有「給自己：」那一行
