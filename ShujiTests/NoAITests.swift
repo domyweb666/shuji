@@ -157,9 +157,9 @@ final class WeekRecapTests: XCTestCase {
 
     func testCountLines() {
         XCTAssertEqual(WeekRecap.text(.init(done: 4, variant: 0)), "這週做了 4 天。")
-        XCTAssertEqual(WeekRecap.text(.init(done: 4, variant: 1)), "這週有 4 天，牠吃到果凍。")
+        XCTAssertEqual(WeekRecap.text(.init(done: 4, variant: 1)), "這週有 4 天，牠吃到地瓜。")
         XCTAssertEqual(WeekRecap.text(.init(done: 7, variant: 0)), "這週七天都做了。")
-        XCTAssertEqual(WeekRecap.text(.init(done: 7, variant: 1)), "這週每一天，牠都吃到果凍。")
+        XCTAssertEqual(WeekRecap.text(.init(done: 7, variant: 1)), "這週每一天，牠都吃到地瓜。")
         XCTAssertEqual(WeekRecap.text(.init(done: 0, variant: 0)), "這週沒有紀錄。")
         XCTAssertEqual(WeekRecap.text(.init(done: 0, variant: 1)), "這週先休息，牠還在窗台上。")
         XCTAssertEqual(WeekRecap.text(.init(done: 0, skipped: 2, variant: 0)), "這週先休息，牠還在窗台上。", "有跳過就不是沒有紀錄")
@@ -168,12 +168,12 @@ final class WeekRecapTests: XCTestCase {
     func testCompareWithLastWeek() {
         XCTAssertEqual(WeekRecap.lines(.init(done: 5, lastDone: 3, variant: 0)), ["這週做了 5 天。", "比上週多 2 天。"])
         XCTAssertEqual(WeekRecap.lines(.init(done: 5, lastDone: 3, variant: 1)),
-                       ["這週有 5 天，牠吃到果凍。", "上週 3 天，這週 5 天，多了一點。"])
+                       ["這週有 5 天，牠吃到地瓜。", "上週 3 天，這週 5 天，多了一點。"])
         XCTAssertEqual(WeekRecap.lines(.init(done: 3, lastDone: 5, variant: 0)), ["這週做了 3 天。", "比上週少 2 天。"])
         XCTAssertEqual(WeekRecap.lines(.init(done: 3, lastDone: 5, variant: 1)),
-                       ["這週有 3 天，牠吃到果凍。", "上週 5 天，這週 3 天。"])
+                       ["這週有 3 天，牠吃到地瓜。", "上週 5 天，這週 3 天。"])
         XCTAssertEqual(WeekRecap.lines(.init(done: 4, lastDone: 4, variant: 0)), ["這週做了 4 天。", "跟上週一樣，都是 4 天。"])
-        XCTAssertEqual(WeekRecap.lines(.init(done: 4, lastDone: 4, variant: 1)), ["這週有 4 天，牠吃到果凍。", "天數跟上週一樣。"])
+        XCTAssertEqual(WeekRecap.lines(.init(done: 4, lastDone: 4, variant: 1)), ["這週有 4 天，牠吃到地瓜。", "天數跟上週一樣。"])
         XCTAssertEqual(WeekRecap.lines(.init(done: 4, lastDone: nil, variant: 0)), ["這週做了 4 天。"], "沒有上週就不比")
         XCTAssertEqual(WeekRecap.lines(.init(done: 0, lastDone: 5, variant: 0)), ["這週沒有紀錄。"], "這週一天都沒有就不比")
     }
@@ -182,7 +182,7 @@ final class WeekRecapTests: XCTestCase {
         XCTAssertEqual(WeekRecap.lines(.init(done: 5, crowded: [6, 0], variant: 0)),
                        ["這週做了 5 天。", "沒做的那幾天，大多是星期六、日。"])
         XCTAssertEqual(WeekRecap.lines(.init(done: 5, crowded: [3], variant: 1)),
-                       ["這週有 5 天，牠吃到果凍。", "星期三比較常空著。"])
+                       ["這週有 5 天，牠吃到地瓜。", "星期三比較常空著。"])
         XCTAssertEqual(WeekRecap.lines(.init(done: 7, crowded: [3], variant: 0)), ["這週七天都做了。"], "七天都做了就不講")
         XCTAssertEqual(WeekRecap.text(.init(done: 5, lastDone: 6, crowded: [6, 0], variant: 0)),
                        "這週做了 5 天。沒做的那幾天，大多是星期六、日。比上週少 1 天。")

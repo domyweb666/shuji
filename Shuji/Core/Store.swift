@@ -754,7 +754,7 @@ final class Store {
         save()
     }
 
-    /// 今天的便當放什麼；nil 是只放果凍
+    /// 今天的便當放什麼；nil 是只放地瓜
     func packLunch(_ habitID: String, _ item: Keepsake?) {
         guard state.lunchWaiting(habitID, today: today),
               item.map({ state.lunchChoices(today: today).contains($0) }) ?? true,

@@ -174,9 +174,10 @@ struct SlimeProfile: Identifiable, Equatable {
     var nodesToNext: Int?
     /// 開始四問平均最高的那次；沒問過是 nil
     var score: Double?
-    /// 自己的基因，畢業才有
+    /// 自己的基因。養的時候一樣一樣長出來（SlimeRule.timeNodes、placeNodes，花紋是回來一次一朵），
+    /// 四樣到齊要等畢業：速度要養完才知道
     var own: [SlimeTrait]
-    /// 繼承來的，近的排前面；被自己的蓋過的不列
+    /// 繼承來的，近的排前面；畢業後被自己的蓋過的不列
     var inherited: [SlimeInherited]
     /// 養了幾天（跟地瓜上寫的同一個算法），畢業才有。給 SlimeTrait.why(days:)
     var days: Int? = nil
@@ -209,6 +210,10 @@ enum SlimeRule {
     static let easeLow = 1.0
     static let easeHigh = ComebackRule.easeMin
     static let maxFlowers = 6
+    /// 做到第幾次身上染上時段的光、頭上長出地點的配件（2026-12-26 特徵在養的時候就長出來）。
+    /// 跟學動作的 5、10、15、25… 錯開；配件跟著長成少年一起來
+    static let timeNodes = 7
+    static let placeNodes = teenNodes
     /// 養了幾天以內算跳得快
     static let quickDays = 70
 
@@ -263,6 +268,24 @@ enum SlimeRule {
     }
 
     static func speed(days: Int) -> SlimeTrait { days <= quickDays ? .quick : .steady }
+
+    /// 身上畫哪些：自己的在前，繼承來的補上自己沒有的那幾種。
+    /// 花紋兩邊都有就加起來（最多 maxFlowers），多回來一次一定多一朵，畢業那天也不會變少
+    static func worn(own: [SlimeTrait], inherited: [SlimeTrait]) -> [SlimeTrait] {
+        func count(_ list: [SlimeTrait]) -> Int {
+            for trait in list {
+                if case .flowers(let n) = trait { return n }
+            }
+            return 0
+        }
+        let mine: Set<SlimeGene> = Set(own.map(\.gene))
+        let extra: Int = count(inherited)
+        let first: [SlimeTrait] = own.map { trait in
+            if case .flowers(let n) = trait { return .flowers(min(maxFlowers, n + extra)) }
+            return trait
+        }
+        return first + inherited.filter { !mine.contains($0.gene) }
+    }
 
     /// 這一類習慣派哪一隻
     static func kind(for h: Habit) -> SlimeKind {
@@ -371,6 +394,37 @@ extension AppState {
         }
     }
 
+    /// 還在養的這隻，自己的基因長出來哪些了。繼承了同一種的先帶著繼承的，等畢業才換成自己的；花紋例外，回來一次就多一朵
+    private func sproutedTraits(of h: Habit, ledger l: Ledger, inherited: Set<SlimeGene>) -> [SlimeTrait] {
+        let nodes: Int = l.doneDays.count
+        var out: [SlimeTrait] = []
+        if nodes >= SlimeRule.timeNodes, !inherited.contains(.time) { out.append(SlimeRule.time(trigger: h.trigger)) }
+        if let flowers = SlimeRule.flowers(returns: l.doneDays.filter { l.isReturn($0) }.count) { out.append(flowers) }
+        if nodes >= SlimeRule.placeNodes, !inherited.contains(.place) { out.append(SlimeRule.place(trigger: h.trigger)) }
+        return out
+    }
+
+    /// 今天這一次剛好讓牠身上多了什麼；沒做、沒多、畢業了都是 nil。
+    /// 時段、地點先講；花紋只在畫得出新的一朵時才講（滿 maxFlowers 朵就不講了）。只讀，不存
+    func slimeSprout(_ habitID: String, today t: DayKey) -> SlimeTrait? {
+        guard slimePotato(habitID) == nil, let h = slimeHabit(habitID) else { return nil }
+        let l: Ledger = slimeLedger(of: h, today: t)
+        guard l.doneDays.contains(t) else { return nil }
+        let line: [SlimeTrait] = slimeLineage(habitID, today: t).inherited.map(\.trait)
+        let own: [SlimeTrait] = sproutedTraits(of: h, ledger: l, inherited: Set(line.map(\.gene)))
+        let nodes: Int = l.doneDays.count
+        if nodes == SlimeRule.timeNodes, let time = own.first(where: { $0.gene == .time }) { return time }
+        if nodes == SlimeRule.placeNodes, let place = own.first(where: { $0.gene == .place }) { return place }
+        guard l.isReturn(t) else { return nil }
+        let returns: Int = l.doneDays.filter { l.isReturn($0) }.count
+        var given: Int = 0
+        for trait in line {
+            if case .flowers(let n) = trait { given = n }
+        }
+        guard returns + given <= SlimeRule.maxFlowers else { return nil }
+        return own.first { $0.gene == .flower }
+    }
+
     /// 指到的那個基因；來源不見了、還沒畢業、沒有這個基因都是 nil
     private func slimeTrait(_ ref: GeneRef, today t: DayKey) -> SlimeTrait? {
         guard let p = slimePotato(ref.habit), let h = slimeHabit(ref.habit) else { return nil }
@@ -406,20 +460,24 @@ extension AppState {
         // 只升不降：取最高的那一次
         let score = reviews.filter { $0.habit == habitID && !$0.scores.isEmpty }.map(\.avg).max()
 
-        let own: [SlimeTrait] = potato.map { p in
-            SlimeGene.allCases.compactMap { ownTrait($0, of: h, potato: p) { ledger } }
-        } ?? []
-        let ownGenes = Set(own.map(\.gene))
         let line = slimeLineage(habitID, today: today)
-        // 自己的基因蓋過同一種的繼承
-        let inherited = line.inherited.filter { !ownGenes.contains($0.trait.gene) }
+        let given: [SlimeTrait] = line.inherited.map(\.trait)
+        let own: [SlimeTrait]
+        if let p = potato {
+            own = SlimeGene.allCases.compactMap { ownTrait($0, of: h, potato: p) { ledger } }
+        } else {
+            own = sproutedTraits(of: h, ledger: ledger, inherited: Set(given.map(\.gene)))
+        }
+        let ownGenes = Set(own.map(\.gene))
+        // 畢業後自己的基因蓋過同一種的繼承；還在養的都留著（誰給的照樣寫在牠的卡上）
+        let inherited = potato == nil ? line.inherited : line.inherited.filter { !ownGenes.contains($0.trait.gene) }
 
         let birth: SlimeBirth? = slimeBirth(habitID)
         let kind: SlimeKind = birth?.kind ?? SlimeRule.kind(for: h)
         let look = SlimeLook(kind: kind,
                              stage: potato == nil ? SlimeRule.stage(nodes: nodes) : .graduate,
                              ease: SlimeRule.ease(score: score),
-                             traits: own + inherited.map(\.trait),
+                             traits: SlimeRule.worn(own: own, inherited: given),
                              outfit: birth?.outfit)
         return SlimeProfile(id: habitID, title: h.title, generation: line.generation, look: look, nodes: nodes,
                             nodesToNext: potato == nil ? SlimeRule.nodesToNext(nodes: nodes) : nil,

@@ -89,7 +89,7 @@ struct SlimeCardSheet: View {
 
     var body: some View {
         let p: SlimeProfile = live
-        let tagged: Bool = p.second || !p.inherited.isEmpty
+        let tagged: Bool = p.second || !p.own.isEmpty || !p.inherited.isEmpty
         let hatched: Bool = p.look.stage != .egg
         // 在養的才寫做了幾天；畢業的沒有
         let day: Int? = store.state.slimeRaising(today: store.today).first(where: { $0.id == p.id })?.day
@@ -99,7 +99,7 @@ struct SlimeCardSheet: View {
         PaperSheetFrame {
             top(p, hatched: hatched, day: day)
             if tagged {
-                SlimeHeirTags(list: p.inherited, second: p.second, fill: Theme.soft)
+                SlimeHeirTags(own: p.own, days: p.days, list: p.inherited, second: p.second, fill: Theme.soft)
             }
             SlimeGrowth(slime: p)
             if hatched {
@@ -139,8 +139,9 @@ struct SlimeCardSheet: View {
         let look: SlimeLook = p.look
         let width: CGFloat = SlimeView.fitted(look.kind, width: SlimeCardSize.slimeWidth,
                                               height: SlimeCardSize.slimeHeight)
-        // 成體以後頭上才有配件、草帽；戴著帽子或頭上的小東西（完整版的穿戴）也一樣。高出位子的那一截留給它
-        let topped: Bool = look.stage >= .adult || look.topped(full: Purchases.shared.can(.outfit))
+        // 成體以後頭上有草帽，地點的配件更早就有；戴著帽子或頭上的小東西（完整版的穿戴）也一樣。高出位子的那一截留給它
+        let topped: Bool = look.stage >= .adult || look.traits.contains { $0.gene == .place }
+            || look.topped(full: Purchases.shared.can(.outfit))
         let headroom: CGFloat = topped ? width * SlimeView.headroom : 0
         return VStack(spacing: Sp.s2) {
             SlimeView(look: look, width: width)
@@ -297,8 +298,12 @@ struct SlimeMoves: View {
     }
 }
 
-/// 繼承了什麼、誰給的。習慣名長了在籤裡換行。重新養回來的最前面多一籤「第二次孵」
+/// 自己長出來的（怎麼來的），再來是繼承了什麼、誰給的。習慣名長了在籤裡換行。重新養回來的最前面多一籤「第二次孵」
 struct SlimeHeirTags: View {
+    /// 自己長出來的
+    var own: [SlimeTrait]
+    /// 養了幾天，畢業才有
+    var days: Int?
     var list: [SlimeInherited]
     var second: Bool
     /// 小籤的底色：籤用 Theme.soft（淡梅紫只留給籤和選到的那一項）
@@ -307,6 +312,9 @@ struct SlimeHeirTags: View {
     var body: some View {
         WrapChips(spacing: Sp.s2) {
             if second { tag("第二次孵") }
+            ForEach(Array(own.enumerated()), id: \.offset) { _, trait in
+                tag("\(trait.label)・\(trait.why(days: days))")
+            }
             ForEach(Array(list.enumerated()), id: \.offset) { _, item in
                 tag("\(item.trait.label)・來自 \(item.from)")
             }

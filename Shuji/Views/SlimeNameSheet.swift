@@ -71,8 +71,9 @@ struct SlimeNameSheet: View {
     private func picture(_ look: SlimeLook) -> some View {
         let width: CGFloat = SlimeView.fitted(look.kind, width: SlimeNameSheet.slimeWidth,
                                               height: SlimeNameSheet.slimeHeight)
-        // 成體以後頭上才有配件、草帽，高出位子的那一截留給它
-        let top: CGFloat = look.stage >= .adult ? width * SlimeView.headroom : 0
+        // 成體以後頭上有草帽，地點的配件更早就有，高出位子的那一截留給它
+        let tall: Bool = look.stage >= .adult || look.traits.contains { $0.gene == .place }
+        let top: CGFloat = tall ? width * SlimeView.headroom : 0
         return SlimeView(look: look, width: width)
             .frame(maxWidth: .infinity)
             .padding(.top, top)

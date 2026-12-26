@@ -230,7 +230,7 @@ struct TodayView: View {
                 SoundPlayer.shared.ping()
             }
         }
-        // 果凍滴飛過去、炸開、回來開花都播完，才讓 RootView 跳自動問的卡（03 第 3 項）
+        // 地瓜飛過去、炸開、回來開花都播完，才讓 RootView 跳自動問的卡（03 第 3 項）
         let s = store
         DispatchQueue.main.asyncAfter(deadline: .now() + max(isReturn ? TodayView.returnAskDelay : TodayView.askDelay, HoldFX.burstDuration)) {
             // 下半那塊還在演（取名字、學會的卡）就先等，演完再問
@@ -238,7 +238,7 @@ struct TodayView: View {
         }
     }
 
-    /// 記好之後等多久才問：果凍滴飛到牠嘴邊、牠彈一下閉眼（不到 0.8 秒），再讓人看一下
+    /// 記好之後等多久才問：地瓜飛到牠嘴邊、牠彈一下閉眼（不到 0.8 秒），再讓人看一下
     private static let askDelay: TimeInterval = 1.6
     /// 回來那一節：等花慢慢開完再多看一下
     private static let returnAskDelay: TimeInterval = FeelMath.bloomDelay + FeelMath.bloomSeconds + 0.8

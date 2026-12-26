@@ -64,7 +64,7 @@ enum RoomLetter: Identifiable, Equatable {
 }
 
 enum RoomRule {
-    /// 果凍罐最多幾滴（一週七天）
+    /// 地瓜罐最多幾顆（一週七天）
     static let jarFull: Int = 7
     /// 草帽一共幾步
     static let hatFull: Int = 8
@@ -89,7 +89,7 @@ enum RoomRule {
     /// 信封上那一句、點罐子的提示條：「這週做了 3 天。」／「這週做了 3 天」
     static func weekLine(_ done: Int) -> String { "這週做了 \(max(0, done)) 天。" }
     static func jarLine(_ drops: Int) -> String {
-        drops > 0 ? "這週做了 \(drops) 天" : "這週還沒有果凍"
+        drops > 0 ? "這週做了 \(drops) 天" : "這週還沒有地瓜"
     }
 
     /// 點草帽的提示條，不給數字。nil（沒在養、還是蛋）沒有話
@@ -161,7 +161,7 @@ enum RoomRule {
 }
 
 extension AppState {
-    /// 果凍罐裡幾滴（0…7）：這個回顧週做了幾天。今天是回顧日就算到今天為止的七天；
+    /// 地瓜罐裡幾顆（0…7）：這個回顧週做了幾天。今天是回顧日就算到今天為止的七天；
     /// 回顧日隔天起算新的一週（所以隔天歸零）。沒有在養的是 0
     func jarDrops(today t: DayKey) -> Int {
         guard habit != nil else { return 0 }

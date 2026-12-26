@@ -1,7 +1,7 @@
 import SwiftUI
 
 // 「房間三面牆」窗台那面牆的元件（docs/房間三面牆-規格.md 第六節；實際簽名在第十節）：
-// 果凍罐 JellyJar、蠟燭 SillCandle、窗把手 WindowLatch、抽屜面板 CabinetDrawer、櫃門貼紙 StickerDoors。
+// 地瓜罐 JellyJar、蠟燭 SillCandle、窗把手 WindowLatch、抽屜面板 CabinetDrawer、櫃門貼紙 StickerDoors。
 // 都只有外觀；CabinetDrawer、StickerDoors 是按鈕，自帶名字「抽屜」「成就貼紙」。
 
 /// 銅件：窗把手、抽屜把手、櫃門把手共用的一段銅條（深棕描邊，底下可以有一道硬影）
@@ -19,20 +19,17 @@ struct RoomBrassBar: View {
     }
 }
 
-// MARK: 果凍罐
+// MARK: 地瓜罐
 
-/// 果凍罐裡的果凍：這週做了幾天就幾滴（0…7），七滴各有固定的位置，從罐底往上疊。
-/// 預設只畫果凍，蓋在 HomeScene 畫的那個罐子上（size 給罐子的大小，RoomSize.jar）；jar: true 連罐子一起畫（單獨擺的時候）。
-/// color 給這隻的殼色 `SlimeShape.of(kind).shell`，edge 給牠的墨色。純裝飾，名字與點擊由用的人加。
-/// 用法：`JellyJar(drops: 3, color: shell, edge: ink, size: RoomSize.jar)`
+/// 地瓜罐裡的地瓜：這週做了幾天就幾顆（0…7），七顆各有固定的位置，從罐底往上疊。
+/// 預設只畫地瓜，蓋在 HomeScene 畫的那個罐子上（size 給罐子的大小，RoomSize.jar）；jar: true 連罐子一起畫（單獨擺的時候）。
+/// 純裝飾，名字與點擊由用的人加。型別名沿用舊的（原本裝果凍）。用法：`JellyJar(drops: 3, size: RoomSize.jar)`
 struct JellyJar: View {
     var drops: Int
-    var color: Color
-    var edge: Color? = nil
     var size: CGSize = RoomSize.jar
     var jar: Bool = false
 
-    /// 七滴的中心在罐子的哪裡（寬高的比例），照畫板 sill() 的 spots：先鋪底三滴，再兩滴，最上面兩滴
+    /// 七顆的中心在罐子的哪裡（寬高的比例），照畫板 sill() 的 spots：先鋪底三顆，再兩顆，最上面兩顆
     private static let spots: [CGPoint] = [
         CGPoint(x: 0.302, y: 0.769), CGPoint(x: 0.526, y: 0.798), CGPoint(x: 0.733, y: 0.755),
         CGPoint(x: 0.405, y: 0.612), CGPoint(x: 0.629, y: 0.626),
@@ -41,7 +38,8 @@ struct JellyJar: View {
 
     var body: some View {
         let count: Int = min(JellyJar.spots.count, max(0, drops))
-        let side: CGFloat = size.width * RoomSize.jarDrop
+        // 地瓜是長的，比原本的果凍寬一點，疊在一起才像一罐
+        let side: CGFloat = size.width * RoomSize.jarDrop * 1.6
         ZStack {
             if jar {
                 Image("Home-Jar")
@@ -49,7 +47,8 @@ struct JellyJar: View {
                     .frame(width: size.width, height: size.height)
             }
             ForEach(0..<count, id: \.self) { i in
-                JellyDrop(color: color, size: side, edge: edge)
+                FeedPotato(size: side, open: true)
+                    .rotationEffect(.degrees(i % 2 == 0 ? -8 : 12))
                     .position(x: JellyJar.spots[i].x * size.width, y: JellyJar.spots[i].y * size.height)
             }
         }

@@ -149,7 +149,10 @@ final class SlimeTests: XCTestCase {
             XCTAssertEqual(p?.nodes, n)
             XCTAssertEqual(p?.look.stage, stage, "\(n) 節")
             XCTAssertEqual(p?.nodesToNext, next, "\(n) 節")
-            XCTAssertEqual(p?.own, [], "畢業才有自己的基因")
+            // 天天做，沒有回來過：時段第 7 次、地點第 21 次
+            let own: [SlimeTrait] = (n >= 7 ? [.day] : []) + (n >= 21 ? [.home] : [])
+            XCTAssertEqual(p?.own, own, "第 \(n) 次長出來的")
+            XCTAssertEqual(p?.look.traits, own)
         }
     }
 
@@ -227,6 +230,66 @@ final class SlimeTests: XCTestCase {
         }
         XCTAssertEqual(SlimeTrait.quick.why(days: 56), "56 天就養成")
         XCTAssertEqual(SlimeTrait.steady.why(days: 120), "養了 120 天")
+    }
+
+    // MARK: 養的時候長出來（2026-12-26）
+
+    /// 剛好那一次才出卡；前一次、後一次、沒做的那天都沒有
+    func testSproutOnTheExactDay() {
+        let expected: [(Int, SlimeTrait?)] = [(1, nil), (6, nil), (7, .night), (8, nil), (20, nil), (21, .road), (22, nil)]
+        for (n, trait) in expected {
+            var s = AppState()
+            let h = habit("a", trigger: "搭捷運回家睡覺前", planted: T.adding(-(n - 1)))
+            s.habit = h
+            s.records = done("a", (0..<n).map { h.planted.adding($0) })
+            XCTAssertEqual(s.slimeSprout("a", today: T), trait, "第 \(n) 次")
+            XCTAssertNil(s.slimeSprout("a", today: T.adding(1)), "還沒做就沒有")
+        }
+        XCTAssertNil(AppState().slimeSprout("沒有這個", today: T))
+    }
+
+    /// 中斷再回來：當天就多一朵，滿 6 朵不再講
+    func testFlowerOnTheDayYouComeBack() {
+        for returns in 1...8 {
+            var s = AppState()
+            // 每次回來都隔一天；前面不連著做，才不會剛好碰到第 7 次
+            let h = habit("a", planted: T.adding(-returns * 2))
+            s.habit = h
+            s.records = done("a", (0...returns).map { h.planted.adding($0 * 2) })
+            let p = s.slimeProfile("a", today: T)
+            let shown = min(SlimeRule.maxFlowers, returns)
+            XCTAssertEqual(p?.own.first { $0.gene == .flower }, .flowers(shown))
+            // 第 7 次剛好也是回來：先講時段
+            let card: SlimeTrait? = returns == 6 ? .day : (returns > 6 ? nil : .flowers(returns))
+            XCTAssertEqual(s.slimeSprout("a", today: T), card, "回來第 \(returns) 次")
+        }
+    }
+
+    /// 繼承了時段：養的時候一直是繼承的，不出卡；花紋兩邊加起來，畢業也不變少
+    func testInheritedStaysWhileRaising() {
+        var s = AppState()
+        let a = habit("a", trigger: "上床前", planted: T.adding(-200), name: "早睡")
+        s.records = done("a", [0, 2, 4].map { a.planted.adding($0) })
+        graduate(&s, a, dug: T.adding(-100))
+        let b = habit("b", trigger: "咖啡端上桌", planted: T.adding(-6))
+        s.habit = b
+        s.records += done("b", (0..<7).map { b.planted.adding($0) })
+        s.slimes = [SlimeBirth(habit: "a", kind: .buding), SlimeBirth(habit: "b", kind: .taro, inherit: GeneRef(habit: "a", gene: .time))]
+        XCTAssertEqual(s.slimeProfile("b", today: T)?.look.traits, [.night])
+        XCTAssertNil(s.slimeSprout("b", today: T))
+
+        s.slimes[1].inherit = GeneRef(habit: "a", gene: .flower)
+        XCTAssertEqual(s.slimeProfile("b", today: T)?.look.traits, [.morning, .flowers(2)])
+        // 停一天再回來：2 朵加 1 朵
+        let back = T.adding(2)
+        s.records += done("b", [back])
+        XCTAssertEqual(s.slimeSprout("b", today: back), .flowers(1))
+        XCTAssertEqual(s.slimeProfile("b", today: back)?.look.traits, [.morning, .flowers(3)])
+        XCTAssertEqual(s.slimeProfile("b", today: back)?.inherited, [SlimeInherited(trait: .flowers(2), from: "早睡")])
+        s.habit = nil
+        graduate(&s, b, dug: back)
+        XCTAssertTrue(s.slimeProfile("b", today: back)?.look.traits.contains(.flowers(3)) ?? false, "畢業不會變少")
+        XCTAssertNil(s.slimeSprout("b", today: back), "畢業了不出卡")
     }
 
     // MARK: 繼承

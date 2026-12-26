@@ -174,7 +174,7 @@ struct SlimeView: View {
         min(width, height / CGFloat(SlimeShape.of(kind).ratio))
     }
 
-    /// 嘴大概在位子裡的哪裡（點，原點在位子左上角）。今天頁按滿之後果凍滴飛到這裡
+    /// 嘴大概在位子裡的哪裡（點，原點在位子左上角）。今天頁按滿之後地瓜飛到這裡
     static func mouth(_ look: SlimeLook, width: CGFloat) -> CGPoint {
         let p = SlimeDraw.mouth(look, shape: SlimeShape.of(look.kind))
         return CGPoint(x: p.x / 100 * width, y: p.y / 100 * width)
@@ -441,7 +441,7 @@ private enum SlimeDraw {
         return CGPoint(x: 50 + (x - 50) * s, y: floor + (y - floor) * s)
     }
 
-    /// 嘴大概在哪（1/100 寬，已經算進體型）：兩眼中間往下一點。牠沒有畫嘴，這裡只是給果凍滴一個落點。
+    /// 嘴大概在哪（1/100 寬，已經算進體型）：兩眼中間往下一點。牠沒有畫嘴，這裡只是給地瓜一個落點。
     /// 蛋就是蛋的正中間
     static func mouth(_ look: SlimeLook, shape: SlimeShape) -> CGPoint {
         let floor = shape.ratio * 100 * shape.bottom

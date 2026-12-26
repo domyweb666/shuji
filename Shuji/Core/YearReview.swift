@@ -46,7 +46,7 @@ struct YearReview: Equatable, Identifiable {
     var doneDays: Int
     /// 12 個月各有幾天做了（第 0 格是 1 月）
     var months: [Int]
-    /// 給了幾顆果凍：每一隻每一天各算一顆
+    /// 給了幾顆地瓜：每一隻每一天各算一顆
     var jellies: Int
     /// 有紀錄的日子（做了或跳過），用來判斷夠不夠 14 天
     var recordDays: Int
@@ -162,7 +162,7 @@ enum YearReviewWords {
 
     // 第 1 頁：這一年做了幾天
     static func daysHead(_ r: YearReview) -> String { "你有 \(r.doneDays) 天做了" }
-    static func daysSub(_ r: YearReview) -> String { "一共給了 \(r.jellies) 顆果凍。" }
+    static func daysSub(_ r: YearReview) -> String { "一共給了 \(r.jellies) 顆地瓜。" }
 
     // 第 2 頁：養過哪幾隻
     static func raisedHead(_ r: YearReview) -> String {

@@ -1,13 +1,13 @@
 import Accessibility
 import SwiftUI
 
-// 週報：一排七滴果凍（介面重新規劃 2026-12-23，docs/介面重新規劃-規格.md 第三節 6）。
+// 週報：一排七顆地瓜（介面重新規劃 2026-12-23，docs/介面重新規劃-規格.md 第三節 6）。
 // 原本是七個小盤子（2026-12-22），再之前是 WeekVineView 的那條藤；資料、預估都跟原本一樣。
 // 2026-12-25 拿掉 AI：那一句改成手機自己算（Core/WeekRecap.swift），AI 給的改法卡跟著拿掉。
 // 只換上面那排圖和底色（整頁牆色，卡是紙）。
 // 檔名與型別名（WeekPotatoes、WeekPlate…）先留著沒改。舊的那條藤（WeekVineView.swift）收尾時刪掉了。
 
-/// 一整排果凍念給讀屏聽的那一句
+/// 一整排地瓜念給讀屏聽的那一句
 enum WeekPlates {
     /// 例：「這週做了 4 天，跳過 1 天。」數字從那一週的七天來
     static func spoken(_ leaves: [WeekLeaf]) -> String {
@@ -25,7 +25,7 @@ enum WeekPlates {
     }
 }
 
-/// 週報整頁（2026-12-25 重排）：標題 → 置中的牠和牠說的那一句 → 一排七滴果凍 → 預估 → 最底下「好」。
+/// 週報整頁（2026-12-25 重排）：標題 → 置中的牠和牠說的那一句 → 一排七顆地瓜 → 預估 → 最底下「好」。
 /// 底是牆色；一塊一塊至少隔 20，卡比內容高時多的高度平均分給間隔，不留半張空白。
 /// 整頁打開由外面加 `.fullSheet()`（四問與週報同一張卡；紀錄頁的週報列也是）。
 struct WeekPotatoesView: View {
@@ -46,10 +46,6 @@ struct WeekPotatoesView: View {
         let ledger: Ledger = store.state.ledger(today: store.today)
         let leaves: [WeekLeaf] = ledger.weekLeaves(end: report.end)
         let week: Int = ledger.weekNumber(end: report.end)
-        let shape: SlimeShape? = speakerLook.map { SlimeShape.of($0.kind) }
-        // 對不到是哪一隻：梅紫淡底配深字（籤的那一組）
-        let jelly: Color = shape?.shell ?? Theme.soft
-        let jellyInk: Color = shape?.ink ?? Theme.strong
         GeometryReader { geo in
             ScrollView {
                 // 一塊一塊之間至少隔 20；卡比內容高的時候，多出來的高度平均分給每個間隔，「好」落在最底下
@@ -59,7 +55,7 @@ struct WeekPotatoesView: View {
                     speaker
                     bubble
                     Spacer(minLength: Sp.s5)
-                    WeekPotatoRow(leaves: leaves, jelly: jelly, ink: jellyInk)
+                    WeekPotatoRow(leaves: leaves)
                     if case .trialResult(let r)? = report.observation {
                         Spacer(minLength: Sp.s5)
                         TrialResultCard(result: r)
@@ -214,22 +210,19 @@ struct WeekPotatoesView: View {
     }
 }
 
-// MARK: - 一排七滴果凍
+// MARK: - 一排七顆地瓜
 
-/// 週一到週日（照那一週的七天）一天一滴，下面標星期。讀屏整排念成一句。
-/// jelly、ink 是這隻史萊姆的殼色與墨色（`SlimeShape.of(kind).shell`／`.ink`）。
-/// 寬 375 的手機：內容寬 335，六個間距各 4，一欄 44.4，果凍 34 放得下；
+/// 週一到週日（照那一週的七天）一天一顆，下面標星期。讀屏整排念成一句。
+/// 寬 375 的手機：內容寬 335，六個間距各 4，一欄 44.4，地瓜 34 放得下；
 /// 開了放大顯示（寬 320）一欄 36.5，也放得下
 struct WeekPotatoRow: View {
     var leaves: [WeekLeaf]
-    var jelly: Color
-    var ink: Color
 
     var body: some View {
         HStack(alignment: .top, spacing: Sp.s1) {
             ForEach(leaves, id: \.day) { leaf in
                 VStack(spacing: Sp.s2) {
-                    WeekPlate(kind: leaf.kind, jelly: jelly, ink: ink)
+                    WeekPlate(kind: leaf.kind)
                     // 壓在牆上，用 sub
                     Text(leaf.day.weekName)
                         .domyType(Ty.subheadline)
@@ -246,25 +239,21 @@ struct WeekPotatoRow: View {
     }
 }
 
-/// 一天的那一滴。跟原本七片葉、七個盤子的狀態一對一：
-/// 做了、回來那天＝實心的果凍（牠的亮色，外面一圈牠的墨色細邊）；跳過＝虛線的空圈（跟月曆的跳過同一個意思）；
+/// 一天的那一顆。跟原本七片葉、七個盤子的狀態一對一：
+/// 做了、回來那天＝烤好剝開的地瓜；跳過＝虛線的空圈（跟月曆的跳過同一個意思）；
 /// 沒做、已經過去＝空圈；還沒到（或不用記的日子）＝淡淡的空圈。
 /// 沒做的那天不加表情、不用紅色，星期的字也不加粗
 struct WeekPlate: View {
     var kind: WeekLeaf.Kind
-    var jelly: Color
-    var ink: Color
 
-    /// 一滴多寬（跟月曆格裡的一樣大）；高是寬的 0.9
+    /// 一顆多寬（跟月曆格裡的一樣大）；高是寬的 0.9
     static let size: CGFloat = HomeSize.dropOnCalendar
     private static let squat: CGFloat = 0.9
     /// 還沒到的那幾天整個淡多少
     private static let faint: Double = 0.4
-    /// 果凍的邊、跳過的虛線多粗
+    /// 地瓜的邊、跳過的虛線多粗
     private static let thin: CGFloat = Sz.hairline * 1.5
     private static let dash: [CGFloat] = [4, 3] // domy-ignore: 虛線一段多長、空多少
-    /// 果凍外面那一圈邊：牠的墨色淡一半（白殼那隻在淺色牆上、深殼那隻在深色牆上，靠這一圈才看得出形狀）
-    private static let edgeFade: Double = 0.5
 
     private var fade: Double {
         kind == WeekLeaf.Kind.none ? WeekPlate.faint : 1
@@ -282,10 +271,7 @@ struct WeekPlate: View {
     private var mark: some View {
         switch kind {
         case .done, .back:
-            JellyDrop(color: jelly, size: WeekPlate.size, filled: true)
-                .overlay {
-                    JellyDropShape().stroke(ink.opacity(WeekPlate.edgeFade), lineWidth: WeekPlate.thin)
-                }
+            FeedPotato(size: WeekPlate.size, open: true)
         case .skip:
             JellyDropShape()
                 .stroke(Theme.faint, style: StrokeStyle(lineWidth: WeekPlate.thin, dash: WeekPlate.dash))

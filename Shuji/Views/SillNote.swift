@@ -2,7 +2,7 @@ import SwiftUI
 
 // 窗台那面牆自己的零件（docs/房間三面牆-規格.md 第二節「窗台」，A 包）。外觀元件在 RoomKit／RoomSillKit，這裡接上資料與點擊：
 // 便條（窗框上那張 SillNoteButton、點開的大卡 SillNoteSheet、第二行寫什麼 SillNoteWords）、
-// 蠟燭與果凍罐 SillProps、窗戶那顆按鈕 SillWindowDoor、木櫃下半（抽屜與櫃門貼紙）SillCabinetBase。
+// 蠟燭與地瓜罐 SillProps、窗戶那顆按鈕 SillWindowDoor、木櫃下半（抽屜與櫃門貼紙）SillCabinetBase。
 // TodayView、TodayStage、TodayEmpty 共用。
 
 /// 窗台自己的尺寸（RoomSize 沒有的那幾個）
@@ -181,9 +181,9 @@ private struct SillNoteRowView: View {
     }
 }
 
-// MARK: 蠟燭與果凍罐
+// MARK: 蠟燭與地瓜罐
 
-/// 窗台上的蠟燭（連續天數）與果凍罐（這週做了幾天）：火、光暈、果凍蓋在 HomeScene 畫的那兩樣上面，各是一顆按鈕。
+/// 窗台上的蠟燭（連續天數）與地瓜罐（這週做了幾天）：火、光暈、地瓜蓋在 HomeScene 畫的那兩樣上面，各是一顆按鈕。
 /// 放在跟 HomeScene 同一塊座標裡（sky 是牠站的線離那一塊的頂多高）。沒有在養的時候罐空、蠟燭不亮
 struct SillProps: View {
     var sky: CGFloat
@@ -217,22 +217,14 @@ struct SillProps: View {
     }
 
     private func jarButton(_ drops: Int) -> some View {
-        let shape: SlimeShape? = jarShape
         let line: String = RoomRule.jarLine(drops)
         return Button { store.show(line) } label: {
-            JellyJar(drops: drops, color: shape?.shell ?? Theme.accent, edge: shape?.ink, size: RoomSize.jar)
+            JellyJar(drops: drops, size: RoomSize.jar)
                 .contentShape(Rectangle())
         }
         .buttonStyle(DomyPressStyle())
-        .accessibilityLabel("果凍罐")
+        .accessibilityLabel("地瓜罐")
         .accessibilityValue(line)
-    }
-
-    /// 罐子裡的果凍是現在看的這一隻的顏色
-    private var jarShape: SlimeShape? {
-        guard let id: String = store.state.habit?.id,
-              let slime: SlimeProfile = store.state.slimeProfile(id, today: store.today) else { return nil }
-        return SlimeShape.of(slime.look.kind)
     }
 
     private func candleValue(_ candle: RoomCandle) -> String {

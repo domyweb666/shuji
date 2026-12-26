@@ -53,8 +53,6 @@ final class RoomKitShots: XCTestCase {
 
 /// 第一張：窗台那面牆與共用的
 private struct RoomKitSheetA: View {
-    private let shell: Color = SlimeShape.of(.taro).shell
-    private let ink: Color = SlimeShape.of(.taro).ink
 
     var body: some View {
         RoomWall {
@@ -87,9 +85,9 @@ private struct RoomKitSheetA: View {
             HStack(alignment: .bottom, spacing: Sp.s4) {
                 SillCandle(lit: true, image: true)
                 SillCandle(lit: false, image: true)
-                JellyJar(drops: 0, color: shell, edge: ink, jar: true)
-                JellyJar(drops: 3, color: shell, edge: ink, jar: true)
-                JellyJar(drops: 7, color: shell, edge: ink, jar: true)
+                JellyJar(drops: 0, jar: true)
+                JellyJar(drops: 3, jar: true)
+                JellyJar(drops: 7, jar: true)
                 Spacer(minLength: 0)
             }
             HStack(spacing: Sp.s6) {

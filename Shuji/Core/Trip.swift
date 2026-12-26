@@ -91,13 +91,13 @@ enum FarStories {
         }
     }
 
-    /// 只放果凍，三句輪流
+    /// 只放地瓜，三句輪流
     static func plain(_ place: HomeView, _ n: Int) -> FarStory? {
         let list: [FarStory]
         switch place {
         case .jingyu:
             list = [FarStory(spot: "jingyu.fish", line: "跟著魚群排隊，排到最後也不知道在排什麼。"),
-                    FarStory(spot: "jingyu.star", line: "果凍分海星一口。牠沒說話，可是吃完了。"),
+                    FarStory(spot: "jingyu.star", line: "地瓜分海星一口。牠沒說話，可是吃完了。"),
                     FarStory(spot: "jingyu.coral", line: "躺在珊瑚裡，旁邊那位打呼很大聲。")]
         case .shancheng:
             list = [FarStory(spot: "shancheng.eaves", line: "屋頂漏水。我坐在漏的地方，剛好塞住。"),
@@ -142,7 +142,7 @@ enum FarStories {
 
 // MARK: - 存檔
 
-/// 一個便當。item 是 nil 就是只放果凍
+/// 一個便當。item 是 nil 就是只放地瓜
 struct Lunch: Codable, Equatable {
     var day: DayKey
     var item: Keepsake?

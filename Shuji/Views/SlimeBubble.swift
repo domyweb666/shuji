@@ -105,15 +105,66 @@ struct SlimeLearnCard: View {
     }
 
     var body: some View {
+        SlimeDayCard(day: "第 \(nodes) 天", title: "\(name)學會\(move.label)了", line: move.teach,
+                     spoken: SlimeLearnCard.spoken(name: name, move: move, nodes: nodes), onClose: onClose)
+    }
+}
+
+private extension SlimeTrait {
+    /// 卡上中間那一行，前面接牠的名字
+    var sprouted: String {
+        switch self {
+        case .morning, .day, .night: return "染上\(label)了"
+        case .flowers: return "身上多了一朵花"
+        case .home, .road, .work: return "長出\(label)了"
+        case .quick, .steady: return label
+        }
+    }
+
+    /// 卡上第三行：為什麼長這個
+    var because: String {
+        if case .flowers = self { return "因為你又回來了。" }
+        return "因為是\(why)。"
+    }
+}
+
+/// 身上長出東西那張卡：「第 7 天／芋圓染上月光色了／因為是睡前做的。」跟學會的卡同一個樣子、一樣高
+struct SlimeSproutCard: View {
+    var name: String
+    var trait: SlimeTrait
+    /// 做到第幾天
+    var nodes: Int
+    var onClose: () -> Void
+
+    /// 讀屏、朗讀通知共用
+    static func spoken(name: String, trait: SlimeTrait, nodes: Int) -> String {
+        "第 \(nodes) 天，\(name)\(trait.sprouted)。\(trait.because)"
+    }
+
+    var body: some View {
+        SlimeDayCard(day: "第 \(nodes) 天", title: "\(name)\(trait.sprouted)", line: trait.because,
+                     spoken: SlimeSproutCard.spoken(name: name, trait: trait, nodes: nodes), onClose: onClose)
+    }
+}
+
+/// 兩張卡共用的樣子：三行字、點了收
+private struct SlimeDayCard: View {
+    var day: String
+    var title: String
+    var line: String
+    var spoken: String
+    var onClose: () -> Void
+
+    var body: some View {
         Button(action: onClose) {
             VStack(spacing: Sp.s2) {
-                Text("第 \(nodes) 天")
+                Text(day)
                     .domyType(Ty.footnote)
                     .foregroundStyle(Theme.fg2)
-                Text("\(name)學會\(move.label)了")
+                Text(title)
                     .domyType(Ty.title3)
                     .foregroundStyle(Theme.fg)
-                Text(move.teach)
+                Text(line)
                     .domyType(Ty.subheadline)
                     .foregroundStyle(Theme.fg2)
             }
@@ -128,7 +179,7 @@ struct SlimeLearnCard: View {
         }
         .buttonStyle(DomyPressStyle())
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(SlimeLearnCard.spoken(name: name, move: move, nodes: nodes))
+        .accessibilityLabel(spoken)
         .accessibilityHint("點兩下收起來")
         .accessibilityAddTraits(.isButton)
     }
@@ -221,6 +272,8 @@ enum SlimeFunPreview: Equatable {
     case trace(SlimeTrace)
     /// 今天這一次剛好學會動作：卡一直開著，牠停在動作做到一半
     case learned
+    /// 今天這一次剛好長出特徵：卡一直開著
+    case sprouted
     /// 按了「出去玩」、瞄準中：窗戶打開，木櫃上的按鈕變「先不要」
     case aim
     /// 瞄準中拉著彈弓：手指拖了多少

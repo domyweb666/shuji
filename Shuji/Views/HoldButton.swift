@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// B 的地瓜（橫躺、長條彎身、一根細根往上）。open：縱切攤開。
-/// 2026-12-23 介面重新規劃收尾：今天頁、竹籃、週報的地瓜都拿掉了，現在只剩成就貼紙在畫（PotatoFace、StickerArt.swift）。
+/// 成就貼紙（PotatoFace、StickerArt.swift）和牠吃的那顆（FeedPotato）在畫。
 /// 插畫座標照畫布（寬 380 高 400），地瓜身體中心在 (194, 222)。
 struct PotatoArt: View {
     var open: Bool
@@ -94,6 +94,25 @@ struct PotatoArt: View {
     }
 }
 
+/// 牠吃的地瓜（2026-12-26 多米：地瓜看不出是什麼，換回地瓜）。長按鈕、飛向牠的那一顆、罐子、便當、週報共用。
+/// open：烤好剝開、露出黃色的肉；沒剝開的給 heat（0 到 1），肚子慢慢烤黃。
+/// 位子是 寬 size、高 size × 0.7。純裝飾，讀屏不唸
+struct FeedPotato: View {
+    var size: CGFloat = HomeSize.dropInButton
+    var open: Bool = false
+    var heat: CGFloat = 0
+    @Environment(\.colorScheme) private var scheme
+
+    /// 高是寬的幾成
+    static let squat: CGFloat = 0.7
+
+    var body: some View {
+        PotatoArt(open: open, fill: Theme.accent, rim: Theme.potatoRing(scheme),
+                  mud: Theme.garden(scheme).soilDeep, written: true, scale: nil, heat: heat)
+            .frame(width: size, height: size * FeedPotato.squat)
+    }
+}
+
 /// 有眼睛的 B：成就貼紙的主角（StickerArt.swift）在用。照位子塞滿置中，位子由呼叫的地方給
 /// dots：想的時候三個點的透明度；nil 畫兩隻眼睛。眼睛顏色跟著壓在產品色上的字色走，深色模式才看得到
 struct PotatoFace: View {
@@ -170,18 +189,18 @@ private enum BShape {
 
 /// 木櫃上的長按鈕：按住一秒半，進度從左往右填滿就記今天做了；提早放開就縮回去。
 /// 這是整個 app 唯一的核心動作，刻意要「按住」而不是「點一下」。
-/// 外觀是 HoldPill（HomeKit.swift）；這裡接手勢、計時、三段震動、讀屏，和聚到果凍滴上的光（HoldFX.swift）。
-/// 按滿之後果凍滴飛進牠嘴裡、炸開那一下、換成「今天做了」都由 TodayStage 接手（這顆按鈕那時已經換掉了）。
+/// 外觀是 HoldPill（HomeKit.swift）；這裡接手勢、計時、三段震動、讀屏，和聚到地瓜上的光（HoldFX.swift）。
+/// 按滿之後地瓜飛進牠嘴裡、炸開那一下、換成「今天做了」都由 TodayStage 接手（這顆按鈕那時已經換掉了）。
 /// 2026-12-23 介面重新規劃：原本的圓盤和地瓜今天頁不用了，型別也拿掉了。
 struct HoldButton: View {
     /// 按鈕上的字
     var title: String
-    /// 果凍滴的顏色、光用的亮面色：這隻史萊姆的（蛋就是蛋殼色）
+    /// 聚過來的光的顏色、亮面色：這隻史萊姆的（蛋就是蛋殼色）
     var jelly: Color
     var lite: Color
     /// 只給讀屏
     var hint: String
-    /// 果凍滴在螢幕上的哪裡（.global）。按滿那一刻 TodayStage 讓它從這裡飛到牠嘴邊
+    /// 地瓜在螢幕上的哪裡（.global）。按滿那一刻 TodayStage 讓它從這裡飛到牠嘴邊
     var onDrop: ((CGRect) -> Void)? = nil
     var onComplete: () -> Void
 
@@ -204,7 +223,7 @@ struct HoldButton: View {
     private var duration: TimeInterval { HoldButton.duration }
     private var resetDuration: TimeInterval { HoldButton.resetDuration }
 
-    /// 特效整個縮一點：中心在按鈕左邊的果凍滴上，照原本的大小光條會射到螢幕外面。真機看了再調
+    /// 特效整個縮一點：中心在按鈕左邊的地瓜上，照原本的大小光條會射到螢幕外面。真機看了再調
     static let fxScale: CGFloat = 0.75
 
     var body: some View {
@@ -212,7 +231,7 @@ struct HoldButton: View {
             let p = progress(at: timeline.date)
             // 粒子照這個時間動。取餘數讓數字保持小，三角函數才準
             let clock = timeline.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1000)
-            HoldPill(title: title, jelly: jelly, progress: p)
+            HoldPill(title: title, progress: p)
                 .overlay { marks(p: p, clock: clock) }
         }
         .frame(width: HomeSize.holdWidth, height: Theme.mainButton)
@@ -246,14 +265,14 @@ struct HoldButton: View {
         .accessibilityAction { complete() }
     }
 
-    /// 跟 HoldPill 裡面同一種排法（果凍滴、字，置中），只為了知道果凍滴在哪：
-    /// 聚過來的光對準它，脹大、發抖的那一滴也疊在它上面。字只佔位子不畫
+    /// 跟 HoldPill 裡面同一種排法（地瓜、字，置中），只為了知道地瓜在哪：
+    /// 聚過來的光對準它，脹大、發抖的那一顆也疊在它上面。字只佔位子不畫
     private func marks(p: CGFloat, clock: Double) -> some View {
         let moving: Bool = !reduceMotion && p > 0
         let shake: CGSize = moving ? HoldFX.tremble(p: Double(p), clock: clock) : CGSize.zero
         let swell: CGFloat = moving ? CGFloat(HoldFX.swell(Double(p))) : 1
         return HStack(spacing: Sp.s3) {
-            JellyDrop(color: jelly)
+            FeedPotato(heat: p)
                 .scaleEffect(swell)
                 .offset(shake)
                 .opacity(moving ? 1 : 0)

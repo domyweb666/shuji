@@ -87,7 +87,7 @@ final class RoomRuleTests: XCTestCase {
         XCTAssertEqual(RoomRule.hatLine(1), "草帽編好了。")
     }
 
-    // MARK: 果凍罐
+    // MARK: 地瓜罐
 
     func testJarOnReviewDayAndTheDayAfter() {
         XCTAssertEqual(AppState().jarDrops(today: D), 0, "沒有在養的")
@@ -111,7 +111,7 @@ final class RoomRuleTests: XCTestCase {
         var s = raising()
         for back in 0...6 { feed(&s, D.adding(-back)) }
         XCTAssertEqual(s.jarDrops(today: D), RoomRule.jarFull)
-        XCTAssertEqual(RoomRule.jarLine(0), "這週還沒有果凍")
+        XCTAssertEqual(RoomRule.jarLine(0), "這週還沒有地瓜")
         XCTAssertEqual(RoomRule.jarLine(3), "這週做了 3 天")
     }
 

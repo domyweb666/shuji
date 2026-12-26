@@ -42,13 +42,13 @@ enum WeekRecap {
     }
 
     private static func count(_ n: Int, skipped: Int, variant: Int) -> String {
-        if n >= 7 { return pick(["這週七天都做了。", "這週每一天，牠都吃到果凍。"], variant) }
+        if n >= 7 { return pick(["這週七天都做了。", "這週每一天，牠都吃到地瓜。"], variant) }
         if n == 0 {
             // 有跳過就不是「沒有紀錄」
             if skipped > 0 { return "這週先休息，牠還在窗台上。" }
             return pick(["這週沒有紀錄。", "這週先休息，牠還在窗台上。"], variant)
         }
-        return pick(["這週做了 \(n) 天。", "這週有 \(n) 天，牠吃到果凍。"], variant)
+        return pick(["這週做了 \(n) 天。", "這週有 \(n) 天，牠吃到地瓜。"], variant)
     }
 
     private static func compare(_ n: Int, last: Int, variant: Int) -> String {

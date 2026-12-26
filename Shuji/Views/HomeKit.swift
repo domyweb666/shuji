@@ -13,8 +13,8 @@ enum HomeSize {
     static let plank: CGFloat = 16 // domy-ignore: 插畫尺寸
     /// 木櫃上的紙色按鈕底下那道硬邊
     static let edge: CGFloat = 3 // domy-ignore: 插畫尺寸
-    /// 按鈕裡的果凍滴
-    static let dropInButton: CGFloat = 28 // domy-ignore: 插畫尺寸
+    /// 按鈕裡的地瓜多寬
+    static let dropInButton: CGFloat = 40 // domy-ignore: 插畫尺寸
     /// 月曆格裡墊在日期後面的果凍
     static let dropOnCalendar: CGFloat = 34 // domy-ignore: 插畫尺寸
 }
@@ -180,17 +180,16 @@ struct JellyDrop: View {
 
 // MARK: 木櫃上的東西
 
-/// 長按膠囊鈕的外觀：紙色膠囊寬 280 高 60，左邊一滴果凍、一句字，進度從左往右填梅紫 soft。
+/// 長按膠囊鈕的外觀：紙色膠囊寬 280 高 60，左邊一顆地瓜（按著慢慢烤黃）、一句字，進度從左往右填梅紫 soft。
 /// 只有外觀：手勢、計時、震動、讀屏由 HoldButton.swift 包在外面接。progress 是 0…1
 struct HoldPill: View {
     var title: String
-    var jelly: Color
     var progress: CGFloat = 0
 
     var body: some View {
         let filled: CGFloat = min(1, max(0, progress))
         HStack(spacing: Sp.s3) {
-            JellyDrop(color: jelly)
+            FeedPotato(heat: filled)
             Text(title)
                 .domyType(Ty.headline)
                 .foregroundStyle(Theme.ink)
@@ -199,7 +198,7 @@ struct HoldPill: View {
         }
         .padding(.horizontal, Sp.s4)
         .frame(width: HomeSize.holdWidth, height: Theme.mainButton)
-        // 底板（紙色＋進度）自己裁成膠囊、自己投硬邊，字與果凍滴不投影（跟 PaperButton 同一種做法）
+        // 底板（紙色＋進度）自己裁成膠囊、自己投硬邊，字與地瓜不投影（跟 PaperButton 同一種做法）
         .background {
             ZStack(alignment: .leading) {
                 Theme.paper

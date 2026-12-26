@@ -105,7 +105,7 @@ final class YearReviewTests: XCTestCase {
 
     // MARK: 每一頁的數字
 
-    /// 兩隻同一天都做：做了的日子算一天，果凍算兩顆
+    /// 兩隻同一天都做：做了的日子算一天，地瓜算兩顆
     func testTwoHabitsSameDay() {
         var f = YearField()
         f.s.others = [Habit(floor: "拉開瑜伽墊", trigger: "上床前", planted: DayKey("2026-02-01")!,
@@ -229,7 +229,7 @@ final class YearReviewTests: XCTestCase {
         f.run(from: day("2026-03-01"), days: 20)
         let r = f.s.yearReview(year: 2026, today: day("2026-12-25"))!
         XCTAssertEqual(YearReviewWords.daysHead(r), "你有 20 天做了")
-        XCTAssertEqual(YearReviewWords.daysSub(r), "一共給了 20 顆果凍。")
+        XCTAssertEqual(YearReviewWords.daysSub(r), "一共給了 20 顆地瓜。")
         XCTAssertEqual(YearReviewWords.raisedHead(r), "這一年你養過 1 隻")
         XCTAssertEqual(YearReviewWords.graduatedHead(r), "牠們都還在長大")
         XCTAssertEqual(YearReviewWords.placesHead(r), "牠今年都待在窗台上")

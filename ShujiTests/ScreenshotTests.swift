@@ -10,7 +10,7 @@ import UIKit
 /// 資料照 .uiux/改版研究-2026-11-28/03-改善項目.md 的「畫面共用規則」。
 ///
 /// 2026-12-23 介面重新規劃（docs/介面重新規劃-規格.md）：整個 app 只有牠的家，地瓜、土、盤子都拿掉了。
-/// 圖名大多沿用舊的（Farm 是「大家」那一頁、Week-Potatoes 是週報的七滴果凍、Slime-Nursery 是牠的卡），
+/// 圖名大多沿用舊的（Farm 是「大家」那一頁、Week-Potatoes 是週報的七顆地瓜、Slime-Nursery 是牠的卡），
 /// 哪張圖是哪個畫面看檔尾的「圖名對照」。一張圖大約 3 秒，整組沒有另外設上限，只受 ios.yml 那個 job 的 45 分鐘管。
 @MainActor
 final class ScreenshotTests: XCTestCase {
@@ -122,10 +122,10 @@ final class ScreenshotTests: XCTestCase {
         }
     }
 
-    // MARK: 週報：一排七滴果凍（2026-12-23 介面重新規劃，原本是七個盤子；型別與圖名還叫 WeekPotatoes）
+    // MARK: 週報：一排七顆地瓜（2026-12-23 介面重新規劃，原本是七個盤子；型別與圖名還叫 WeekPotatoes）
 
     /// 11/16 到 11/22 那一週，從紀錄頁的週報列打開（只能看）：
-    /// 一沒做（空圈）、二回來（實心，跟做了同一個樣子）、三到六做了（實心果凍，顏色是這隻史萊姆的殼色）、日跳過（虛線圈）。
+    /// 一沒做（空圈）、二回來（實心，跟做了同一個樣子）、三到六做了（剝開的地瓜）、日跳過（虛線圈）。
     /// 底是牆色；下面是那一句、小小一隻牠、「好」、預估
     func testWeekPotatoes() throws {
         let s = try makeStore(ShotData.state(doneToday: true))
@@ -383,7 +383,7 @@ final class ScreenshotTests: XCTestCase {
 
     // MARK: 手感六點（2026-12-20）
 
-    /// 長按鈕按到七成（\.holdPreview）：紙色膠囊從左往右填到七成（淡梅紫），光條聚到左邊那滴果凍上
+    /// 長按鈕按到七成（\.holdPreview）：紙色膠囊從左往右填到七成（淡梅紫），光條聚到左邊那顆地瓜上
     func testFeelHold() throws {
         for dark in [false, true] {
             let s = try makeStore(ShotData.state(second: true))
@@ -432,7 +432,7 @@ final class ScreenshotTests: XCTestCase {
     // MARK: 史萊姆（2026-12-21）
 
     /// 今天・還沒做：牠坐在窗台上，木櫃上一排長大的點（每第 5 個大一點），下面是長按鈕「按住，今天做了」，
-    /// 左邊那滴果凍是牠的顏色
+    /// 左邊那顆地瓜烤到七成
     func testSlimeToday() throws {
         let s = try makeStore(ShotData.slimeNow())
         try shoot("Slime-Today", store: s) { RootView() }
@@ -461,7 +461,7 @@ final class ScreenshotTests: XCTestCase {
         try shoot("Soft-Lift", store: s) { RootView().environment(\.slimeSoftShot, SlimeSoft.Sample.lift) }
     }
 
-    /// 剛開始養、還沒做過：一顆蛋坐在窗台上，木櫃上沒有長大的點，長按鈕的果凍滴是蛋殼色
+    /// 剛開始養、還沒做過：一顆蛋坐在窗台上，木櫃上沒有長大的點，長按鈕左邊一樣是地瓜
     func testSlimeEgg() throws {
         var st = ShotData.slimeFamily()
         let now = st.habit?.id
@@ -783,6 +783,39 @@ final class ScreenshotTests: XCTestCase {
         }
     }
 
+    /// 身上長出東西的卡（2026-12-26）：第 7 次染上時段的光、第 21 次長出地點的配件
+    func testFunSprout() throws {
+        for (count, name) in [(6, "Fun-Sprout-Light"), (20, "Fun-Sprout-Place")] {
+            for dark in [false, true] {
+                let s: Store = try funFedToday(before: count)
+                XCTAssertNotNil(s.state.slimeSprout(ShotData.writeID, today: s.today), name)
+                try shoot(dark ? "\(name)-Dark" : name, store: s, dark: dark) {
+                    RootView().environment(\.slimeFunPreview, SlimeFunPreview.sprouted)
+                }
+            }
+        }
+    }
+
+    /// 牠吃的地瓜：沒烤、烤到一半、烤好、剝開；下面是罐子裡的樣子
+    func testFeedPotato() throws {
+        for dark in [false, true] {
+            try shoot(dark ? "Feed-Potato-Dark" : "Feed-Potato", store: try funFedToday(before: 12), dark: dark) {
+                VStack(spacing: Sp.s8) {
+                    HoldPill(title: "按住，今天做了")
+                    HoldPill(title: "按住，今天做了", progress: 0.5)
+                    HoldPill(title: "按住，今天做了", progress: 1)
+                    FeedPotato(size: 120, open: true)
+                    HStack(spacing: Sp.s6) {
+                        JellyJar(drops: 3, jar: true)
+                        JellyJar(drops: 7, jar: true)
+                    }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(Theme.wall)
+            }
+        }
+    }
+
     // MARK: 彈出窗外（2026-12-23）
     // 介面重新規劃之後的順序：做完 →（Today-Done-Play）按「出去玩」→（Fling-Aim）往下拉 →（Fling-Pull）放手 →
     // 牠在窗外玩三分鐘（Fling-Out）→ 自己回窗台（Fling-Back）。牠身上平常只有捏，瞄準中才是彈弓
@@ -977,7 +1010,7 @@ final class ScreenshotTests: XCTestCase {
         try shoot("Trip-Away", store: tripStore(fedToday: false, away: 1)) { RootView() }
     }
 
-    /// 做完挑便當（最後一格「只放果凍」是一滴果凍，原本是地瓜）；挑好之後貝殼不在窗台上
+    /// 做完挑便當（最後一格「只放地瓜」是一顆地瓜）；挑好之後貝殼不在窗台上
     func testTripLunch() throws {
         for dark in [false, true] {
             let s = try tripStore(fedToday: true, away: 1)
@@ -1526,7 +1559,7 @@ extension ShotData {
 //   Main                         還沒做，兩個習慣（上面有切換列）
 //   Slime-Today(-Dark)           還沒做：牠坐在窗台上、木櫃上長大的點、長按鈕「按住，今天做了」
 //   Soft-Pinch、Soft-Lift        一碰就陷：按在身體左上凹下去、拎到半空
-//   Slime-Egg(-Dark)             蛋的時候：還沒做過，長按鈕的果凍滴是蛋殼色
+//   Slime-Egg(-Dark)             蛋的時候：還沒做過，長按鈕左邊一樣是地瓜
 //   Feel-Hold(-Dark)             長按鈕按到七成
 //   Today-Done                   做完，有「給自己：」那一行
 //   Feel-Done-Dark               做完（深色）
@@ -1534,6 +1567,8 @@ extension ShotData {
 //   Fun-Talk(-Dark)              做完牠講一句的泡泡（跟上一張同一份資料）
 //   Slime-Today-Done、Feel-Bloom、Feel-Bloom-Full   回來的那一天，牠頭上開花
 //   Fun-Learn(-Dark)             學會動作的卡
+//   Fun-Sprout-Light／Place(-Dark)   身上長出時段的光、地點配件的卡
+//   Feed-Potato(-Dark)           牠吃的地瓜：長按鈕三種進度、剝開的、罐子
 //   Fun-Trace-Hole／Pebble／Mud／Leaf   還沒做時「你不在的時候」的四種痕跡
 //   Today-LetGo-Dark             放手中
 //   Today-Empty(-Dark)           收起最後一個習慣之後的空狀態：同一個家，窗台上一顆蛋；深色那張沒有提示條
@@ -1579,7 +1614,7 @@ extension ShotData {
 //   Field-Calendar-DarkShell(-Dark)   深殼那隻（仙草）的月曆
 //   Field-Analysis(-Dark)        分析
 // 週報與自動問的卡
-//   Week-Potatoes(-Dark)         週報七滴果凍：沒做、回來、做了、跳過
+//   Week-Potatoes(-Dark)         週報七顆地瓜：沒做、回來、做了、跳過
 //   Week-Potatoes-Now            這一週：做了、今天還沒做、還沒到
 //   Week-Potatoes-Mixed(-Dark)   四種都有的一週
 //   Sheet-Review                 開始四問第 1 題
