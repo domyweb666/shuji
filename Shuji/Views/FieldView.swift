@@ -438,7 +438,7 @@ struct MonthGrid: View {
     var jellyInk: Color
     /// 掛在牆上的掛曆用：星期列高 20、每列高 40（`RoomSize.weekRow`／`dayRow`），上下不再多留
     var compact: Bool = false
-    /// compact 的一列多高；比 40 高的時候果凍與圈照比例長大
+    /// compact 的一列多高；比 40 高的時候果凍與圈照比例長大，最多大兩成（再大左右兩滴會黏在一起）
     var dayRow: CGFloat = RoomSize.dayRow
     var pick: (DayKey) -> Void
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 0), count: 7)
@@ -447,6 +447,8 @@ struct MonthGrid: View {
     static let letgoMark: CGFloat = 10 // domy-ignore: 沙漏 10pt，規格值
     /// 果凍的高是寬的幾成（跟 HomeKit 的 JellyDrop 一樣）
     private static let squat: CGFloat = 0.9
+    /// 果凍最多長大幾倍：欄寬只有螢幕的七分之一，左右要留得出縫
+    private static let growMost: CGFloat = 1.2
     /// 跳過的虛線圈、今天的梅紫圈的直徑（畫板 32）
     private static let ring: CGFloat = Sp.s8
     /// 果凍的邊、跳過的虛線多粗（畫板 1.5）；今天那一圈多粗（畫板 2）
@@ -459,7 +461,7 @@ struct MonthGrid: View {
 
     /// 一格多高（不含上下的留白）、星期那一列多高（nil 是照字高）
     private var rowHeight: CGFloat { compact ? dayRow : Sz.touch }
-    private var grow: CGFloat { compact ? max(1, dayRow / RoomSize.dayRow) : 1 }
+    private var grow: CGFloat { compact ? min(MonthGrid.growMost, max(1, dayRow / RoomSize.dayRow)) : 1 }
     private var weekHeight: CGFloat? { compact ? RoomSize.weekRow : nil }
 
     var body: some View {

@@ -125,11 +125,11 @@ struct SillCandle: View {
 
 /// 窗把手：一段直的銅條，佔 44×44（平常裝在窗中間那根直的窗格上，矮窗裝在右邊窗框上；位置由 TodayStage 算）。
 /// ready: true（今天做了、窗可以開）外面多一圈 cream 環，右邊一張紙色小籤「開窗」（小籤畫在 44 的框外，不佔位子）。
-/// tagBelow: true 小籤改掛在下面、靠右對齊（把手在右邊窗框上的時候）。
+/// tagAbove: true 小籤改放在上面、靠右對齊，下面是罐子（把手在右邊窗框上的時候）。
 /// 純裝飾：整扇窗是用的人包的一顆按鈕「窗戶」。用法：`WindowLatch(ready: canOpen).position(把手的中心)`
 struct WindowLatch: View {
     var ready: Bool
-    var tagBelow: Bool = false
+    var tagAbove: Bool = false
 
     var body: some View {
         ZStack {
@@ -142,13 +142,13 @@ struct WindowLatch: View {
         }
         .frame(width: RoomSize.latch, height: RoomSize.latch)
         .overlay(alignment: .leading) {
-            if ready && !tagBelow {
+            if ready && !tagAbove {
                 tag.offset(x: RoomSize.latch + RoomSize.latchGap)
             }
         }
         .overlay(alignment: .topTrailing) {
-            if ready && tagBelow {
-                tag.offset(y: RoomSize.latch + Sp.s1)
+            if ready && tagAbove {
+                tag.offset(y: -(RoomSize.latchTag + Sp.s1))
             }
         }
         .accessibilityHidden(true)
