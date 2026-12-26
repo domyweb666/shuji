@@ -67,7 +67,7 @@ enum FullPromise {
         var title: String {
             switch self {
             case .widgetWatch: return "小工具和 Apple Watch"
-            case .dress: return "幫牠換裝、佈置大家頁"
+            case .dress: return "幫牠換裝、佈置架子"
             case .health: return "走路和睡覺自動打勾"
             }
         }

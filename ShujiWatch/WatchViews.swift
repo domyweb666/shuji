@@ -24,7 +24,7 @@ struct WatchRootView: View {
         if let state = model.state {
             if !state.full {
                 // 上面畫牠（芋圓，紫色那隻），下面那一句；斷在逗號後面，「上買」不會孤在第二行
-                WatchNote(text: "完整版才有，\n請在 iPhone 上買", kind: "taro")
+                WatchNote(text: "手錶在完整版裡，\n請在 iPhone 上買", kind: "taro")
             } else if model.pets.isEmpty {
                 WatchNote(text: "還沒開始養。先在 iPhone 上養一隻。")
             } else {
