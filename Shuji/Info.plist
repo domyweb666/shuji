@@ -20,6 +20,8 @@
 	<string>連到同一個 Wi-Fi 裡你自己的電腦，用那台電腦的 Claude 回答。</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>把年度回顧的圖片存進你的相簿。</string>
+	<key>NSHealthUpdateUsageDescription</key>
+	<string>只讀步數和睡眠時間，不會寫東西進健康 App。</string>
 	<key>NSHealthShareUsageDescription</key>
 	<string>讀你的走路步數和睡眠時間，達標的那天幫你記「今天做了」。資料只留在這支手機，不會傳出去。</string>
 	<key>NSAppTransportSecurity</key>
