@@ -32,6 +32,8 @@ final class RoomKitShots: XCTestCase {
         XCTAssertEqual(board.holdRow.minY, board.cabinetTop + 12, accuracy: 0.5)
         XCTAssertEqual(board.windowTop, 79, accuracy: 0.5)
         XCTAssertEqual(board.corkRows, 2)
+        XCTAssertFalse(board.short)
+        XCTAssertEqual(board.noteOrigin.y, board.windowTop + 22, accuracy: 0.5)
         XCTAssertEqual(board.noteWidth, 196.5, accuracy: 0.5)
 
         let se = RoomLayout(size: RoomShot.se, top: 20, bottomInset: PageTabs.clearance)
@@ -39,6 +41,8 @@ final class RoomKitShots: XCTestCase {
         XCTAssertEqual(se.sky, 330, accuracy: 0.5)
         XCTAssertEqual(se.windowHeight, 278, accuracy: 0.5)
         XCTAssertEqual(se.corkRows, 1)
+        XCTAssertTrue(se.short, "iPhone SE：便條貼到窗框頂，把手換到右邊窗框")
+        XCTAssertEqual(se.noteOrigin.y, se.windowTop + 6, accuracy: 0.5)
 
         // 很高的畫面：窗高封頂 460，多的留給窗上的牆
         let tall = RoomLayout(size: CGSize(width: 440, height: 1200), top: 62, bottomInset: inset)

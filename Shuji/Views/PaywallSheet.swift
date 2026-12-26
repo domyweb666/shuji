@@ -22,7 +22,7 @@ enum FullPromise {
     static let widget = "小工具：主畫面、鎖定畫面、待機模式，主畫面可以直接按完成。"
     static let watch = "Apple Watch 按住就記。"
     static let outfit = "幫牠換帽子和配件。"
-    static let decor = "大家頁自己佈置。"
+    static let decor = "架子自己佈置。"
     static let health = "走路、睡眠讓健康 App 幫你記。"
     static let streak = "連續天數，請假不算斷。"
     static let yearReview = "每年一份年度回顧。"

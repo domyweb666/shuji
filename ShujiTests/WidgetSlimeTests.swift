@@ -105,9 +105,9 @@ final class WidgetSlimeTests: XCTestCase {
 
         let fed = try XCTUnwrap(GlanceCopy.widgetSlime(name: "阿圓", title: "讀一頁書", nodes: 15, status: .done, egg: false))
         XCTAssertEqual(fed.top, "阿圓吃飽了")
-        XCTAssertEqual(fed.bottom, "第 15 天")
+        XCTAssertEqual(fed.bottom, "做了 15 天")
         XCTAssertTrue(fed.asleep, "今天做了閉眼")
-        XCTAssertEqual(fed.spoken, "阿圓吃飽了，第 15 天")
+        XCTAssertEqual(fed.spoken, "阿圓吃飽了，做了 15 天")
 
         let egg = try XCTUnwrap(GlanceCopy.widgetSlime(name: "芋圓", title: "讀一頁書", nodes: 0, status: .none, egg: true))
         XCTAssertEqual(egg.top, "還沒孵出來")

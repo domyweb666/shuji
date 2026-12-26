@@ -632,7 +632,7 @@ final class StoreTests: XCTestCase {
         let s = makeStore()
         XCTAssertEqual(s.shortcutLog(), "還沒開始養。先打開習慣史萊姆養一個。")
         s.plant(floor: "打開檔案寫一句", trigger: "起床喝完第一杯水")
-        XCTAssertEqual(s.shortcutLog(), "記好了。打開檔案寫一句，第 1 天。")
+        XCTAssertEqual(s.shortcutLog(), "記好了。打開檔案寫一句，做了 1 天。")
         XCTAssertEqual(s.state.log(on: T)?.t, .done)
         XCTAssertEqual(s.state.activeRecords.last?.source, .shortcut, "捷徑記的標成 shortcut")
         XCTAssertEqual(s.shortcutLog(), "今天已經做過了。", "同一天不會記兩次")

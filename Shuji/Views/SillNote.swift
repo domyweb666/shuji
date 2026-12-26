@@ -284,6 +284,8 @@ struct SillShake: GeometryEffect {
 struct SillWindowDoor: View {
     var frame: CGRect
     var latch: CGPoint?
+    /// 把手在右邊窗框上（矮窗）：「開窗」小籤掛在把手下面
+    var latchAside: Bool = false
     var ready: Bool
     var open: Bool
     var aiming: Bool
@@ -308,7 +310,7 @@ struct SillWindowDoor: View {
             }
             .position(x: frame.midX, y: frame.midY)
             if let latch {
-                WindowLatch(ready: ready)
+                WindowLatch(ready: ready, tagBelow: latchAside)
                     .modifier(SillShake(times: CGFloat(shakes)))
                     .animation(reduceMotion ? nil : Animation.linear(duration: SillSize.shakeSeconds), value: shakes)
                     .position(x: latch.x, y: latch.y)

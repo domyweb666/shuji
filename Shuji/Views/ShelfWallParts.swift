@@ -9,6 +9,8 @@ import SwiftUI
 enum ShelfWallSize {
     /// 軟木板到帽架
     static let rackGap: CGFloat = Sp.s6
+    /// 牆放不下、軟木板改一列的時候
+    static let rackGapTight: CGFloat = Sp.s4
     /// 帽架到木架、木架的兩層之間
     static let shelfGap: CGFloat = Sp.s2
     /// 牆上那一排帽架掛幾件
@@ -141,7 +143,8 @@ struct ShelfWallData {
         out.owned = owned
         out.upper = upper
         out.lower = lower
-        if !others.isEmpty {
+        // 整組只有蛋就用矮的那一種，木板上面不空一大截
+        if others.contains(where: { $0.slime.look.stage != .egg }) {
             let crowned: Bool = FarmSize.crowned(others.map { $0.slime.look }, outfit: outfit)
             out.upperSeat = FarmSize.seat(slot: FarmSize.raisingSlot, tallest: FarmSize.raisingTallest, crowned: crowned)
         }

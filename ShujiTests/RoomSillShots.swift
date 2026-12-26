@@ -105,6 +105,13 @@ final class RoomSillShots: XCTestCase {
         }
     }
 
+    /// SE、今天做了：把手在右邊窗框上，「開窗」小籤掛在把手下面
+    func testSillSEDone() throws {
+        try RoomShot.pair("Room-Sill-SE-Done", size: RoomShot.se, make: { try self.fedStore(days: 12, doneToday: true) }) { _ in
+            RootView()
+        }
+    }
+
     func testSillXXL() throws {
         try RoomShot.pair("Room-Sill-XXL", type: DynamicTypeSize.xxLarge,
                           make: { try RoomShot.store(ShotData.state()) }) { _ in RootView() }

@@ -408,7 +408,7 @@ final class MetricTests: XCTestCase {
         f.s.records.removeAll { $0.day == T }
         let nodes = f.s.stats(today: T).nodes
         XCTAssertEqual(WidgetSnapshot.make(state: f.s, today: T).nodes, nodes)
-        XCTAssertEqual(GlanceCopy.todaySub(date: T.long, nodes: nodes), "\(T.long) · 第 \(nodes) 天")
+        XCTAssertEqual(GlanceCopy.todaySub(date: T.long, nodes: nodes), "\(T.long) · 做了 \(nodes) 天")
         XCTAssertEqual(GlanceCopy.widgetNone(nodes: nodes), "今天還沒做 · 已做 \(nodes) 天")
     }
 

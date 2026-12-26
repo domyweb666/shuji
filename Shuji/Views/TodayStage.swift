@@ -121,20 +121,26 @@ struct TodayStage: View {
         } else if typeSize >= DynamicTypeSize.xLarge {
             scale = 1.15
         }
-        return RoomSize.noteDrop + SillSize.noteTall * scale
+        return room.noteDrop + SillSize.noteTall * scale
     }
 
     /// 牠和牠頭上的東西最高能到哪（離窗框頂多遠）：便條下面還要留窗把手的位子。
-    /// 窗開著的時候便條與把手都收起來了，就到窗框頂
+    /// 窗開著的時候便條與把手都收起來了，就到窗框頂。矮窗的把手在右邊窗框上，不用留
     private func ceiling(_ place: HomeWindow?) -> CGFloat {
         guard place != nil, !opened else { return 0 }
+        if room.short { return noteBottom + Sp.s1 }
         return noteBottom + Sp.s1 + RoomSize.latch + Sp.s1
     }
 
     /// 窗把手的中心離窗框頂多高：平常在窗框正中間；不壓到便條，也盡量讓開牠頭上的東西（泡泡、卡）
+    /// 矮窗：在右邊窗框上，風鈴下面、果凍罐上面
     private func latchY(_ slime: SlimeProfile?, size: CGSize?, sky: CGFloat, crown: CGFloat, headroom: CGFloat,
-                        indoors: Bool) -> CGFloat {
+                        place: HomeWindow?, indoors: Bool) -> CGFloat {
         let half: CGFloat = RoomSize.latch / 2
+        if room.short {
+            let bell: CGFloat = place?.bell?.height ?? 0
+            return HomeScene.bar + bell + Sp.s1 + half
+        }
         let highest: CGFloat = noteBottom + Sp.s1 + half
         var y: CGFloat = room.windowHeight / 2
         if let slime, let size, indoors {
@@ -241,7 +247,8 @@ struct TodayStage: View {
         let trip: Trip? = self.trip
         let indoors: Bool = flight == nil && ride == nil && away == nil && trip == nil
         let parked: Bool = ride == nil && (boarding || !store.tripPlaces.isEmpty)
-        let latch: CGFloat = latchY(slime, size: size, sky: sky, crown: over, headroom: headroom, indoors: indoors)
+        let latch: CGFloat = latchY(slime, size: size, sky: sky, crown: over, headroom: headroom,
+                                    place: place, indoors: indoors)
         return ZStack(alignment: .top) {
             backdrop(slime, away: away, place: place, parked: parked, latch: latch, sky: sky, width: width)
             if let slime, let size, let trace {
@@ -285,8 +292,9 @@ struct TodayStage: View {
         SillProps(sky: sky, width: width)
         if let place {
             let roomy: Bool = place.roomy
-            let knob: CGPoint? = opened ? nil : CGPoint(x: width / 2, y: latch)
-            SillWindowDoor(frame: place.frame, latch: knob, ready: ready && roomy, open: opened,
+            let knobX: CGFloat = room.short ? place.frame.maxX - HomeScene.bar / 2 : width / 2
+            let knob: CGPoint? = opened ? nil : CGPoint(x: knobX, y: latch)
+            SillWindowDoor(frame: place.frame, latch: knob, latchAside: room.short, ready: ready && roomy, open: opened,
                            aiming: aimingNow, shakes: latchShakes) {
                 tapWindow(slime, roomy: roomy)
             }

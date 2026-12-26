@@ -139,6 +139,9 @@ enum Theme {
     static let roomStrawBand = hex(0x8B5A71)
     /// 草帽還沒編到的那一圈虛線：深色牆上換成淺的（對深色牆 7.22）
     static let roomStrawGhost = Color(domyLight: 0x5A3A22, domyDark: 0xD5CCDD)
+    /// 關著的窗：窗格的木條、玻璃那一層淡白
+    static let roomMullion = Color(domyLight: 0xD69A5C, domyDark: 0x6F5C70)
+    static let roomGlass = Color.white.opacity(0.1)
     /// 紙箱：箱蓋、箱身、封箱膠帶、箱上的籤（籤上的字用 roomLine）
     static let roomBoxFlap = hex(0xD9B07A)
     static let roomBox = hex(0xC99C63)

@@ -31,20 +31,20 @@ enum GlanceCopy {
     }
 
     static let table: [ID: String] = [
-        .todaySub: "{date} · 第 {n} 天",
+        .todaySub: "{date} · 做了 {n} 天",
         .todaySubFirst: "{date}",
-        .widgetDone: "今天做了 · 第 {n} 天",
+        .widgetDone: "今天做了 · 已做 {n} 天",
         .widgetNone: "今天還沒做 · 已做 {n} 天",
         .widgetNoneFirst: "今天還沒做",
         .widgetLeave: "今天跳過",
         .widgetLetGo: "放手測試中，不用記",
         .widgetDug: "畢業了，養下一個",
         .widgetEmpty: "還沒開始養",
-        .siriDone: "記好了。{floor}，第 {n} 天。",
-        .siriReturn: "回來了。{floor}，第 {n} 天。",
+        .siriDone: "記好了。{floor}，做了 {n} 天。",
+        .siriReturn: "回來了。{floor}，做了 {n} 天。",
         .widgetWaiting: "{name}在等你",
         .widgetFed: "{name}吃飽了",
-        .widgetNth: "第 {n} 天",
+        .widgetNth: "做了 {n} 天",
         .widgetEgg: "還沒孵出來",
         .widgetLocked: "小工具在完整版裡",
         .widgetLockedHint: "點一下看完整版",
@@ -61,7 +61,7 @@ enum GlanceCopy {
         return s
     }
 
-    /// G-1 今天頁副標：一天都還沒做時不寫「第 0 天」
+    /// G-1 今天頁副標：一天都還沒做時不寫「做了 0 天」
     static func todaySub(date: String, nodes: Int) -> String {
         nodes > 0 ? t(.todaySub, ["date": date, "n": "\(nodes)"]) : t(.todaySubFirst, ["date": date])
     }
@@ -71,7 +71,7 @@ enum GlanceCopy {
         nodes > 0 ? t(.widgetNone, ["n": "\(nodes)"]) : t(.widgetNoneFirst)
     }
 
-    /// 中尺寸一隻一列時，右邊不放按鈕的那幾種寫什麼：做了「第 N 天」、跳過「今天跳過」、放手中「不用記」、畢業了「畢業了」。
+    /// 中尺寸一隻一列時，右邊不放按鈕的那幾種寫什麼：做了「做了 N 天」、跳過「今天跳過」、放手中「不用記」、畢業了「畢業了」。
     /// 還沒做放的是按鈕，回空字串。不寫連續幾天
     static func widgetRow(status: WidgetSnapshot.Status, nodes: Int) -> String {
         switch status {
@@ -92,7 +92,7 @@ enum GlanceCopy {
         var spoken: String { bottom.isEmpty ? top : "\(top)，\(bottom)" }
     }
 
-    /// 還沒做「（名字）在等你」＋習慣名；做了「（名字）吃飽了」＋「第 N 天」；蛋「還沒孵出來」＋習慣名；
+    /// 還沒做「（名字）在等你」＋習慣名；做了「（名字）吃飽了」＋「做了 N 天」；蛋「還沒孵出來」＋習慣名；
     /// 跳過的那天「今天跳過」＋習慣名。不寫連續幾天，不寫催的話。
     /// 還沒開始養、放手中、畢業了沒有這兩行（nil），小工具照原本的字
     static func widgetSlime(name: String, title: String, nodes: Int, status: WidgetSnapshot.Status, egg: Bool) -> WidgetLines? {

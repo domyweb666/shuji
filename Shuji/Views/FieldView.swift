@@ -60,6 +60,7 @@ struct FieldView: View {
     @Environment(Store.self) private var store
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.calShotStart) private var shotStart
+    @Environment(\.domyBottomInset) private var bottomInset
     /// 翻到哪一面；nil 是還沒翻過（正面）
     @State private var flippedTo: Side? = nil
     /// 往前翻到幾個月前；nil 是還沒翻過（這個月）
@@ -93,7 +94,7 @@ struct FieldView: View {
             let width: CGFloat = min(geo.size.width, Theme.contentMaxWidth)
             ScrollView {
                 RoomWall {
-                    wall(width: width)
+                    wall(width: width, dayRow: dayRow(geo.size.height))
                 }
                 .frame(minHeight: geo.size.height)
             }
@@ -114,12 +115,26 @@ struct FieldView: View {
 
     // MARK: 牆上的東西
 
-    /// 掛曆左右 26；紙的頂在牆頂下 20（釘子在紙上面 16，所以這一塊離牆頂 4）。掛曆到下面那一排隔 24
-    private func wall(width: CGFloat) -> some View {
-        VStack(alignment: .leading, spacing: Sp.s6) {
-            calendar
+    /// 月曆一列多高：牆有剩就把格子長高（40 到 54），下半面牆才不會空一大塊
+    private func dayRow(_ tall: CGFloat) -> CGFloat {
+        let m: MonthReport = store.state.monthReport(today: t, back: back) ?? blankMonth()
+        let weeks: CGFloat = CGFloat(max(1, (m.lead + m.days.count + 6) / 7))
+        // 牆上除了那幾列以外的高：上下留白、釘子、裝訂條、月份列、星期列、翻頁鈕、間隔、一疊信
+        let paper: CGFloat = RoomSize.nail + Sp.s1 + RoomSize.bind + RoomSize.monthRow + RoomSize.weekRow + RoomSize.flipRow
+        let rest: CGFloat = Sp.s5 * 2 + paper + Sp.s6 + RoomSize.letters.height
+        let room: CGFloat = tall - bottomInset - RoomSize.floorGap - rest
+        return min(RoomSize.dayRowTall, max(RoomSize.dayRow, (room / weeks).rounded(.down)))
+    }
+
+    /// 掛曆左右 26；紙的頂在牆頂下 20（釘子在紙上面 16，所以這一塊離牆頂 4）。
+    /// 掛曆到下面那一排至少隔 24，牆還有剩就上下平分
+    private func wall(width: CGFloat, dayRow: CGFloat) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            calendar(dayRow: dayRow)
                 .padding(.horizontal, RoomSize.calendarSide)
+            Spacer(minLength: Sp.s6)
             underCalendar(width: width)
+            Spacer(minLength: 0)
         }
         .frame(maxWidth: Theme.contentMaxWidth)
         .padding(.top, Sp.s5)
@@ -127,7 +142,7 @@ struct FieldView: View {
     }
 
     /// 掛曆：正面月曆、背面分析，同一張紙
-    private var calendar: some View {
+    private func calendar(dayRow: CGFloat) -> some View {
         let flipped: Bool = side == Side.charts
         let slide: AnyTransition = AnyTransition.opacity.combined(with: AnyTransition.move(edge: .bottom))
         let turn: AnyTransition = reduceMotion ? AnyTransition.opacity : slide
@@ -139,7 +154,7 @@ struct FieldView: View {
                     chartPage
                         .transition(turn)
                 } else {
-                    monthPage
+                    monthPage(dayRow: dayRow)
                         .transition(turn)
                 }
             }
@@ -192,9 +207,9 @@ struct FieldView: View {
         return SlimeShape.of(profile.look.kind)
     }
 
-    // MARK: 正面：月曆（月份列 48、星期列 20、每列 40）
+    // MARK: 正面：月曆（月份列 48、星期列 20、每列 40 到 54）
 
-    private var monthPage: some View {
+    private func monthPage(dayRow: CGFloat) -> some View {
         let report: MonthReport? = store.state.monthReport(today: t, back: back)
         // 沒有在養的：空白的這個月
         let m: MonthReport = report ?? blankMonth()
@@ -204,7 +219,8 @@ struct FieldView: View {
         let jellyInk: Color = shape?.ink ?? Theme.strong
         return VStack(spacing: 0) {
             monthHeader(m, blank: report == nil)
-            MonthGrid(month: m, today: t, picked: dayPick?.day, jelly: jelly, jellyInk: jellyInk, compact: true) { d in
+            MonthGrid(month: m, today: t, picked: dayPick?.day, jelly: jelly, jellyInk: jellyInk, compact: true,
+                      dayRow: dayRow) { d in
                 Haptic.select()
                 dayPick = DayPick(day: d)
             }
@@ -422,6 +438,8 @@ struct MonthGrid: View {
     var jellyInk: Color
     /// 掛在牆上的掛曆用：星期列高 20、每列高 40（`RoomSize.weekRow`／`dayRow`），上下不再多留
     var compact: Bool = false
+    /// compact 的一列多高；比 40 高的時候果凍與圈照比例長大
+    var dayRow: CGFloat = RoomSize.dayRow
     var pick: (DayKey) -> Void
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 0), count: 7)
 
@@ -440,7 +458,8 @@ struct MonthGrid: View {
     private static let edgeFade: Double = 0.5
 
     /// 一格多高（不含上下的留白）、星期那一列多高（nil 是照字高）
-    private var rowHeight: CGFloat { compact ? RoomSize.dayRow : Sz.touch }
+    private var rowHeight: CGFloat { compact ? dayRow : Sz.touch }
+    private var grow: CGFloat { compact ? max(1, dayRow / RoomSize.dayRow) : 1 }
     private var weekHeight: CGFloat? { compact ? RoomSize.weekRow : nil }
 
     var body: some View {
@@ -480,8 +499,8 @@ struct MonthGrid: View {
     private func face(_ d: MonthDay) -> some View {
         let isToday: Bool = d.day == today
         let done: Bool = d.kind == .done || d.kind == .back
-        let width: CGFloat = done ? HomeSize.dropOnCalendar : MonthGrid.ring
-        let height: CGFloat = done ? HomeSize.dropOnCalendar * MonthGrid.squat : MonthGrid.ring
+        let width: CGFloat = (done ? HomeSize.dropOnCalendar : MonthGrid.ring) * grow
+        let height: CGFloat = done ? width * MonthGrid.squat : width
         return dayLabel(d, isToday: isToday)
             .frame(width: width, height: height)
             .background(done ? jelly : Color.clear, in: JellyDropShape())

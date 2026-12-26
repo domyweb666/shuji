@@ -154,7 +154,7 @@ final class WidgetButtonTests: XCTestCase {
         let lines = try XCTUnwrap(GlanceCopy.widgetSlime(name: after.slimeName ?? "", title: after.title ?? "",
                                                          nodes: after.nodes, status: after.status, egg: false))
         XCTAssertTrue(lines.asleep)
-        XCTAssertEqual(lines.bottom, "第 1 天")
+        XCTAssertEqual(lines.bottom, "做了 1 天")
 
         // app 讀走、重寫快照之後（那一筆已經在快照裡），小工具手上還有同一筆也不會算兩次
         _ = s.logToday(source: .widget)
@@ -232,7 +232,7 @@ final class WidgetButtonTests: XCTestCase {
     // MARK: 字、連結
 
     func testRowWords() {
-        XCTAssertEqual(GlanceCopy.widgetRow(status: .done, nodes: 15), "第 15 天")
+        XCTAssertEqual(GlanceCopy.widgetRow(status: .done, nodes: 15), "做了 15 天")
         XCTAssertEqual(GlanceCopy.widgetRow(status: .leave, nodes: 15), "今天跳過")
         XCTAssertEqual(GlanceCopy.widgetRow(status: .letgo, nodes: 15), "不用記")
         XCTAssertEqual(GlanceCopy.widgetRow(status: .dug, nodes: 15), "畢業了")

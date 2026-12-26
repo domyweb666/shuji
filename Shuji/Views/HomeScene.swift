@@ -157,6 +157,12 @@ struct HomeScene: View {
     static let windowWidth: CGFloat = 480 // domy-ignore: 插畫尺寸
     static let bar: CGFloat = 21 // domy-ignore: 插畫尺寸
     static let windowMin: CGFloat = 110 // domy-ignore: 插畫尺寸
+    /// 關著的窗格：中間直的、橫的各多粗；橫的在窗洞的幾成高（矮窗往下移，才不會整條躲在便條後面）
+    private static let mullion: CGFloat = 12 // domy-ignore: 插畫尺寸
+    private static let transom: CGFloat = 7 // domy-ignore: 插畫尺寸
+    private static let transomAt: CGFloat = 0.4
+    private static let transomAtShort: CGFloat = 0.55
+    private static let shortHole: CGFloat = 300 // domy-ignore: 插畫尺寸
     /// 擺飾：寬、高寬比（圖的比例）
     static let bell = CGSize(width: 44, height: 110) // domy-ignore: 插畫尺寸
     private static let candle = CGSize(width: 50, height: 52) // domy-ignore: 插畫尺寸
@@ -228,6 +234,9 @@ struct HomeScene: View {
         .overlay(alignment: .topLeading) {
             if balloon { parked(place.balloon(view, open: open), hole: hole) }
         }
+        .overlay {
+            if !open { panes(hole.size).transition(.opacity) }
+        }
         .clipped()
         .overlay(alignment: .topTrailing) {
             // 窗夠高才掛風鈴，不然會打到牠
@@ -237,6 +246,26 @@ struct HomeScene: View {
         .overlay {
             Image("Home-Frame").resizable(capInsets: caps, resizingMode: .stretch)
         }
+    }
+
+    /// 關著的窗：一層淡淡的玻璃、一直一橫的窗格（窗把手就裝在直的那根上）
+    private func panes(_ size: CGSize) -> some View {
+        let at: CGFloat = size.height < HomeScene.shortHole ? HomeScene.transomAtShort : HomeScene.transomAt
+        return ZStack {
+            Theme.roomGlass
+            paneBar(CGSize(width: size.width, height: HomeScene.transom))
+                .position(x: size.width / 2, y: size.height * at)
+            paneBar(CGSize(width: HomeScene.mullion, height: size.height))
+                .position(x: size.width / 2, y: size.height / 2)
+        }
+        .frame(width: size.width, height: size.height)
+    }
+
+    /// 一根窗格：右下一道影子，跟窗外的景分開
+    private func paneBar(_ size: CGSize) -> some View {
+        Theme.roomMullion
+            .frame(width: size.width, height: size.height)
+            .shadow(color: Theme.roomEdge.opacity(0.35), radius: 1, x: 1, y: 1)
     }
 
     /// 晚上窗外的東西暗一點

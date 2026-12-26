@@ -32,6 +32,9 @@ enum RoomSize {
     // 便條
     static let noteLeft: CGFloat = 32
     static let noteDrop: CGFloat = 22
+    /// 窗矮於這個高度（iPhone SE）：便條貼到窗框頂，窗把手換到右邊窗框上，位子讓給牠
+    static let shortWindow: CGFloat = 320
+    static let noteDropShort: CGFloat = 6
     static let noteNarrowest: CGFloat = 168
     static let noteWidest: CGFloat = 220
     static let noteShare: CGFloat = 0.5
@@ -104,6 +107,8 @@ enum RoomSize {
     static let monthRow: CGFloat = 48
     static let weekRow: CGFloat = 20
     static let dayRow: CGFloat = 40
+    /// 牆高有剩的時候，一列最高長到多高
+    static let dayRowTall: CGFloat = 54
     static let flipRow: CGFloat = 44
     /// 一疊信：整疊、一個信封、信封的線、右下那滴果凍
     static let letters = CGSize(width: 224, height: 156)
@@ -183,13 +188,13 @@ struct RoomLayout: Equatable {
         min(RoomSize.noteWidest, max(RoomSize.noteNarrowest, size.width * RoomSize.noteShare))
     }
     var noteOrigin: CGPoint {
-        CGPoint(x: contentLeft + RoomSize.noteLeft, y: windowTop + RoomSize.noteDrop)
+        CGPoint(x: contentLeft + RoomSize.noteLeft, y: windowTop + noteDrop)
     }
+    /// 便條離窗框頂多遠
+    var noteDrop: CGFloat { short ? RoomSize.noteDropShort : RoomSize.noteDrop }
 
-    /// 窗把手的中心：窗框正中間
-    var latchCenter: CGPoint {
-        CGPoint(x: size.width / 2, y: windowTop + windowHeight / 2)
-    }
+    /// 窗很矮（iPhone SE）
+    var short: Bool { windowHeight < RoomSize.shortWindow }
 }
 
 // MARK: 牆與地板

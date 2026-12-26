@@ -145,34 +145,58 @@ struct FarmView: View {
 
     // MARK: 那面牆
 
-    /// 直向可以捲；東西不超高時地板貼底，跟另外兩面牆同一條線
+    /// 地板、紙箱、小花固定在最下面（跟另外兩面牆同一條地板線），上面那段牆才捲，紙箱不會跑到分頁膠囊後面。
+    /// 先試軟木板兩列；放不下換一列、間隔收緊；還是放不下才捲
     private func wall(_ data: ShelfWallData) -> some View {
         GeometryReader { geo in
             // 這一頁的原點就在安全區下面，所以 top 是 0
             let room = RoomLayout(size: geo.size, top: 0, bottomInset: bottomInset)
-            ScrollView {
-                RoomWall {
-                    wallContent(data, room: room)
+            VStack(spacing: 0) {
+                ViewThatFits(in: .vertical) {
+                    if room.corkRows > 1 {
+                        wallContent(data, room: room, rows: room.corkRows)
+                    }
+                    wallContent(data, room: room, rows: 1)
+                    ScrollView {
+                        wallContent(data, room: room, rows: 1)
+                            .padding(.bottom, Sp.s6)
+                            .frame(maxWidth: .infinity)
+                    }
+                    .scrollIndicators(.hidden)
+                    .mask { wallFade }
                 }
-                .frame(minHeight: geo.size.height)
-                .overlay(alignment: .bottomLeading) {
-                    box(room)
-                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                floorStrip(flowers: data.flowers)
+                    .padding(.horizontal, Sz.screenMargin)
+                    .frame(maxWidth: Theme.contentMaxWidth)
+                RoomFloor(height: room.floorHeight)
             }
-            .scrollIndicators(.hidden)
+            .overlay(alignment: .bottomLeading) {
+                box(room)
+            }
         }
         .wallPage()
     }
 
-    private func wallContent(_ data: ShelfWallData, room: RoomLayout) -> some View {
+    /// 捲動的牆最下面淡出，東西不會在紙箱上面被硬切一刀
+    private var wallFade: some View {
+        VStack(spacing: 0) {
+            Theme.shadow
+            LinearGradient(colors: [Theme.shadow, Color.clear], startPoint: .top, endPoint: .bottom)
+                .frame(height: Sp.s6)
+        }
+    }
+
+    /// rows：軟木板幾列
+    private func wallContent(_ data: ShelfWallData, room: RoomLayout, rows: Int) -> some View {
         let today: DayKey = store.today
         // 一層能排多寬：牆寬 − 56（左右各 20，木板裡左右各 8）
         let limit: CGFloat = max(0, room.contentWidth - Sz.screenMargin * 2 - Sp.s2 * 2)
         let asleep: (String) -> Bool = { id in store.state.didLog(id, on: today) }
         return VStack(spacing: 0) {
-            cork(data.cards, rows: room.corkRows, today: today)
+            cork(data.cards, rows: rows, today: today)
             rack(data.watching)
-                .padding(.top, ShelfWallSize.rackGap)
+                .padding(.top, rows > 1 ? ShelfWallSize.rackGap : ShelfWallSize.rackGapTight)
             if data.empty {
                 emptyLine
             }
@@ -182,13 +206,13 @@ struct FarmView: View {
             ShelfWallRows(items: data.lower, seat: data.lowerSeat, limit: limit, asleep: asleep,
                           onRaising: { open($0.id) }, onResident: { tap($0) }, onThings: { startArranging() })
                 .padding(.top, ShelfWallSize.shelfGap)
-            floorStrip(flowers: data.flowers)
         }
         .padding(.horizontal, Sz.screenMargin)
         .padding(.top, room.wallTop)
         .frame(maxWidth: Theme.contentMaxWidth)
         // 牆上的小字封頂在 xxLarge
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+        .fixedSize(horizontal: false, vertical: true)
     }
 
     // MARK: 軟木板
