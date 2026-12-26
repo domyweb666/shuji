@@ -217,6 +217,9 @@ enum Theme {
     static let bakedFlesh = hex(0xF0A23A)
     static let bakedCore = hex(0xFFD27A)
     static let bakedLine = hex(0xC97A1E)
+    /// 牠吃的地瓜（FeedPotato，淺深同色）：紅皮、外框和皮上的紋
+    static let feedSkin = hex(0xA64A62)
+    static let feedLine = hex(0x5C2A3E)
 
     /// 舊名字：細根、蒸氣，以前也當外圈（值沒變）。HoldButton.swift 的 PotatoFace（成就貼紙）還在用；
     /// 新程式外圈用 garden(scheme).ring，細根與蒸氣用 garden(scheme).potatoRoot

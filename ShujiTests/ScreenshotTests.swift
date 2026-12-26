@@ -788,6 +788,8 @@ final class ScreenshotTests: XCTestCase {
         for (count, name) in [(6, "Fun-Sprout-Light"), (20, "Fun-Sprout-Place")] {
             for dark in [false, true] {
                 let s: Store = try funFedToday(before: count)
+                // 示範家族的這隻從上一隻繼承了月光色，繼承來的不會再長一次；換成第一代才看得到第 7 天的卡
+                s.state.slimes = [SlimeBirth(habit: ShotData.writeID, kind: .taro)]
                 XCTAssertNotNil(s.state.slimeSprout(ShotData.writeID, today: s.today), name)
                 try shoot(dark ? "\(name)-Dark" : name, store: s, dark: dark) {
                     RootView().environment(\.slimeFunPreview, SlimeFunPreview.sprouted)

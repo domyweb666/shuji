@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// B 的地瓜（橫躺、長條彎身、一根細根往上）。open：縱切攤開。
-/// 成就貼紙（PotatoFace、StickerArt.swift）和牠吃的那顆（FeedPotato）在畫。
+/// 成就貼紙（PotatoFace、StickerArt.swift）在畫。
 /// 插畫座標照畫布（寬 380 高 400），地瓜身體中心在 (194, 222)。
 struct PotatoArt: View {
     var open: Bool
@@ -94,22 +94,83 @@ struct PotatoArt: View {
     }
 }
 
-/// 牠吃的地瓜（2026-12-26 多米：地瓜看不出是什麼，換回地瓜）。長按鈕、飛向牠的那一顆、罐子、便當、週報共用。
-/// open：烤好剝開、露出黃色的肉；沒剝開的給 heat（0 到 1），肚子慢慢烤黃。
+/// 牠吃的地瓜（2026-12-26 多米：果凍看不出是什麼，換回地瓜）。長按鈕、飛向牠的那一顆、罐子、便當、週報共用。
+/// 不用上面那顆 PotatoArt：它太扁太尖，縮小了像杏仁。這顆是左邊圓、右邊一條小尾巴、紅皮。
+/// heat 0 到 1：皮從左邊剝到一半，露出黃色的肉；open 就是剝好的（等於 heat 1）。
 /// 位子是 寬 size、高 size × 0.7。純裝飾，讀屏不唸
 struct FeedPotato: View {
     var size: CGFloat = HomeSize.dropInButton
     var open: Bool = false
     var heat: CGFloat = 0
-    @Environment(\.colorScheme) private var scheme
 
     /// 高是寬的幾成
     static let squat: CGFloat = 0.7
 
     var body: some View {
-        PotatoArt(open: open, fill: Theme.accent, rim: Theme.potatoRing(scheme),
-                  mud: Theme.garden(scheme).soilDeep, written: true, scale: nil, heat: heat)
-            .frame(width: size, height: size * FeedPotato.squat)
+        let peel: CGFloat = open ? 1 : min(1, max(0, heat))
+        Canvas { ctx, box in
+            var g: GraphicsContext = ctx
+            g.scaleBy(x: box.width / 100, y: box.width / 100)
+            var inside: GraphicsContext = g
+            inside.clip(to: FeedShape.body)
+            inside.fill(FeedShape.body, with: .color(Theme.feedSkin))
+            inside.fill(FeedShape.shade, with: .color(.black.opacity(0.16)))
+            inside.stroke(FeedShape.shine, with: .color(.white.opacity(0.45)),
+                          style: StrokeStyle(lineWidth: 4, lineCap: .round))
+            inside.stroke(FeedShape.marks, with: .color(Theme.feedLine),
+                          style: StrokeStyle(lineWidth: 2.2, lineCap: .round))
+            if peel > 0.001 {
+                let x: CGFloat = 56 * peel - 10
+                inside.fill(FeedShape.peeled(to: x + 4), with: .color(Theme.bakedRim))
+                inside.fill(FeedShape.peeled(to: x), with: .color(Theme.bakedFlesh))
+                var core: GraphicsContext = inside
+                core.clip(to: FeedShape.peeled(to: x - 5))
+                core.fill(FeedShape.core, with: .color(Theme.bakedCore))
+            }
+            g.stroke(FeedShape.body, with: .color(Theme.feedLine),
+                     style: StrokeStyle(lineWidth: 3.4, lineJoin: .round))
+        }
+        .frame(width: size, height: size * FeedPotato.squat)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
+/// FeedPotato 的外形，畫布是 100 × 70
+private enum FeedShape {
+    static let body: Path = BShape.curves([
+        (4, 42), (3, 24), (15, 9), (33, 10), (43, 10.5), (47, 14), (57, 13), (71, 12), (79, 17), (86, 14),
+        (91, 12), (97, 12), (97, 16), (97, 22), (91, 25), (88, 33), (83, 49), (70, 59), (53, 60),
+        (45, 60.5), (40, 64), (29, 63), (13, 62), (5, 55), (4, 42),
+    ])
+    /// 下緣的陰影
+    static let shade: Path = BShape.curves([
+        (0, 52), (25, 62), (60, 60), (100, 24), (100, 60), (60, 75), (0, 70), (0, 65), (0, 60), (0, 52),
+    ])
+    static let shine: Path = BShape.curves([(58, 21), (66, 20), (72, 23), (79, 22)], close: false)
+    /// 皮上三道短紋
+    static let marks: Path = {
+        var p = Path()
+        let lines: [(CGFloat, CGFloat, CGFloat, CGFloat)] = [(68, 35, 74, 36), (76, 28, 81, 27), (62, 47, 68, 46)]
+        for l in lines {
+            p.move(to: CGPoint(x: l.0, y: l.1))
+            p.addLine(to: CGPoint(x: l.2, y: l.3))
+        }
+        return p
+    }()
+    static let core: Path = BShape.curves([
+        (11, 40), (11, 26), (20, 17), (33, 18), (60, 18), (60, 48), (40, 50), (22, 54), (11, 52), (11, 40),
+    ])
+
+    /// 剝到 x 為止的那一塊，右邊是撕開的鋸齒
+    static func peeled(to x: CGFloat) -> Path {
+        let teeth: [(CGFloat, CGFloat)] = [(8, -2), (0, 10), (7, 21), (-2, 32), (6, 43), (-3, 54), (4, 72)]
+        var p = Path()
+        p.move(to: CGPoint(x: -20, y: -5))
+        for t in teeth { p.addLine(to: CGPoint(x: x + t.0, y: t.1)) }
+        p.addLine(to: CGPoint(x: -20, y: 75))
+        p.closeSubpath()
+        return p
     }
 }
 
