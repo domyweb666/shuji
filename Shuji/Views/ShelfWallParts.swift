@@ -510,10 +510,10 @@ struct BoxSheet: View {
 
 // MARK: - 帽架那面牆
 
-/// 點帽架攤開的那面牆（畫板 11）：三排掛鉤各 4 件、牠站在一塊木板上、梅紫「好了」。
+/// 點帽架攤開的那面牆（畫板 11）：三排掛鉤（2026-12-28 收掉 4 件後是帽子 3、頭上 1、臉上 4）、牠站在一塊木板上、梅紫「好了」。
 /// 點哪一件牠就戴上，那個鉤子空出來；再點一下拿下來。
-/// 2026-12-27：12 件分兩種（Core/WearRule.swift）。玩得到的 4 件拿到了就能穿、能存，還沒拿到的畫淡、下面寫怎麼拿，點了只講一句；
-/// 完整版的 8 件沒買照樣能試穿，按「好了」身上有沒買的才開付費頁，買成了直接套用（跟 OutfitSheet 同一套）。買了的 12 件全有
+/// 2026-12-27：穿戴分兩種（Core/WearRule.swift）。玩得到的 4 件拿到了就能穿、能存，還沒拿到的畫淡、下面寫怎麼拿，點了只講一句；
+/// 完整版的 4 件沒買照樣能試穿，按「好了」身上有沒買的才開付費頁，買成了直接套用（跟 OutfitSheet 同一套）。買了的 8 件全有
 struct OutfitWall: View {
     var habitID: String
     var onDone: () -> Void
@@ -574,7 +574,7 @@ struct OutfitWall: View {
 
     private var racks: some View {
         VStack(alignment: .trailing, spacing: Sp.s4) {
-            ForEach(OutfitSlot.allCases) { slot in
+            ForEach(Wardrobe.slots) { slot in
                 rack(slot)
             }
         }

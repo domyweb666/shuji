@@ -14,7 +14,7 @@ import UIKit
 ///   Room-Shelf-Many-Bottom  同一份捲到底：地板與紙箱跟著內容在最底
 ///   Room-Shelf-Full         完整版：架上有擺飾，現在看的那隻戴著貝雷帽（帽架那個鉤子是空的）
 ///   Room-Shelf-OutfitWall   點帽架攤開的那面牆，沒買：右上「完整版」的籤
-///   Room-Shelf-OutfitWall-Full   同一面牆，買了：毛線帽、蝴蝶結、圓眼鏡都戴著（三個鉤子空著）
+///   Room-Shelf-OutfitWall-Full   同一面牆，買了：毛線帽、星星髮夾、圓眼鏡都戴著（三個鉤子空著）
 ///   Room-Shelf-Box          點紙箱：再養一隻、之後想養的、收起來的
 ///   Room-Shelf-SE           iPhone SE（375×667）：軟木板一列
 ///   Room-Shelf-Entry        地板上的兩個入口（2026-12-27 排法 A 從窗台搬過來）：左邊紙箱，右邊矮櫃（抽屜面板、貼紙小櫃門 3 張）
@@ -193,7 +193,7 @@ final class RoomShelfShots: XCTestCase {
 
     // MARK: 帽架那面牆、紙箱
 
-    /// 沒買：玩得到的 4 件拿到的照常、沒拿到的畫淡寫怎麼拿，其餘 8 件名字下面寫「完整版」（Core/WearRule.swift）
+    /// 沒買：玩得到的 4 件拿到的照常、沒拿到的畫淡寫怎麼拿，其餘 4 件名字下面寫「完整版」（Core/WearRule.swift）
     func testOutfitWall() throws {
         try RoomShot.pair("Room-Shelf-OutfitWall", settle: 3, make: {
             try RoomShot.store(ShotData.slimeNow(), page: 0)
@@ -211,7 +211,7 @@ final class RoomShelfShots: XCTestCase {
         defer { Purchases.shared.debugFull = old }
         try RoomShot.pair("Room-Shelf-OutfitWall-Full", settle: 3, make: {
             let s: Store = try RoomShot.store(ShotData.slimeNow(), page: 0)
-            s.setOutfit(ShotData.writeID, to: SlimeOutfit(hat: "hat-knit", head: "head-bow", face: "face-glasses"))
+            s.setOutfit(ShotData.writeID, to: SlimeOutfit(hat: "hat-knit", head: "head-star", face: "face-glasses"))
             return s
         }) { s in
             RootView().fullScreenCover(isPresented: .constant(true)) {

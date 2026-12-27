@@ -8,8 +8,8 @@ import UIKit
 /// 「買了」用測試區的假裝買了（Purchases.shared.debugFull），只有 Debug 建置有。
 ///
 /// 圖名對照：
-///   Outfit-Sheet(-Dark)          換裝頁，沒買：玩得到的 4 件拿到的照常、沒拿到的畫淡寫「第 21 天拿到」，其餘 8 件下面寫「完整版」
-///   Outfit-Sheet-Full(-Dark)     換裝頁，買了：毛線帽、蝴蝶結、圓眼鏡三格都選著
+///   Outfit-Sheet(-Dark)          換裝頁，沒買：玩得到的 4 件拿到的照常、沒拿到的畫淡寫「第 21 天拿到」，其餘 4 件下面寫「完整版」
+///   Outfit-Sheet-Full(-Dark)     換裝頁，買了：毛線帽、星星髮夾、圓眼鏡三格都選著
 ///   Outfit-Today(-Dark)          今天頁，牠戴滿三格
 ///   Outfit-Card                  牠的卡：多一顆「換裝」
 ///   Farm-Arrange(-Bottom)        大家頁佈置中：上半（架子、虛線格）、捲到底（托盤）
@@ -20,7 +20,7 @@ final class OutfitDecorShots: XCTestCase {
     private static let size = CGSize(width: 402, height: 874)
     private static let safe = EdgeInsets(top: 62, leading: 0, bottom: 34, trailing: 0)
 
-    private static let fullSet = SlimeOutfit(hat: "hat-knit", head: "head-bow", face: "face-glasses")
+    private static let fullSet = SlimeOutfit(hat: "hat-knit", head: "head-star", face: "face-glasses")
 
     // MARK: 換裝
 
@@ -55,7 +55,7 @@ final class OutfitDecorShots: XCTestCase {
         #endif
     }
 
-    /// 今天頁：牠戴著毛線帽、蝴蝶結（別在帽子上）、圓眼鏡。帽子不能被窗框或上面的字切到
+    /// 今天頁：牠戴著毛線帽、星星髮夾（別在帽子上）、圓眼鏡。帽子不能被窗框或上面的字切到
     func testOutfitToday() throws {
         #if DEBUG
         let old: Bool = Purchases.shared.debugFull
@@ -94,7 +94,7 @@ final class OutfitDecorShots: XCTestCase {
         let s = try makeStore(arrangedState(), page: page)
         s.setOutfit(ShotData.writeID, to: SlimeOutfit(hat: "hat-beret", head: nil, face: nil))
         if let graduate: String = s.state.slimeResidents(today: s.today).first?.id {
-            s.setOutfit(graduate, to: SlimeOutfit(hat: nil, head: "head-crown", face: "face-shades"))
+            s.setOutfit(graduate, to: SlimeOutfit(hat: nil, head: "head-star", face: "face-shades"))
         }
         return s
     }

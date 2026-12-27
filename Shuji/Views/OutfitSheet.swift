@@ -3,8 +3,9 @@ import UIKit
 
 // 換裝（docs/完整版買斷-規格.md 第 4 項）：從牠的卡點「換裝」進來。
 // 上面是牠，下面三排（帽子、頭上、臉上），每排第一格是「不戴」，點了上面馬上換給你看。
-// 2026-12-27：12 件分兩種（Core/WearRule.swift）。玩得到的 4 件拿到了就能穿、能存，還沒拿到的畫淡、下面寫怎麼拿；
-// 完整版的 8 件沒買照樣能試穿，按「就穿這樣」身上有沒買的才開付費頁，買成了直接套用。
+// 2026-12-27：穿戴分兩種（Core/WearRule.swift）。玩得到的 4 件拿到了就能穿、能存，還沒拿到的畫淡、下面寫怎麼拿；
+// 2026-12-28：收掉 4 件偏可愛的，現在一共 8 件（Wardrobe.all），整格都收掉的那一排不畫（Wardrobe.slots）。
+// 完整版的 4 件沒買照樣能試穿，按「就穿這樣」身上有沒買的才開付費頁，買成了直接套用。
 // 目錄與規則在 Core/Wardrobe.swift，怎麼畫在 SlimeArt.swift。
 
 /// 換裝頁的固定數字
@@ -58,7 +59,7 @@ struct OutfitSheet: View {
             if let slime {
                 preview(slime)
             }
-            ForEach(OutfitSlot.allCases) { slot in
+            ForEach(Wardrobe.slots) { slot in
                 row(slot)
             }
             // 字和按鈕靠近一點（8）

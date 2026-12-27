@@ -6,15 +6,23 @@ import XCTest
 final class OutfitDecorTests: XCTestCase {
     // MARK: 穿戴目錄
 
-    func testWardrobeHasTwelveFourEach() {
-        XCTAssertEqual(Wardrobe.all.count, 12)
+    /// 畫過的一共 12 件、三格各 4 件；2026-12-28 收掉 4 件，現在用的是 8 件（帽子 3、頭上 1、臉上 4）
+    func testWardrobeHasEightInUse() {
+        XCTAssertEqual(Wardrobe.catalog.count, 12)
+        XCTAssertEqual(Wardrobe.all.count, 8)
+        XCTAssertEqual(Wardrobe.all.map(\.id), ["hat-knit", "hat-beret", "hat-chef", "head-star",
+                                                "face-glasses", "face-shades", "face-bandage", "face-mustache"])
+        XCTAssertEqual(Wardrobe.items(.hat).count, 3)
+        XCTAssertEqual(Wardrobe.items(.head).count, 1)
+        XCTAssertEqual(Wardrobe.items(.face).count, 4)
+        XCTAssertEqual(Wardrobe.slots, [.hat, .head, .face])
         for slot in OutfitSlot.allCases {
-            XCTAssertEqual(Wardrobe.items(slot).count, 4, slot.rawValue)
+            XCTAssertEqual(Wardrobe.catalog.filter { $0.slot == slot }.count, 4, slot.rawValue)
         }
         // id、圖名不重複；id 的開頭就是哪一格（存檔看得懂）
-        XCTAssertEqual(Set(Wardrobe.all.map(\.id)).count, 12)
-        XCTAssertEqual(Set(Wardrobe.all.map(\.image)).count, 12)
-        for item in Wardrobe.all {
+        XCTAssertEqual(Set(Wardrobe.catalog.map(\.id)).count, 12)
+        XCTAssertEqual(Set(Wardrobe.catalog.map(\.image)).count, 12)
+        for item in Wardrobe.catalog {
             XCTAssertTrue(item.id.hasPrefix(item.slot.rawValue + "-"), item.id)
             XCTAssertEqual(item.image, "Outfit-" + item.id)
             XCTAssertFalse(item.name.isEmpty)
@@ -33,6 +41,51 @@ final class OutfitDecorTests: XCTestCase {
         for item in Wardrobe.items(.hat) {
             XCTAssertLessThanOrEqual(-item.box[1] - 3.6 - 2.9, room, item.id)
         }
+    }
+
+    /// 收掉的那 4 件（2026-12-28）：哪個清單都不出現、畫不出來、戴不上；存檔裡戴著的當成沒戴，存檔本身不動
+    func testRetiredNeverShows() throws {
+        XCTAssertEqual(Wardrobe.retiredIDs, ["hat-party", "head-bow", "head-crown", "head-cherry"])
+        for id in Wardrobe.retiredIDs {
+            // id 還在畫過的那 12 件裡（沒刪），只是藏起來
+            let old: OutfitItem = try XCTUnwrap(Wardrobe.catalog.first { $0.id == id }, id)
+            XCTAssertTrue(old.isRetired, id)
+            XCTAssertFalse(Wardrobe.all.contains { $0.id == id }, id)
+            XCTAssertFalse(Wardrobe.items(old.slot).contains { $0.id == id }, id)
+            XCTAssertNil(Wardrobe.item(id), id)
+            XCTAssertNil(Wardrobe.image(id, slot: old.slot), id)
+            XCTAssertNil(Wardrobe.image(id, slot: old.slot, light: true), id)
+            XCTAssertFalse(WearRule.isGift(id), id)
+            XCTAssertFalse(WearRule.fullOnly.contains { $0.id == id }, id)
+            XCTAssertFalse(WearRule.owned(full: true, earned: [id]).contains(id), id)
+            XCTAssertNil(WearRule.day(of: id), id)
+            XCTAssertNil(WearRule.how(id), id)
+            XCTAssertNil(WearRule.hint(id), id)
+        }
+        for item in Wardrobe.all { XCTAssertFalse(item.isRetired, item.id) }
+        for n in 0...60 {
+            if let gift: OutfitItem = WearRule.gift(at: n) { XCTAssertFalse(gift.isRetired, gift.id) }
+        }
+        XCTAssertEqual(WearRule.graduateItem?.isRetired, false)
+        for most in [0, 7, 21, 45, 300] {
+            XCTAssertTrue(WearRule.earned(most: most, graduated: true).isDisjoint(with: Wardrobe.retiredIDs))
+        }
+
+        // 舊存檔正戴著收掉的：照常解碼，畫的時候當成沒戴，存檔裡的還在
+        let saved = SlimeOutfit(hat: "hat-party", head: "head-bow", face: "face-glasses")
+        let back: SlimeOutfit = try JSONDecoder().decode(SlimeOutfit.self, from: JSONEncoder().encode(saved))
+        XCTAssertEqual(back, saved)
+        XCTAssertEqual(saved.known, SlimeOutfit(face: "face-glasses"))
+        XCTAssertFalse(saved.onTop)
+        XCTAssertEqual(saved.spoken, "戴著圓眼鏡")
+        var look = SlimeLook(kind: .taro, stage: .adult, ease: 1, traits: [], outfit: saved, gifts: ["head-bow"])
+        XCTAssertEqual(look.worn(full: true), SlimeOutfit(face: "face-glasses"))
+        XCTAssertFalse(look.topped(full: true))
+        XCTAssertNil(look.worn(full: false), "以前玩到的蝴蝶結也不畫")
+        XCTAssertEqual(look.outfit, saved)
+        look.outfit = SlimeOutfit(head: "head-crown")
+        XCTAssertNil(look.worn(full: true))
+        XCTAssertNil(SlimeOutfit(head: "head-cherry").spoken)
     }
 
     func testImagePicksSlotAndLightVersion() {
@@ -56,8 +109,8 @@ final class OutfitDecorTests: XCTestCase {
         XCTAssertEqual(raw.spoken, "戴著小鬍子")
         XCTAssertNil(SlimeOutfit().spoken)
         var one = SlimeOutfit()
-        one[.head] = "head-bow"
-        XCTAssertEqual(one.head, "head-bow")
+        one[.head] = "head-star"
+        XCTAssertEqual(one.head, "head-star")
         XCTAssertTrue(one.onTop)
         XCTAssertEqual(SlimeOutfit(hat: "hat-chef", head: "head-star", face: "face-shades").spoken, "戴著廚師帽、星星髮夾、墨鏡")
     }
@@ -88,12 +141,12 @@ final class OutfitDecorTests: XCTestCase {
     /// 大家頁在養的那幾層要不要在頭上多留一截
     func testFarmCrownedCountsOutfit() {
         let plain = SlimeLook(kind: .taro, stage: .baby, ease: 0, traits: [])
-        let hatted = SlimeLook(kind: .mint, stage: .baby, ease: 0, traits: [], outfit: SlimeOutfit(hat: "hat-party"))
+        let hatted = SlimeLook(kind: .mint, stage: .baby, ease: 0, traits: [], outfit: SlimeOutfit(hat: "hat-beret"))
         let glasses = SlimeLook(kind: .mint, stage: .teen, ease: 0, traits: [], outfit: SlimeOutfit(face: "face-glasses"))
         let sprout = SlimeLook(kind: .honey, stage: .adult, ease: 0, traits: [.home])
         XCTAssertFalse(FarmSize.crowned([plain, glasses], outfit: true))
         XCTAssertTrue(FarmSize.crowned([plain, hatted], outfit: true))
-        XCTAssertFalse(FarmSize.crowned([plain, hatted], outfit: false), "沒買、派對帽是完整版的：不畫，也不用留")
+        XCTAssertFalse(FarmSize.crowned([plain, hatted], outfit: false), "沒買、貝雷帽是完整版的：不畫，也不用留")
         XCTAssertTrue(FarmSize.crowned([sprout], outfit: false), "地點配件是免費的，照舊要留")
         let low: CGFloat = FarmSize.seat(slot: FarmSize.raisingSlot, tallest: FarmSize.raisingTallest, crowned: false)
         let high: CGFloat = FarmSize.seat(slot: FarmSize.raisingSlot, tallest: FarmSize.raisingTallest, crowned: true)

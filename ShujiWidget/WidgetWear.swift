@@ -16,6 +16,16 @@ struct WidgetWear: Equatable {
     /// 頭上有東西：會高出牠的圖，畫的時候整隻縮一點才不會被小工具的邊切掉
     var onTop: Bool { hat != nil || head != nil }
 
+    /// 收掉的那幾件的圖名（同 Wardrobe.retiredIDs，2026-12-28）。app 寫新快照時已經不會給這幾張；
+    /// 這裡再擋一次，是給更新後還沒開過 app 的舊快照
+    static let retired: Set<String> = ["Outfit-hat-party", "Outfit-head-bow", "Outfit-head-crown", "Outfit-head-cherry"]
+
+    /// 快照給的圖名能不能畫：收掉的當成沒戴
+    static func live(_ name: String?) -> String? {
+        guard let name else { return nil }
+        return retired.contains(name) ? nil : name
+    }
+
     /// 頭頂在哪（圖寬、圖高的比例）、歪幾度。照抄 SlimeShape
     static let heads: [String: [Double]] = [
         "honey": [0.60, 0.035, 0], "mint": [0.44, 0.035, 0], "taro": [0.40, 0.035, 0], "peach": [0.41, 0.04, 0],

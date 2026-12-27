@@ -140,7 +140,8 @@ struct ShujiWidgetView: View {
 
     /// 畫牠。小工具上每個地方的牠都從這裡出去（之後要帶穿戴，改 WidgetSlimeView 就好）
     private func slime(_ p: Look) -> WidgetSlimeView {
-        let wear = WidgetWear(hat: p.pet.wearHat, head: p.pet.wearHead, face: p.pet.wearFace)
+        let wear = WidgetWear(hat: WidgetWear.live(p.pet.wearHat), head: WidgetWear.live(p.pet.wearHead),
+                              face: WidgetWear.live(p.pet.wearFace))
         return WidgetSlimeView(shape: p.shape, kind: p.kind, egg: p.egg, asleep: p.lines.asleep,
                                wear: wear.isEmpty ? nil : wear)
     }

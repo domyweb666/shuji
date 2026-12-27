@@ -236,7 +236,7 @@ struct FarmView: View {
 
     // MARK: 帽架
 
-    /// 牆上那一排：前 4 件，現在看的那隻戴著的那件鉤子是空的。點了攤開整面帽架。
+    /// 牆上那一排：現在用的前 4 件（收掉的不掛，Wardrobe.all），現在看的那隻戴著的那件鉤子是空的。點了攤開整面帽架。
     /// 沒有在看的那隻、或牠還是蛋：畫著但不能點
     @ViewBuilder
     private func rack(_ watching: SlimeProfile?) -> some View {

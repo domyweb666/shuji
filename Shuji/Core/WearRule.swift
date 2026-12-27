@@ -1,17 +1,19 @@
 import Foundation
 
-// 玩得到的穿戴（2026-12-27 多米定）：12 件裡拿 4 件出來，不用買，做到了就拿到；其餘 8 件照舊是完整版的。
+// 玩得到的穿戴（2026-12-27 多米定）：拿 4 件出來，不用買，做到了就拿到；其餘的照舊是完整版的。
+// 2026-12-28：目錄收掉 4 件偏可愛的（Wardrobe.retiredIDs），剩 8 件。原本第 21 天的蝴蝶結換成小鬍子、
+// 畢業的小皇冠換成廚師帽，天數不變；完整版的剩 4 件（貝雷帽、星星髮夾、墨鏡、OK 繃）。
 // 規則不分免費或完整版，整個存檔共用：
 // - 做了最多天的那一隻做到第 7、21、45 天（GrowRule.giftDays），各拿到一件。
 // - 有任何一隻畢業過，拿到一件。
-// 全部從紀錄現算，不存：舊使用者已經超過門檻的，打開就有。買了完整版的 12 件全有，不用等。
+// 全部從紀錄現算，不存：舊使用者已經超過門檻的，打開就有。買了完整版的 8 件全有，不用等。
 // 這裡只有規則和字；目錄在 Wardrobe.swift，畫不畫看 SlimeLook.worn(full:)。
 
 enum WearRule {
-    /// 做到第幾天拿到的那三件，順序對著 GrowRule.giftDays（7、21、45）。存的是穿戴的 id，不能改
-    static let dayGifts: [String] = ["hat-knit", "head-bow", "face-glasses"]
+    /// 做到第幾天拿到的那三件，順序對著 GrowRule.giftDays（7、21、45）。寫的是穿戴的 id，要是 Wardrobe.all 裡有的
+    static let dayGifts: [String] = ["hat-knit", "face-mustache", "face-glasses"]
     /// 有一隻畢業就拿到的那一件
-    static let graduateGift: String = "head-crown"
+    static let graduateGift: String = "hat-chef"
 
     /// 玩得到的 4 件（id），照拿到的先後
     static var giftIDs: [String] { dayGifts + [graduateGift] }
@@ -19,7 +21,7 @@ enum WearRule {
     /// 這一件是不是玩得到的（不是的就是完整版的）
     static func isGift(_ id: String) -> Bool { giftIDs.contains(id) }
 
-    /// 完整版才有的那幾件（8 件），照換裝頁的順序
+    /// 完整版才有的那幾件（4 件），照換裝頁的順序
     static var fullOnly: [OutfitItem] { Wardrobe.all.filter { !isGift($0.id) } }
 
     /// 第幾天拿到哪一件，照先後
@@ -40,7 +42,7 @@ enum WearRule {
         return out
     }
 
-    /// 現在能穿、能存的：買了完整版是 12 件全部，沒買是拿到的那幾件
+    /// 現在能穿、能存的：買了完整版是現在用的 8 件全部，沒買是拿到的那幾件
     static func owned(full: Bool, earned: Set<String>) -> Set<String> {
         full ? Set(Wardrobe.all.map(\.id)) : earned
     }
@@ -74,7 +76,7 @@ enum WearRule {
         return "做滿 \(n) 天就拿到\(item.name)"
     }
 
-    /// 完整版那 8 件，沒買的人在名字下面看到的那一行
+    /// 完整版那 4 件，沒買的人在名字下面看到的那一行
     static let fullNote: String = "完整版"
 
     /// 帽架上這一件名字下面要不要多一行、寫什麼：買了完整版、已經拿到的都不寫

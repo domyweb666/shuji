@@ -3,7 +3,8 @@ import XCTest
 
 private let T = DayKey("2026-11-26")!
 
-/// 玩得到的穿戴（Core/WearRule.swift，2026-12-27）：12 件裡 4 件做到了就拿到，其餘 8 件是完整版的。
+/// 玩得到的穿戴（Core/WearRule.swift，2026-12-27）：現在用的 8 件裡 4 件做到了就拿到，其餘 4 件是完整版的。
+/// 2026-12-28 收掉 4 件偏可愛的（Wardrobe.retiredIDs），第 21 天改拿小鬍子、畢業改拿廚師帽。
 /// 全部是純函式，不開畫面、不碰購買。
 final class WearRuleTests: XCTestCase {
     // MARK: 小工具
@@ -37,12 +38,14 @@ final class WearRuleTests: XCTestCase {
 
     // MARK: 哪 4 件
 
-    func testFourGiftsEightFull() {
-        XCTAssertEqual(WearRule.giftIDs, ["hat-knit", "head-bow", "face-glasses", "head-crown"])
+    func testFourGiftsFourFull() {
+        XCTAssertEqual(WearRule.giftIDs, ["hat-knit", "face-mustache", "face-glasses", "hat-chef"])
         XCTAssertEqual(Set(WearRule.giftIDs).count, 4)
         // 每一件都在目錄裡（id 沒打錯）
         for id in WearRule.giftIDs { XCTAssertNotNil(Wardrobe.item(id), id) }
-        XCTAssertEqual(WearRule.fullOnly.count, 8)
+        XCTAssertEqual(WearRule.fullOnly.map(\.id), ["hat-beret", "head-star", "face-shades", "face-bandage"])
+        // 玩得到的沒有一件是收掉的
+        for id in WearRule.giftIDs { XCTAssertFalse(Wardrobe.retiredIDs.contains(id), id) }
         XCTAssertEqual(WearRule.fullOnly.count + WearRule.giftIDs.count, Wardrobe.all.count)
         XCTAssertTrue(WearRule.isGift("hat-knit"))
         XCTAssertFalse(WearRule.isGift("hat-beret"))
@@ -51,9 +54,9 @@ final class WearRuleTests: XCTestCase {
         XCTAssertEqual(GrowRule.giftDays, [7, 21, 45])
         XCTAssertEqual(WearRule.dayGifts.count, GrowRule.giftDays.count)
         XCTAssertEqual(WearRule.steps.map(\.at), [7, 21, 45])
-        XCTAssertEqual(WearRule.steps.map(\.id), ["hat-knit", "head-bow", "face-glasses"])
-        XCTAssertEqual(WearRule.day(of: "head-bow"), 21)
-        XCTAssertNil(WearRule.day(of: "head-crown"), "畢業那件不看天數")
+        XCTAssertEqual(WearRule.steps.map(\.id), ["hat-knit", "face-mustache", "face-glasses"])
+        XCTAssertEqual(WearRule.day(of: "face-mustache"), 21)
+        XCTAssertNil(WearRule.day(of: "hat-chef"), "畢業那件不看天數")
         XCTAssertNil(WearRule.day(of: "hat-beret"))
     }
 
@@ -64,31 +67,33 @@ final class WearRuleTests: XCTestCase {
         XCTAssertEqual(WearRule.earned(most: 6, graduated: false), [])
         XCTAssertEqual(WearRule.earned(most: 7, graduated: false), ["hat-knit"])
         XCTAssertEqual(WearRule.earned(most: 20, graduated: false), ["hat-knit"])
-        XCTAssertEqual(WearRule.earned(most: 21, graduated: false), ["hat-knit", "head-bow"])
-        XCTAssertEqual(WearRule.earned(most: 44, graduated: false), ["hat-knit", "head-bow"])
-        XCTAssertEqual(WearRule.earned(most: 45, graduated: false), ["hat-knit", "head-bow", "face-glasses"])
-        XCTAssertEqual(WearRule.earned(most: 300, graduated: false), ["hat-knit", "head-bow", "face-glasses"])
+        XCTAssertEqual(WearRule.earned(most: 21, graduated: false), ["hat-knit", "face-mustache"])
+        XCTAssertEqual(WearRule.earned(most: 44, graduated: false), ["hat-knit", "face-mustache"])
+        XCTAssertEqual(WearRule.earned(most: 45, graduated: false), ["hat-knit", "face-mustache", "face-glasses"])
+        XCTAssertEqual(WearRule.earned(most: 300, graduated: false), ["hat-knit", "face-mustache", "face-glasses"])
     }
 
     func testGraduateGift() {
-        XCTAssertEqual(WearRule.earned(most: 0, graduated: true), ["head-crown"])
+        XCTAssertEqual(WearRule.earned(most: 0, graduated: true), ["hat-chef"])
         XCTAssertEqual(WearRule.earned(most: 45, graduated: true), Set(WearRule.giftIDs))
-        XCTAssertEqual(WearRule.graduateItem?.name, "小皇冠")
+        XCTAssertEqual(WearRule.graduateItem?.name, "廚師帽")
     }
 
     func testGiftAtDay() {
         XCTAssertEqual(WearRule.gift(at: 7)?.id, "hat-knit")
         XCTAssertEqual(WearRule.giftName(at: 7), "毛線帽")
-        XCTAssertEqual(WearRule.giftName(at: 21), "蝴蝶結")
+        XCTAssertEqual(WearRule.giftName(at: 21), "小鬍子")
         XCTAssertEqual(WearRule.giftName(at: 45), "圓眼鏡")
         for n in [0, 1, 6, 8, 20, 22, 44, 46, 100] { XCTAssertNil(WearRule.giftName(at: n), "\(n)") }
     }
 
     // MARK: 買了全有
 
-    func testFullOwnsAllTwelve() {
-        XCTAssertEqual(WearRule.owned(full: true, earned: []).count, 12)
-        XCTAssertEqual(WearRule.owned(full: true, earned: ["hat-knit"]).count, 12)
+    func testFullOwnsAllEight() {
+        XCTAssertEqual(WearRule.owned(full: true, earned: []).count, 8)
+        XCTAssertEqual(WearRule.owned(full: true, earned: ["hat-knit"]).count, 8)
+        // 買了也拿不到收掉的那幾件
+        XCTAssertTrue(WearRule.owned(full: true, earned: []).isDisjoint(with: Wardrobe.retiredIDs))
         XCTAssertEqual(WearRule.owned(full: false, earned: []), [])
         XCTAssertEqual(WearRule.owned(full: false, earned: ["hat-knit"]), ["hat-knit"])
         // 買了的帽架上什麼都不多寫
@@ -99,22 +104,22 @@ final class WearRuleTests: XCTestCase {
 
     func testNotesAndHints() {
         XCTAssertEqual(WearRule.how("hat-knit"), "第 7 天拿到")
-        XCTAssertEqual(WearRule.how("head-bow"), "第 21 天拿到")
+        XCTAssertEqual(WearRule.how("face-mustache"), "第 21 天拿到")
         XCTAssertEqual(WearRule.how("face-glasses"), "第 45 天拿到")
-        XCTAssertEqual(WearRule.how("head-crown"), "畢業拿到")
+        XCTAssertEqual(WearRule.how("hat-chef"), "畢業拿到")
         XCTAssertNil(WearRule.how("hat-beret"))
-        XCTAssertEqual(WearRule.hint("head-bow"), "做滿 21 天就拿到蝴蝶結")
-        XCTAssertEqual(WearRule.hint("head-crown"), "有一隻畢業就拿到小皇冠")
+        XCTAssertEqual(WearRule.hint("face-mustache"), "做滿 21 天就拿到小鬍子")
+        XCTAssertEqual(WearRule.hint("hat-chef"), "有一隻畢業就拿到廚師帽")
         XCTAssertNil(WearRule.hint("hat-beret"))
         // 沒買：還沒拿到的寫怎麼拿，拿到了不寫；完整版的寫「完整版」
         let got: Set<String> = ["hat-knit"]
         XCTAssertNil(WearRule.note("hat-knit", full: false, earned: got))
-        XCTAssertEqual(WearRule.note("head-bow", full: false, earned: got), "第 21 天拿到")
+        XCTAssertEqual(WearRule.note("face-mustache", full: false, earned: got), "第 21 天拿到")
         XCTAssertEqual(WearRule.note("hat-beret", full: false, earned: got), "完整版")
         // 每一句都短、沒有驚嘆號
         let lines: [String] = WearRule.giftIDs.compactMap { WearRule.how($0) } + WearRule.giftIDs.compactMap { WearRule.hint($0) }
             + [WearRule.cardLine, WearRule.fullNote] + Wardrobe.all.map { WearRule.cardTitle($0) }
-        XCTAssertEqual(lines.count, 4 + 4 + 2 + 12)
+        XCTAssertEqual(lines.count, 4 + 4 + 2 + 8)
         for line in lines {
             XCTAssertFalse(line.isEmpty)
             XCTAssertLessThanOrEqual(line.count, 14, line)
@@ -128,9 +133,9 @@ final class WearRuleTests: XCTestCase {
         XCTAssertEqual(state(0).earnedWear, [])
         XCTAssertEqual(state(6).earnedWear, [])
         XCTAssertEqual(state(7).earnedWear, ["hat-knit"])
-        XCTAssertEqual(state(21).earnedWear, ["hat-knit", "head-bow"])
+        XCTAssertEqual(state(21).earnedWear, ["hat-knit", "face-mustache"])
         XCTAssertEqual(state(45).wearMost, 45)
-        XCTAssertEqual(state(45).earnedWear, ["hat-knit", "head-bow", "face-glasses"])
+        XCTAssertEqual(state(45).earnedWear, ["hat-knit", "face-mustache", "face-glasses"])
     }
 
     /// 看的是做了最多天的那一隻，不是加起來
@@ -159,7 +164,7 @@ final class WearRuleTests: XCTestCase {
     /// 舊資料：早就超過門檻的，打開就有，不用再按一次；存檔裡沒有多任何欄位
     func testOldDataAlreadyHas() throws {
         let s = state(30)
-        XCTAssertEqual(s.earnedWear, ["hat-knit", "head-bow"])
+        XCTAssertEqual(s.earnedWear, ["hat-knit", "face-mustache"])
         XCTAssertNil(s.newWear("hab-1", today: T), "第 30 天不是門檻，不出卡")
         let obj = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(s)) as? [String: Any])
         XCTAssertNil(obj["wear"])
@@ -178,7 +183,7 @@ final class WearRuleTests: XCTestCase {
         XCTAssertEqual(s.earnedWear, Set(WearRule.giftIDs))
         XCTAssertNil(s.newGraduateWear, "不在畢業頁")
         s.justDug = s.basket.first
-        XCTAssertEqual(s.newGraduateWear?.id, "head-crown")
+        XCTAssertEqual(s.newGraduateWear?.id, "hat-chef")
         // 第二隻畢業就不再講
         s.basket.append(potato(habit("hab-9", floor: "喝水"), nodes: 3, dug: T.adding(-90)))
         XCTAssertNil(s.newGraduateWear)
@@ -189,7 +194,7 @@ final class WearRuleTests: XCTestCase {
 
     func testNewWearOnlyOnTheDay() {
         XCTAssertEqual(state(7).newWear("hab-1", today: T)?.id, "hat-knit")
-        XCTAssertEqual(state(21).newWear("hab-1", today: T)?.id, "head-bow")
+        XCTAssertEqual(state(21).newWear("hab-1", today: T)?.id, "face-mustache")
         XCTAssertEqual(state(45).newWear("hab-1", today: T)?.id, "face-glasses")
         XCTAssertNil(state(6).newWear("hab-1", today: T))
         XCTAssertNil(state(8).newWear("hab-1", today: T))
@@ -251,11 +256,11 @@ final class WearRuleTests: XCTestCase {
     func testProfileCarriesGifts() throws {
         var s = state(21)
         let i: Int = try XCTUnwrap(s.slimes.firstIndex { $0.habit == "hab-1" })
-        s.slimes[i].outfit = SlimeOutfit(hat: "hat-knit", head: "head-bow", face: "face-shades")
+        s.slimes[i].outfit = SlimeOutfit(hat: "hat-knit", head: "head-star", face: "face-mustache")
         let look: SlimeLook = try XCTUnwrap(s.slimeProfile("hab-1", today: T)).look
-        XCTAssertEqual(look.gifts, ["hat-knit", "head-bow"])
-        XCTAssertEqual(look.worn(full: false), SlimeOutfit(hat: "hat-knit", head: "head-bow"))
-        XCTAssertEqual(look.worn(full: true), SlimeOutfit(hat: "hat-knit", head: "head-bow", face: "face-shades"))
+        XCTAssertEqual(look.gifts, ["hat-knit", "face-mustache"])
+        XCTAssertEqual(look.worn(full: false), SlimeOutfit(hat: "hat-knit", face: "face-mustache"))
+        XCTAssertEqual(look.worn(full: true), SlimeOutfit(hat: "hat-knit", head: "head-star", face: "face-mustache"))
         // 大家頁頭上要不要多留一截：沒買也看拿到的那幾件
         XCTAssertTrue(FarmSize.crowned([look], outfit: false))
     }

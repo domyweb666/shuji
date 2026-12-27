@@ -1,8 +1,10 @@
 import Foundation
 
 // 牠的穿戴目錄（docs/完整版買斷-規格.md 第 4 項、docs/外觀與擺飾-素材盤點.md）。
-// 三格各 4 件，一共 12 件。2026-12-27 起：4 件玩得到（做到第 7、21、45 天、有一隻畢業，WearRule.swift），
-// 其餘 8 件是完整版的；買了完整版 12 件全部有。不做抽。
+// 目錄一共畫了 12 件（三格各 4 件）。2026-12-28 收掉 4 件偏可愛的（派對帽、蝴蝶結、小皇冠、櫻桃，Wardrobe.retiredIDs），
+// 現在用的是 8 件：帽子 3、頭上 1、臉上 4。4 件玩得到（做到第 7、21、45 天、有一隻畢業，WearRule.swift），
+// 其餘 4 件是完整版的；買了完整版 8 件全部有。不做抽。
+// 收掉的只是藏起來：id、圖、存檔都留著，要放回來把 retiredIDs 裡那一件拿掉就好。
 // 圖是 .uiux/外觀與佈置-2026-12-25/穿戴.py 出的（Assets 的 Outfit/Outfit-<id>），app 和小工具各放一份。
 // 存檔存的是每一件的 id（SlimeBirth.outfit，FullNine.swift）；id 定了就不改，改了舊存檔會對不到。
 // 這裡只有資料和純函式；怎麼畫在 Shuji/Views/SlimeArt.swift 的 SlimeDraw.details()。
@@ -35,6 +37,9 @@ struct OutfitItem: Identifiable, Equatable {
     var lightImage: String? = nil
     /// 這一件實際畫在畫布的哪裡（單位，原點在畫布正中間）：左、上、右、下。換裝頁的小格子照這個裁
     var box: [Double]
+
+    /// 收掉了：哪裡都不列、不畫、戴不上（Wardrobe.retiredIDs）
+    var isRetired: Bool { Wardrobe.retiredIDs.contains(id) }
 }
 
 enum Wardrobe {
@@ -43,8 +48,18 @@ enum Wardrobe {
     /// 臉上的圖是照這個眼距畫的，畫的時候照那隻實際的眼距縮放
     static let faceGap: Double = 24.5
 
-    /// 全部 12 件，照換裝頁排的順序
-    static let all: [OutfitItem] = [
+    /// 收掉的那幾件（id）。2026-12-28 多米定：使用者是成年人，偏可愛的先收起來。
+    /// 這幾件不在 all 裡，所以 item()、image()、known 都當成不認得：不列、不畫、存不進去；存檔裡原本戴著的照樣留著不動
+    static let retiredIDs: Set<String> = ["hat-party", "head-bow", "head-crown", "head-cherry"]
+
+    /// 現在用的那幾件（8 件），照換裝頁排的順序。畫面、規則、小工具都只看這個
+    static let all: [OutfitItem] = catalog.filter { item in !retiredIDs.contains(item.id) }
+
+    /// 還有東西可以戴的那幾格，照換裝頁的順序。整格都收掉的那一排不畫
+    static var slots: [OutfitSlot] { OutfitSlot.allCases.filter { slot in !items(slot).isEmpty } }
+
+    /// 畫過的全部 12 件，連收掉的。id 定了就不改。除了算 all 和測試，別的地方不要用
+    static let catalog: [OutfitItem] = [
         OutfitItem(id: "hat-knit", name: "毛線帽", slot: .hat, image: "Outfit-hat-knit", box: [-22.0, -25.2, 22.0, 6.6]),
         OutfitItem(id: "hat-beret", name: "貝雷帽", slot: .hat, image: "Outfit-hat-beret", box: [-21.8, -23.2, 24.8, 4.8]),
         OutfitItem(id: "hat-party", name: "派對帽", slot: .hat, image: "Outfit-hat-party", box: [-11.0, -25.3, 11.0, 2.0]),
@@ -62,10 +77,10 @@ enum Wardrobe {
                    lightImage: "Outfit-face-mustache-light", box: [-14.2, 7.1, 14.2, 13.8]),
     ]
 
-    /// 某一格的 4 件
+    /// 某一格現在用的那幾件
     static func items(_ slot: OutfitSlot) -> [OutfitItem] { all.filter { $0.slot == slot } }
 
-    /// 用 id 找。nil、不認得的（別的版本存的）都是 nil
+    /// 用 id 找。nil、不認得的（別的版本存的）、收掉的都是 nil
     static func item(_ id: String?) -> OutfitItem? {
         guard let id else { return nil }
         return all.first { $0.id == id }
@@ -102,7 +117,7 @@ extension SlimeOutfit {
         }
     }
 
-    /// 只留目錄裡有、而且放對格的。別的版本存的、壞掉的 id 都拿掉
+    /// 只留目錄裡有、而且放對格的。別的版本存的、壞掉的 id、收掉的都拿掉
     var known: SlimeOutfit {
         var out = SlimeOutfit()
         for slot in OutfitSlot.allCases {
@@ -148,7 +163,13 @@ extension Store {
         // 還沒派到的先補，才有地方記
         if !state.slimes.contains(where: { $0.habit == habitID }) { state.ensureSlimes() }
         guard let i: Int = state.slimes.firstIndex(where: { $0.habit == habitID }) else { return }
-        let clean: SlimeOutfit = outfit.known
+        var clean: SlimeOutfit = outfit.known
+        // 收掉的那幾件畫面上看不到，使用者沒辦法自己拿下來：那一格沒換成別件，存檔裡原本那件就留著不動
+        if let old: SlimeOutfit = state.slimes[i].outfit {
+            for slot in OutfitSlot.allCases where clean[slot] == nil {
+                if let id: String = old[slot], Wardrobe.retiredIDs.contains(id) { clean[slot] = id }
+            }
+        }
         let next: SlimeOutfit? = clean.isEmpty ? nil : clean
         guard state.slimes[i].outfit != next else { return }
         state.slimes[i].outfit = next
