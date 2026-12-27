@@ -258,8 +258,10 @@ struct TodayStage: View {
         let parked: Bool = ride == nil && (boarding || !store.tripPlaces.isEmpty)
         let latch: CGFloat = latchY(slime, size: size, sky: sky, crown: over, headroom: headroom,
                                     place: place, indoors: indoors)
+        let cloth: CGFloat = clothScale(slime?.look, sky: sky, width: width, place: place, ceiling: limit)
         return ZStack(alignment: .top) {
-            backdrop(slime, away: away, place: place, parked: parked, latch: latch, sky: sky, width: width)
+            backdrop(slime, away: away, place: place, parked: parked, latch: latch, sky: sky, width: width,
+                     cloth: cloth)
             if let slime, let size, let trace {
                 groundTrace(trace, look: slime.look, size: size, sky: sky, width: width)
                     .transition(.opacity)
@@ -290,11 +292,11 @@ struct TodayStage: View {
     /// 最後面那一層：窗與窗台（HomeScene，木櫃畫到地板線為止）、地板、蠟燭與罐子、窗戶那顆按鈕與把手
     @ViewBuilder
     private func backdrop(_ slime: SlimeProfile?, away: HomeSpot?, place: HomeWindow?, parked: Bool, latch: CGFloat,
-                          sky: CGFloat, width: CGFloat) -> some View {
+                          sky: CGFloat, width: CGFloat, cloth: CGFloat) -> some View {
         let ground: CGFloat = max(0, room.floorY - room.windowTop)
         HomeScene(view: store.homeView, sky: sky, width: width, moving: watched && !showCard && !naming, open: opened,
                   guests: guests(slime, away), bellHit: bellHit,
-                  things: things, balloon: parked)
+                  things: things, balloon: parked, clothScale: cloth)
             .frame(height: ground, alignment: .top)
         RoomFloor(height: room.floorHeight)
             .padding(.top, ground)
@@ -511,7 +513,13 @@ struct TodayStage: View {
         // 牠實際只畫位子的 scale 倍高：頭頂往上要有 headroom
         let drawn: CGFloat = CGFloat(shape.bottom) * SlimeView.bodyScale(look.stage) + crown / ratio
         let under: CGFloat = (span + TodayStage.foot - headroom) / drawn
-        let tall: CGFloat = max(Sz.touch, min(whole, max(whole / 2, under)))
+        // 多米 2026-12-27：矮窗（SE）牠太小。頭上沒有泡泡、卡的時候，讓牠往上躲進便條下緣後面一點
+        // （便條畫在牠前面，字不會被蓋到）。頭上有東西、窗開著、大手機都照原本的算
+        let bare: Bool = headroom <= Sp.s2
+        let tuck: CGFloat = room.short && bare && place != nil && !opened ? RoomSize.noteTuck : 0
+        let roomy: CGFloat = whole + tuck / head
+        let fits: CGFloat = under + tuck / drawn
+        let tall: CGFloat = max(Sz.touch, min(roomy, max(whole / 2, fits)))
         var wide: CGFloat = max(Sz.touch, min(TodayStage.slimeWidth, width - Sz.screenMargin * 2))
         // 窗戶打開：牠縮到窗景的四成多寬，才看得到要瞄哪裡
         if opened, let place {
@@ -519,6 +527,17 @@ struct TodayStage: View {
         }
         let w = SlimeView.fitted(kind, width: wide, height: tall)
         return CGSize(width: w, height: SlimeView.height(kind, width: w))
+    }
+
+    /// 墊布畫成原本的幾倍：矮窗（SE）牠小，墊布跟著縮，牠才不會比墊布小很多。
+    /// 照牠頭上沒東西時的大小算，泡泡出來墊布不會跟著跳。大手機、窗開著、沒有牠都是 1
+    private func clothScale(_ look: SlimeLook?, sky: CGFloat, width: CGFloat, place: HomeWindow?,
+                            ceiling: CGFloat) -> CGFloat {
+        guard room.short, !opened, let look else { return 1 }
+        let over: CGFloat = crown(look, leaf: false)
+        let rest: CGSize = slimeSize(look, sky: sky, width: width, headroom: Sp.s2, crown: over, place: place,
+                                     ceiling: ceiling)
+        return min(1, max(RoomSize.clothSmallest, rest.width / RoomSize.clothFits))
     }
 
     /// 牠的位子頂端離這一塊的頂多高：身體下緣踩進土面 foot

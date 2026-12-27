@@ -38,6 +38,12 @@ enum RoomSize {
     /// 窗矮於這個高度（iPhone SE）：便條貼到窗框頂，窗把手換到右邊窗框上，位子讓給牠
     static let shortWindow: CGFloat = 320
     static let noteDropShort: CGFloat = 6
+    /// 矮窗（多米 2026-12-27：SE 上牠太小）：牠頭上沒東西的時候，可以往上躲進便條下緣後面這麼多。
+    /// 便條畫在牠前面，字不會被蓋到。改回 0 就是原本的大小
+    static let noteTuck: CGFloat = 28
+    /// 矮窗的墊布跟著牠縮：牠的位子這麼寬時墊布是原尺寸，再窄就照比例縮，最小縮到幾成
+    static let clothFits: CGFloat = 190
+    static let clothSmallest: CGFloat = 0.6
     static let noteNarrowest: CGFloat = 168
     static let noteWidest: CGFloat = 220
     static let noteShare: CGFloat = 0.5

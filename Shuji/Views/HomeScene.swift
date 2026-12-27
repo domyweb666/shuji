@@ -148,6 +148,8 @@ struct HomeScene: View {
     /// 窗外還沒撿的東西、氣球停著沒（TripViews.swift）
     var things: [HomeThing] = []
     var balloon: Bool = false
+    /// 墊布畫成原本的幾倍（矮窗時牠小，墊布跟著小，TodayStage 給；別處不給就是原尺寸）
+    var clothScale: CGFloat = 1
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var scheme
 
@@ -204,7 +206,7 @@ struct HomeScene: View {
 
     /// 窗戶打開的時候墊布小一點，才不會擋到窗景下面的落腳處
     private var cloth: CGSize {
-        let scale: CGFloat = open ? 0.76 : 1
+        let scale: CGFloat = (open ? 0.76 : 1) * clothScale
         return CGSize(width: HomeScene.cloth.width * scale, height: HomeScene.cloth.height * scale)
     }
 
