@@ -139,7 +139,7 @@ struct HomeSpot: Identifiable, Equatable {
     ]
 
     private static let jingyu: [HomeSpot] = [
-        make(.jingyu, "whale", "鯨魚背上", 0.23, 0.22, 0.15, -6.0, .happy, 0.19,
+        make(.jingyu, "whale", "鯨魚背上", 0.345, 0.262, 0.15, -6.0, .happy, 0.19,
              "牠不知道我在上面。", "今天牠唱歌，背會震。"),
         make(.jingyu, "fish", "魚群裡", 0.4, 0.52, 0.14, 8.0, .open, 0.14,
              "排隊排到一半，牠們轉彎了。", "我現在是第六隻。"),
