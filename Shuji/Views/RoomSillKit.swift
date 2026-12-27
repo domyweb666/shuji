@@ -1,8 +1,9 @@
 import SwiftUI
 
 // 「房間三面牆」窗台那面牆的元件（docs/房間三面牆-規格.md 第六節；實際簽名在第十節）：
-// 地瓜罐 JellyJar、蠟燭 SillCandle、窗把手 WindowLatch、抽屜面板 CabinetDrawer、櫃門貼紙 StickerDoors。
-// 都只有外觀；CabinetDrawer、StickerDoors 是按鈕，自帶名字「抽屜」「成就貼紙」。
+// 地瓜罐 JellyJar、蠟燭 SillCandle、窗把手 WindowLatch、抽屜面板 CabinetDrawer、貼紙小櫃門 StickerDoor。
+// 都只有外觀；CabinetDrawer、StickerDoor 是按鈕，自帶名字「抽屜」「成就貼紙」。
+// 2026-12-27 排法 A：抽屜面板與櫃門不在窗台的木櫃上了，搬到架子牆地板上的矮櫃（ShelfWallParts.swift 的 ShelfLowCabinet）。
 
 /// 銅件：窗把手、抽屜把手、櫃門把手共用的一段銅條（深棕描邊，底下可以有一道硬影）
 struct RoomBrassBar: View {
@@ -169,7 +170,7 @@ struct WindowLatch: View {
 
 // MARK: 抽屜面板
 
-/// 木櫃上的抽屜面板：一格細框、正中間一支銅把手。高 52，寬度撐滿給的位子（`RoomLayout.drawer`）。
+/// 抽屜面板：一格細框、正中間一支銅把手，畫在木頭上。高 52，寬度撐滿給的位子（架子牆的矮櫃給 `RoomSize.lowDrawer`）。
 /// 自己是按鈕，讀屏名字「抽屜」。用法：`CabinetDrawer { RoomState.shared.drawerOpen = true }`
 struct CabinetDrawer: View {
     var action: () -> Void
@@ -193,65 +194,60 @@ struct CabinetDrawer: View {
     }
 }
 
-// MARK: 櫃門貼紙
+// MARK: 貼紙小櫃門
 
-/// 木櫃的兩扇門，門上貼著拿到的成就貼紙：每扇 3 張、每張 44，各歪一個固定的角度。高 65，寬度撐滿給的位子（`RoomLayout.doors`）。
-/// ids 給 `RoomRule.doorStickers(unlocked:)`（最多 6 個，前 3 個貼左門）；沒拿到的位子空著。
-/// 整個是一顆按鈕，讀屏名字「成就貼紙」。用法：`StickerDoors(ids: ids) { store.route = [.achievements] }`
-struct StickerDoors: View {
+/// 一扇小櫃門，門上貼著拿到的成就貼紙：slots 張、每張 36，各歪一個固定的角度，右邊一支銅把手。畫在木頭上。
+/// 高 52，寬照張數算（`StickerDoor.width(slots:)`，3 張是 128、2 張是 92）。
+/// ids 給 `RoomRule.doorStickers(unlocked:limit:)`；沒拿到的位子空著。
+/// 整個是一顆按鈕，讀屏名字「成就貼紙」。用法：`StickerDoor(ids: ids, slots: 3) { store.route = [.achievements] }`
+struct StickerDoor: View {
     var ids: [String]
+    var slots: Int
     var action: () -> Void
 
-    init(ids: [String], action: @escaping () -> Void) {
+    init(ids: [String], slots: Int = RoomRule.shelfDoorSlots, action: @escaping () -> Void) {
         self.ids = ids
+        self.slots = slots
         self.action = action
     }
 
-    /// 一扇門貼幾張、每個位子歪幾度
-    private static let perDoor: Int = 3
-    private static let tilts: [Double] = [-7, 5, -3, 6, -4, 3]
+    /// 每個位子歪幾度
+    private static let tilts: [Double] = [-7, 5, -3]
+
+    /// 這扇門多寬：貼紙幾張，加把手與左右的邊
+    static func width(slots: Int) -> CGFloat {
+        let count: CGFloat = CGFloat(max(0, slots))
+        return count * RoomSize.stickerSmall + RoomSize.doorPull.width + RoomSize.doorPad * 2
+    }
 
     var body: some View {
+        let shape = RoundedRectangle(cornerRadius: Rd.sm, style: .continuous)
+        let count: Int = max(0, slots)
         Button(action: action) {
-            HStack(spacing: Sp.s3) {
-                door(0)
-                door(1)
+            HStack(spacing: 0) {
+                ForEach(0..<count, id: \.self) { i in
+                    slot(i)
+                }
+                RoomBrassBar(size: RoomSize.doorPull)
             }
-            .frame(height: RoomSize.doors)
-            .contentShape(Rectangle())
+            .padding(.horizontal, RoomSize.doorPad)
+            .frame(width: StickerDoor.width(slots: count), height: RoomSize.drawer)
+            .background(Theme.cream.opacity(0.05), in: shape)
+            .overlay(shape.strokeBorder(Theme.roomEdge.opacity(0.5), lineWidth: RoomSize.cabinetLine))
+            .contentShape(shape)
         }
         .buttonStyle(DomyPressStyle())
         .accessibilityLabel("成就貼紙")
     }
 
-    /// 第幾扇門（0 左、1 右）：把手在兩扇門中間那一側
-    private func door(_ index: Int) -> some View {
-        let shape = RoundedRectangle(cornerRadius: Rd.sm, style: .continuous)
-        let left: Bool = index == 0
-        return HStack(spacing: 0) {
-            if !left { RoomBrassBar(size: RoomSize.doorPull) }
-            ForEach(0..<StickerDoors.perDoor, id: \.self) { i in
-                slot(index * StickerDoors.perDoor + i)
-            }
-            if left { RoomBrassBar(size: RoomSize.doorPull) }
-        }
-        .padding(.horizontal, RoomSize.doorPad)
-        .frame(maxWidth: .infinity)
-        .frame(height: RoomSize.doors)
-        .background(Theme.cream.opacity(0.05), in: shape)
-        .overlay(shape.strokeBorder(Theme.roomEdge.opacity(0.5), lineWidth: RoomSize.cabinetLine))
-    }
-
     @ViewBuilder private func slot(_ n: Int) -> some View {
         if n < ids.count {
             StickerArt(id: ids[n])
-                .frame(width: RoomSize.sticker, height: RoomSize.sticker)
-                .rotationEffect(.degrees(StickerDoors.tilts[n % StickerDoors.tilts.count]))
-                .frame(maxWidth: .infinity)
+                .frame(width: RoomSize.stickerSmall, height: RoomSize.stickerSmall)
+                .rotationEffect(.degrees(StickerDoor.tilts[n % StickerDoor.tilts.count]))
         } else {
             Color.clear
-                .frame(maxWidth: .infinity)
-                .frame(height: RoomSize.sticker)
+                .frame(width: RoomSize.stickerSmall, height: RoomSize.stickerSmall)
         }
     }
 }

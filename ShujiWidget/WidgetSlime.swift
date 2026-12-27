@@ -6,7 +6,7 @@ import WidgetKit
 // 畫牠只有 WidgetSlimeView 這一個入口：主畫面小／中、中尺寸的一列、鎖定畫面圓形、待機模式都叫它。
 // 之後牠身上要帶穿戴（完整版第 4 項），加在 WidgetSlimeView 裡就全部都有。
 // 鎖定畫面、待機模式夜間紅光（widgetRenderingMode 不是 fullColor）它自己改成只畫輪廓，外面不用管。
-// 身體是圖（ShujiWidget/Assets.xcassets 的 Slime-<id>，從 app 的 Assets 複製來的），眼睛和蛋由這裡畫。
+// 身體是圖（ShujiWidget/Assets.xcassets 的 Slime-<id>，app 那張縮成寬 450，tools/slime/calm.py 一起輸出），眼睛和蛋由這裡畫。
 //
 // ⚠️ 這裡的表和畫法是 Shuji/Views/SlimeArt.swift（SlimeShape、SlimeDraw.eyes、SlimeDraw.egg）抄過來的最小一份：
 // 小工具編不到 app 的檔。那邊改了眼睛位置、大小、顏色、蛋的樣子，或換了圖，這裡要跟著改（圖也要重新複製）。
@@ -42,45 +42,45 @@ struct WidgetSlimeShape {
 
     private static let table: [String: WidgetSlimeShape] = [
         "honey": WidgetSlimeShape(
-            ratio: 402.0 / 452, eyes: [p(0.373, 0.515), p(0.622, 0.515)], eyeSize: 1, radius: 0.470, bottom: 0.971,
-            ink: hex(0x3A2614), // domy-ignore: 插畫色
-            shell: hex(0xFFD969), spot: hex(0xEDAF3E), lite: hex(0xFFF0B0)), // domy-ignore: 插畫色
+            ratio: 804.0 / 904, eyes: [p(0.373, 0.515), p(0.622, 0.515)], eyeSize: 1, radius: 0.470, bottom: 0.971,
+            ink: hex(0x14161C), // domy-ignore: 插畫色
+            shell: hex(0xBDA66D), spot: hex(0x9A8451), lite: hex(0xD9CFA6)), // domy-ignore: 插畫色
         "mint": WidgetSlimeShape(
-            ratio: 386.0 / 476, eyes: [p(0.297, 0.529), p(0.546, 0.491)], eyeSize: 0.95, radius: 0.446, bottom: 0.970,
-            ink: hex(0x173F33), // domy-ignore: 插畫色
-            shell: hex(0x96F3D4), spot: hex(0x58CFA8), lite: hex(0xCFFBEC)), // domy-ignore: 插畫色
+            ratio: 768.0 / 954, eyes: [p(0.298, 0.526), p(0.547, 0.494)], eyeSize: 0.95, radius: 0.445, bottom: 0.970,
+            ink: hex(0x14161C), // domy-ignore: 插畫色
+            shell: hex(0x81A094), spot: hex(0x657F75), lite: hex(0xB5CBC4)), // domy-ignore: 插畫色
         "taro": WidgetSlimeShape(
-            ratio: 385.0 / 473, eyes: [p(0.335, 0.528), p(0.573, 0.516)], eyeSize: 0.88, radius: 0.449, bottom: 0.970,
-            ink: hex(0x2E2350), // domy-ignore: 插畫色
-            shell: hex(0xD2C0FF), spot: hex(0xA78AEC), lite: hex(0xEAE0FF)), // domy-ignore: 插畫色
+            ratio: 770.0 / 950, eyes: [p(0.334, 0.529), p(0.573, 0.516)], eyeSize: 0.88, radius: 0.447, bottom: 0.970,
+            ink: hex(0x14161C), // domy-ignore: 插畫色
+            shell: hex(0x736B88), spot: hex(0x595270), lite: hex(0xAFA9BE)), // domy-ignore: 插畫色
         "peach": WidgetSlimeShape(
-            ratio: 394.0 / 488, eyes: [p(0.365, 0.503), p(0.601, 0.504)], eyeSize: 1.1, radius: 0.435, bottom: 0.971,
-            ink: hex(0x4A1C28), // domy-ignore: 插畫色
-            shell: hex(0xFFBECE), spot: hex(0xF28CA8), lite: hex(0xFFE0E8)), // domy-ignore: 插畫色
+            ratio: 790.0 / 974, eyes: [p(0.367, 0.499), p(0.604, 0.506)], eyeSize: 1.1, radius: 0.436, bottom: 0.971,
+            ink: hex(0x14161C), // domy-ignore: 插畫色
+            shell: hex(0x9E7376), spot: hex(0x80595C), lite: hex(0xC9B0B3)), // domy-ignore: 插畫色
         "xiancao": WidgetSlimeShape(
-            ratio: 420.0 / 456, eyes: [p(0.407, 0.495), p(0.660, 0.482)], eyeSize: 0.8, radius: 0.465, bottom: 0.973,
-            ink: hex(0xF6EBD8), // domy-ignore: 插畫色
-            shell: hex(0x4A3A33), spot: hex(0x8A7468), lite: hex(0x6E5B51)), // domy-ignore: 插畫色
+            ratio: 844.0 / 930, eyes: [p(0.409, 0.494), p(0.658, 0.482)], eyeSize: 0.8, radius: 0.456, bottom: 0.973,
+            ink: hex(0xE9E2D4), // domy-ignore: 插畫色
+            shell: hex(0x56504B), spot: hex(0x8A847E), lite: hex(0x726B65)), // domy-ignore: 插畫色
         "tangyuan": WidgetSlimeShape(
-            ratio: 458.0 / 432, eyes: [p(0.359, 0.531), p(0.602, 0.563)], eyeSize: 1.15, radius: 0.491, bottom: 0.975,
-            ink: hex(0x2A2422), // domy-ignore: 插畫色
-            shell: hex(0xFFFDF6), spot: hex(0xA79F99), lite: hex(0xFFFFFF)), // domy-ignore: 插畫色
+            ratio: 844.0 / 800, eyes: [p(0.361, 0.529), p(0.603, 0.564)], eyeSize: 1.15, radius: 0.489, bottom: 0.975,
+            ink: hex(0x14161C), // domy-ignore: 插畫色
+            shell: hex(0xEFECE9), spot: hex(0xA39F9B), lite: hex(0xFAF9F7)), // domy-ignore: 插畫色
         "diedou": WidgetSlimeShape(
-            ratio: 402.0 / 470, eyes: [p(0.449, 0.510), p(0.694, 0.527)], eyeSize: 0.9, radius: 0.452, bottom: 0.971,
-            ink: hex(0x1A2456), // domy-ignore: 插畫色
-            shell: hex(0xA2BBFF), spot: hex(0x6A8AEE), lite: hex(0xD2DEFF)), // domy-ignore: 插畫色
+            ratio: 806.0 / 952, eyes: [p(0.453, 0.515), p(0.694, 0.529)], eyeSize: 0.9, radius: 0.446, bottom: 0.971,
+            ink: hex(0x14161C), // domy-ignore: 插畫色
+            shell: hex(0x58668C), spot: hex(0x414E70), lite: hex(0x8B9BBD)), // domy-ignore: 插畫色
         "qishui": WidgetSlimeShape(
-            ratio: 380.0 / 484, eyes: [p(0.443, 0.503), p(0.688, 0.505)], eyeSize: 1, radius: 0.438, bottom: 0.970,
-            ink: hex(0x123E57), // domy-ignore: 插畫色
-            shell: hex(0xBAF0FF), spot: hex(0x72C9E6), lite: hex(0xE2FAFF)), // domy-ignore: 插畫色
+            ratio: 760.0 / 966, eyes: [p(0.444, 0.502), p(0.686, 0.503)], eyeSize: 1, radius: 0.439, bottom: 0.970,
+            ink: hex(0x14161C), // domy-ignore: 插畫色
+            shell: hex(0xAFCAD1), spot: hex(0x86A3AC), lite: hex(0xD3E3E5)), // domy-ignore: 插畫色
         "buding": WidgetSlimeShape(
-            ratio: 395.0 / 468, eyes: [p(0.359, 0.464), p(0.594, 0.478)], eyeSize: 1.1, radius: 0.453, bottom: 0.971,
-            ink: hex(0x4A2E12), // domy-ignore: 插畫色
-            shell: hex(0xFFF2A5), spot: hex(0xC0722F), lite: hex(0xFFFAD6)), // domy-ignore: 插畫色
+            ratio: 786.0 / 936, eyes: [p(0.359, 0.462), p(0.596, 0.479)], eyeSize: 1.1, radius: 0.453, bottom: 0.971,
+            ink: hex(0x14161C), // domy-ignore: 插畫色
+            shell: hex(0xD1C593), spot: hex(0x9B7659), lite: hex(0xE6E1BF)), // domy-ignore: 插畫色
         "zhennai": WidgetSlimeShape(
-            ratio: 415.0 / 441, eyes: [p(0.338, 0.514), p(0.590, 0.519)], eyeSize: 1, radius: 0.481, bottom: 0.972,
-            ink: hex(0x3A2412), // domy-ignore: 插畫色
-            shell: hex(0xFEE0BD), spot: hex(0x5A3E2E), lite: hex(0xFFF1DF)), // domy-ignore: 插畫色
+            ratio: 832.0 / 886, eyes: [p(0.340, 0.522), p(0.591, 0.521)], eyeSize: 1, radius: 0.479, bottom: 0.972,
+            ink: hex(0x14161C), // domy-ignore: 插畫色
+            shell: hex(0xA48E77), spot: hex(0x3A2A20), lite: hex(0xC9BFAB)), // domy-ignore: 插畫色
     ]
 }
 
@@ -186,13 +186,18 @@ private enum WidgetSlimeDraw {
     // MARK: 眼睛
 
     /// 大小照捏捏史萊姆：半寬 S×0.056、半高 S×0.080、線寬 S×0.034。小工具上眼睛全開，不看有多自動
+    /// 2026-12-27 收斂可愛：照 SlimeArt.swift 的 SlimeTune 縮小（眼睛 ×0.8、線 ×0.9、亮點 0.3），那邊改了這三個數字要跟著改
+    private static let eyeScale: Double = 0.8
+    private static let eyeLine: Double = 0.9
+    private static let glint: Double = 0.3
+
     /// ink 有給（只畫輪廓時）：眼睛用這個顏色，不畫反光那一點
     static func eyes(_ gc: GraphicsContext, shape: WidgetSlimeShape, asleep: Bool, ink flat: Color? = nil) {
         let ink: Color = flat ?? shape.ink
         let s: Double = shape.radius * 100 * shape.eyeSize * 1.35
-        let hw: Double = s * 0.056
-        let hh: Double = s * 0.080
-        let line = StrokeStyle(lineWidth: CGFloat(s * 0.034), lineCap: .round)
+        let hw: Double = s * 0.056 * eyeScale
+        let hh: Double = s * 0.080 * eyeScale
+        let line = StrokeStyle(lineWidth: CGFloat(s * 0.034 * eyeLine), lineCap: .round)
         for eye in shape.eyes {
             var g: GraphicsContext = gc
             g.translateBy(x: eye.x * 100, y: eye.y * CGFloat(shape.ratio * 100))
@@ -205,7 +210,7 @@ private enum WidgetSlimeDraw {
             }
             g.fill(oval(0, 0, hw, hh), with: .color(ink))
             if flat != nil { continue }
-            let dot: Double = hw * 0.34
+            let dot: Double = hw * glint
             g.fill(oval(-hw * 0.32, -hh * 0.4, dot, dot), with: .color(Color.white.opacity(0.92)))
         }
     }

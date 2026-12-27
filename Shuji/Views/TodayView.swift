@@ -3,7 +3,7 @@ import SwiftUI
 /// 窗台那面牆（中間那一頁；2026-12-25 房間三面牆，docs/房間三面牆-規格.md 第二節「窗台」）。
 /// 狀態：畢業了（DugView）→ 沒有在養的（TodayEmpty）→ 平常（窗、牠、木櫃，TodayStage）。
 /// 版面：窗從安全區下 20 長到窗台；習慣那句話寫在窗框左上的便條上，點便條開大卡（改這個習慣、今天跳過／復原今天、卡住了）；
-/// 木櫃上是長按排、抽屜、櫃門貼紙，最底下一條地板。原本的日期列、大標、右上的跳過、切換選單都拿掉了。
+/// 木櫃上是成長條與長按排，最底下一條地板（抽屜、貼紙 2026-12-27 搬到架子牆）。原本的日期列、大標、右上的跳過、切換選單都拿掉了。
 /// 放手兩週到了那一整頁也拿掉：由牠在窗台問（SillAsk.swift），LetGoEndView 這個型別先留著。
 struct TodayView: View {
     @Environment(Store.self) private var store
@@ -288,7 +288,7 @@ struct Sentence: View {
 
 /// 沒有在養的時候（收起最後一個之後）：照平常的窗台畫同一個家，牆、窗、窗台、木櫃、地板都在（2026-12-25 改用 RoomLayout）。
 /// 窗台上放一顆還沒孵的蛋（顏色跟按「養一個」之後對答裡那顆同一隻）；那句字和按鈕放在木櫃上平常放長按鈕的那一排。
-/// 沒有便條；抽屜、櫃門貼紙照樣在；罐子是空的、蠟燭不亮
+/// 沒有便條；罐子是空的、蠟燭不亮。抽屜與貼紙在架子牆（2026-12-27 排法 A），這一頁沒有
 struct TodayEmpty: View {
     @Environment(Store.self) private var store
     @Environment(\.domyBottomInset) private var bottomInset
@@ -315,7 +315,7 @@ struct TodayEmpty: View {
     /// 看著窗台風鈴和蛋才動
     private var watched: Bool { store.page == 1 && store.route.isEmpty }
 
-    /// 一塊從窗框頂排到這一頁的底：窗與窗台（木櫃畫到地板線）、地板、蠟燭與罐子、蛋、木櫃上那一排、抽屜與櫃門
+    /// 一塊從窗框頂排到這一頁的底：窗與窗台（木櫃畫到地板線）、地板、蠟燭與罐子、蛋、木櫃上那一排
     private func stage(_ room: RoomLayout) -> some View {
         let top: CGFloat = room.windowTop
         let sky: CGFloat = room.sceneSky
@@ -332,7 +332,6 @@ struct TodayEmpty: View {
             counter
                 .frame(width: max(0, row.width), height: row.height)
                 .padding(.top, max(0, row.minY - top))
-            SillCabinetBase(room: room, top: top)
         }
         .frame(width: width, height: max(0, room.size.height - top), alignment: .top)
         .padding(.top, top)

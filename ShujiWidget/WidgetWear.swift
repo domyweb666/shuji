@@ -19,8 +19,8 @@ struct WidgetWear: Equatable {
     /// 頭頂在哪（圖寬、圖高的比例）、歪幾度。照抄 SlimeShape
     static let heads: [String: [Double]] = [
         "honey": [0.60, 0.035, 0], "mint": [0.44, 0.035, 0], "taro": [0.40, 0.035, 0], "peach": [0.41, 0.04, 0],
-        "xiancao": [0.46, 0.135, -3], "tangyuan": [0.33, 0.04, 4], "diedou": [0.60, 0.035, 0], "qishui": [0.42, 0.035, 0],
-        "buding": [0.50, 0.035, 0], "zhennai": [0.36, 0.04, 4],
+        "xiancao": [0.46, 0.14, -3], "tangyuan": [0.33, 0.04, 4], "diedou": [0.60, 0.035, 0], "qishui": [0.42, 0.035, 0],
+        "buding": [0.50, 0.04, 0], "zhennai": [0.36, 0.04, 4],
     ]
     /// 圖的畫布一邊幾個單位、臉上的圖照多少眼距畫的（同 Wardrobe.canvas、Wardrobe.faceGap）
     static let canvas: Double = 80

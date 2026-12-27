@@ -17,6 +17,9 @@ import UIKit
 ///   Room-Shelf-OutfitWall-Full   同一面牆，買了：毛線帽、蝴蝶結、圓眼鏡都戴著（三個鉤子空著）
 ///   Room-Shelf-Box          點紙箱：再養一隻、之後想養的、收起來的
 ///   Room-Shelf-SE           iPhone SE（375×667）：軟木板一列
+///   Room-Shelf-Entry        地板上的兩個入口（2026-12-27 排法 A 從窗台搬過來）：左邊紙箱，右邊矮櫃（抽屜面板、貼紙小櫃門 3 張）
+///   Room-Shelf-Entry-SE     同一份在 iPhone SE：矮櫃的貼紙改成 2 張，紙箱沒被擠到
+/// 2026-12-27 起每一張的地板上都有矮櫃；回來的小花從地板條搬到畢業那一層的下面。
 @MainActor
 final class RoomShelfShots: XCTestCase {
     // MARK: 假資料
@@ -167,6 +170,25 @@ final class RoomShelfShots: XCTestCase {
         try RoomShot.pair("Room-Shelf-SE", size: RoomShot.se, make: {
             try RoomShot.store(self.shelfState(), page: 0)
         }) { _ in RootView() }
+    }
+
+    // MARK: 地板上的入口
+
+    /// 抽屜（設定）與成就貼紙的入口在架子牆的地板上。資料裡拿到的成就要有 3 張以上，小櫃門才貼得滿
+    func testShelfEntry() throws {
+        try RoomShot.pair("Room-Shelf-Entry", make: { try self.entryStore() }) { _ in RootView() }
+    }
+
+    func testShelfEntrySE() throws {
+        try RoomShot.pair("Room-Shelf-Entry-SE", size: RoomShot.se, make: { try self.entryStore() }) { _ in RootView() }
+    }
+
+    private func entryStore() throws -> Store {
+        let s: Store = try RoomShot.store(self.shelfState(), page: 0)
+        let ids: [String] = RoomRule.doorStickers(unlocked: s.achievements.unlocked, limit: RoomRule.shelfDoorSlots)
+        XCTAssertFalse(ids.isEmpty, "示範資料一張成就都沒有，小櫃門會是空的")
+        XCTAssertFalse(RoomState.shared.drawerOpen)
+        return s
     }
 
     // MARK: 帽架那面牆、紙箱

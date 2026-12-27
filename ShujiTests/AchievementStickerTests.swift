@@ -143,4 +143,33 @@ final class AchievementStickerTests: XCTestCase {
             XCTAssertNotNil(ShujiAchievements.groupNotes[a.group], "\(a.group) 要有小字")
         }
     }
+
+    // MARK: 徽章（2026-12-27 貼紙改素徽章，全部程式畫）
+
+    func testEveryAchievementHasItsOwnBadge() {
+        var seen: [BadgeSpec] = []
+        for a in ShujiAchievements.all {
+            let spec: BadgeSpec? = StickerArt.known(a.id)
+            XCTAssertNotNil(spec, "\(a.id) 要有自己的徽章")
+            if let spec {
+                XCTAssertFalse(seen.contains(spec), "\(a.id) 跟別的徽章長得一樣")
+                seen.append(spec)
+            }
+        }
+        XCTAssertNil(StickerArt.known("沒有這個代號"))
+        XCTAssertEqual(StickerArt.spec("沒有這個代號"), StickerArt.fallback, "不認得的代號用保底那一枚")
+    }
+
+    func testBadgeFormFollowsGroup() {
+        let forms: [String: BadgeForm] = ["一天一天": .coin, "回來": .shield, "長大": .hexagon, "養成了": .plate]
+        for a in ShujiAchievements.all {
+            XCTAssertEqual(StickerArt.spec(a.id).form, forms[a.group], "\(a.id) 的形狀照分組")
+        }
+    }
+
+    func testDayBadgesShowTheirNumber() {
+        for g in ShujiAchievements.nodeGoals {
+            XCTAssertEqual(StickerArt.spec(g.id).mark, BadgeMark.number("\(g.goal)"), "\(g.id) 中間是天數")
+        }
+    }
 }

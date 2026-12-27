@@ -2,7 +2,7 @@ import SwiftUI
 
 // 手錶上的牠：簡化畫法，一團身體色塊加兩顆眼睛；蛋是一顆有斑點的蛋。
 // 手機上的牠是圖（Shuji/Views/SlimeArt.swift），手錶先不帶圖，只照種類上色。
-// ⚠️ 顏色抄自 SlimeArt.swift 的 SlimeShape（shell、lite、spot、ink）。那邊加了新的一隻或改了色，這裡要跟著改；
+// ⚠️ 顏色抄自 SlimeArt.swift 的 SlimeShape（shell、lite、spot、ink），2026-12-27 改成沉穩低彩度那一組。那邊加了新的一隻或改了色，這裡要跟著改；
 // 不認得的種類先用蜜蜜的顏色。
 
 struct WatchSlimeLook {
@@ -22,16 +22,16 @@ struct WatchSlimeLook {
     }
 
     private static let table: [String: WatchSlimeLook] = [
-        "honey": make(0xFFD969, 0xFFF0B0, 0xEDAF3E, 0x3A2614),
-        "mint": make(0x96F3D4, 0xCFFBEC, 0x58CFA8, 0x173F33),
-        "taro": make(0xD2C0FF, 0xEAE0FF, 0xA78AEC, 0x2E2350),
-        "peach": make(0xFFBECE, 0xFFE0E8, 0xF28CA8, 0x4A1C28),
-        "xiancao": make(0x4A3A33, 0x6E5B51, 0x8A7468, 0xF6EBD8),
-        "tangyuan": make(0xFFFDF6, 0xFFFFFF, 0xA79F99, 0x2A2422),
-        "diedou": make(0xA2BBFF, 0xD2DEFF, 0x6A8AEE, 0x1A2456),
-        "qishui": make(0xBAF0FF, 0xE2FAFF, 0x72C9E6, 0x123E57),
-        "buding": make(0xFFF2A5, 0xFFFAD6, 0xC0722F, 0x4A2E12),
-        "zhennai": make(0xFEE0BD, 0xFFF1DF, 0x5A3E2E, 0x3A2412),
+        "honey": make(0xBDA66D, 0xD9CFA6, 0x9A8451, 0x14161C),
+        "mint": make(0x81A094, 0xB5CBC4, 0x657F75, 0x14161C),
+        "taro": make(0x736B88, 0xAFA9BE, 0x595270, 0x14161C),
+        "peach": make(0x9E7376, 0xC9B0B3, 0x80595C, 0x14161C),
+        "xiancao": make(0x56504B, 0x726B65, 0x8A847E, 0xE9E2D4),
+        "tangyuan": make(0xEFECE9, 0xFAF9F7, 0xA39F9B, 0x14161C),
+        "diedou": make(0x58668C, 0x8B9BBD, 0x414E70, 0x14161C),
+        "qishui": make(0xAFCAD1, 0xD3E3E5, 0x86A3AC, 0x14161C),
+        "buding": make(0xD1C593, 0xE6E1BF, 0x9B7659, 0x14161C),
+        "zhennai": make(0xA48E77, 0xC9BFAB, 0x3A2A20, 0x14161C),
     ]
 }
 
@@ -64,8 +64,9 @@ struct WatchSlimeView: View {
                 }
                 return
             }
-            let rx: CGFloat = w * 0.055
-            let ry: CGFloat = h * 0.095
+            // 2026-12-27 收斂可愛：眼睛縮成原本的八成（原 0.055、0.095），跟手機上的一樣
+            let rx: CGFloat = w * 0.044
+            let ry: CGFloat = h * 0.076
             let eyes: [CGFloat] = [0.36, 0.64]
             for x in eyes {
                 let cx: CGFloat = w * x

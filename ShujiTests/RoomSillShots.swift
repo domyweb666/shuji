@@ -4,7 +4,7 @@ import UIKit
 @testable import Shuji
 
 /// 房間三面牆・窗台那面牆的截圖（A 包，docs/房間三面牆-規格.md 第七節）。每張淺深各一（深色檔名多 -Dark）：
-///   Room-Sill         今天還沒做：窗、窗框左上的便條、牠、蠟燭與果凍罐、木櫃上的長按鈕、抽屜、櫃門貼紙、地板
+///   Room-Sill         今天還沒做：窗、窗框左上的便條、牠、蠟燭與果凍罐、木櫃上的成長條與長按鈕、地板
 ///   Room-Sill-Done    今天做了（完整版）：牠打盹講一句、蠟燭亮著、罐子多一滴、把手旁邊「開窗」、木櫃上「今天做了」
 ///   Room-Sill-Open    點了窗：窗開著、便條收起來、木櫃上 cream 字「往下拉，放手」
 ///   Room-Sill-Note    點便條：壓暗、便條大卡（改這個習慣／今天跳過／卡住了），分頁膠囊藏起來
@@ -18,6 +18,8 @@ import UIKit
 ///   （今天剛好做到里程碑、條是滿的那一刻：ScreenshotTests 的 Fun-Learn）
 /// 2026-12-27 起窗台不擺蠟燭、風鈴、地瓜罐（RoomRule.sillCandle／sillChime／sillJar 都關著），上面寫到的地方圖裡不會有；
 /// 木櫃上、長按鈕的上面多一行成長條（SillGrow.swift），每一張都看得到（放手中、瞄準中除外）。
+/// 2026-12-27 排法 A：木櫃縮成一條（只有成長條與長按排），抽屜與櫃門貼紙搬到架子牆（Room-Shelf 那幾張）；
+/// 窗跟著變高，iPhone SE 的窗高 377，不再是矮窗：便條、把手照一般的排。
 /// 拍法與資料用 RoomShotKit.swift 的 RoomShot、ScreenshotTests.swift 的 ShotData。
 @MainActor
 final class RoomSillShots: XCTestCase {
@@ -109,7 +111,7 @@ final class RoomSillShots: XCTestCase {
         }
     }
 
-    /// SE、今天做了：把手在右邊窗框上，「開窗」小籤掛在把手下面
+    /// SE、今天做了：把手在窗正中間，旁邊「開窗」小籤（2026-12-27 起 SE 不是矮窗了）
     func testSillSEDone() throws {
         try RoomShot.pair("Room-Sill-SE-Done", size: RoomShot.se, make: { try self.fedStore(days: 12, doneToday: true) }) { _ in
             RootView()

@@ -3,7 +3,7 @@ import UIKit
 
 /// 窗台那面牆的主體（2026-12-25 房間三面牆，docs/房間三面牆-規格.md 第二節「窗台」）。
 /// 整頁的版面由 TodayView 算好給進來（RoomLayout）：窗從安全區下 20 長到窗台，牠坐在墊布上，
-/// 窗台下面是站在地板上的木櫃（長按排、抽屜、兩扇貼著貼紙的櫃門），最底下一條地板。
+/// 窗台下面是站在地板上的木櫃（2026-12-27 排法 A：縮成一條，只有成長條與長按排；抽屜與貼紙搬到架子牆），最底下一條地板。
 /// 原本上半的日期列、大標、切換選單、那排長大的圓點都拿掉了；習慣那句話在窗框的便條上（TodayView 疊在這一塊上面）。
 /// 「出去玩／先不要」兩顆按鈕換成點窗戶：今天做了窗才開得了，開著的時候往下拉牠才是彈弓，再點一下窗就關上。
 /// 蠟燭、地瓜罐都收起來了（RoomRule.sillCandle、sillJar）；木櫃上長按排的上面多一行成長條（SillGrow.swift，
@@ -287,6 +287,7 @@ struct TodayStage: View {
         // 記下去那一刻痕跡和那一行一起淡掉；頭上換東西時牠的大小、窗把手的位置也跟著順順地變
         .animation(Feel.transition, value: trace)
         .animation(Feel.transition, value: headroom)
+        .animation(Feel.transition, value: asking)
     }
 
     /// 最後面那一層：窗與窗台（HomeScene，木櫃畫到地板線為止）、地板、蠟燭與罐子、窗戶那顆按鈕與把手
@@ -323,7 +324,7 @@ struct TodayStage: View {
     /// 成長條出不出來：放手中不用記，先收起來；瞄準的時候畫面留給彈弓；牠在窗台開口問的時候木櫃讓給牠
     private var showsGrow: Bool { !asking && !onLetGo && !aimingNow }
 
-    /// 木櫃上：成長條、長按排（牠在窗台開口問的時候讓給牠的答案）、抽屜、櫃門貼紙
+    /// 木櫃上：成長條、長按排（牠在窗台開口問的時候讓給牠的答案）
     @ViewBuilder
     private func cabinet(_ slime: SlimeProfile?) -> some View {
         let top: CGFloat = room.windowTop
@@ -343,7 +344,6 @@ struct TodayStage: View {
                 .padding(.top, max(0, row.minY - top))
                 .animation(Feel.transition, value: log?.t)
         }
-        SillCabinetBase(room: room, top: top)
     }
 
     /// 最前面那一層：飛向牠的地瓜、你不在的時候那一行、泡泡、學會的卡、彈弓的虛線、正在飛的牠
@@ -519,7 +519,12 @@ struct TodayStage: View {
         let tuck: CGFloat = room.short && bare && place != nil && !opened ? RoomSize.noteTuck : 0
         let roomy: CGFloat = whole + tuck / head
         let fits: CGFloat = under + tuck / drawn
-        let tall: CGFloat = max(Sz.touch, min(roomy, max(whole / 2, fits)))
+        var tall: CGFloat = max(Sz.touch, min(roomy, max(whole / 2, fits)))
+        // 牠在窗台開口問：泡泡固定在牠站的線上面（SillAskSize.bubbleLift），窗變高之後牠長大了，頭不要頂進泡泡裡
+        if asking {
+            let gap: CGFloat = SillAskSize.bubbleLift - SillAskBubble.height
+            tall = min(tall, max(Sz.touch, (gap + TodayStage.foot) / drawn))
+        }
         var wide: CGFloat = max(Sz.touch, min(TodayStage.slimeWidth, width - Sz.screenMargin * 2))
         // 窗戶打開：牠縮到窗景的四成多寬，才看得到要瞄哪裡
         if opened, let place {

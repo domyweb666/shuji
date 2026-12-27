@@ -10,6 +10,7 @@ import UIKit
 ///   Room-Ask-LetGoEnd   放手兩週到了（12/8）：泡泡是那一題，紙卡上點天數
 ///   Room-Ask-RemindOff  泡泡「你已經不需要我提醒了」，木櫃上「好｜繼續提醒」
 /// 背景不靠窗台那一頁（A 包同時在改）：一面牆、一塊木櫃、站在線上的牠，上面疊 SillAskLayer。
+/// 2026-12-27 木櫃縮成一條（114）：紙卡照舊至少 243 高（RoomSize.askPaper），會蓋過窗台與牠的下半身。
 @MainActor
 final class RoomAskShots: XCTestCase {
     func testAskDig() throws {
@@ -48,6 +49,9 @@ final class RoomAskShots: XCTestCase {
         XCTAssertTrue(SillAskScene.letGoEnd.isCard)
         XCTAssertFalse(SillAskScene.dig.isCard)
         XCTAssertFalse(SillAskScene.back.isCard)
+        // 紙卡的最小高不跟著木櫃縮
+        XCTAssertEqual(RoomSize.askPaper, 243, accuracy: 0.5)
+        XCTAssertGreaterThan(RoomSize.askPaper, RoomSize.cabinet)
     }
 
     private func shootAsk(_ name: String, ask: AutoAsk) throws {
@@ -85,6 +89,7 @@ private struct RoomAskStage: View {
         GeometryReader { geo in
             let room: RoomLayout = SillAskLayer.layout(geo, bottomInset: inset)
             ZStack(alignment: .topLeading) {
+                // 木頭從牠站的線鋪到地板線：窗台那一段 36 加木櫃 114
                 Image("Home-Front")
                     .resizable()
                     .scaledToFill()

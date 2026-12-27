@@ -2,7 +2,8 @@ import SwiftUI
 
 /// 架子牆（2026-12-25 房間三面牆，docs/房間三面牆-規格.md 第二節；原本叫大家、更早叫農場）：養過的每一隻都在這面牆上。
 /// 由上到下：軟木板（最近的明信片）、帽架（現在看的那隻的穿戴）、木架（上層組是在養的與擺飾，下層組是畢業的與紀念品，
-/// 排不下往下加層）、地板上的紙箱（再養一隻、之後想養的、收起來的、以前養成的）。
+/// 排不下往下加層）、回來的小花、地板上的紙箱（再養一隻、之後想養的、收起來的、以前養成的）與矮櫃（抽屜、成就貼紙，
+/// 2026-12-27 排法 A 從窗台的木櫃搬過來）。
 /// 零件在 ShelfWallParts.swift，軟木板／帽架／木板／紙箱的外觀在 RoomShelfKit.swift。
 /// 完整版可以換牠們的位子、在架上擺東西（規則在 Core/FarmArrange.swift，編輯畫面在 FarmDecorate.swift）：點架上的東西進去。
 /// 沒買的人照這裡自動排，點架上的東西開付費頁；退款之後擺好的留在存檔，畫面回到自動排
@@ -145,7 +146,7 @@ struct FarmView: View {
 
     // MARK: 那面牆
 
-    /// 地板、紙箱、小花固定在最下面（跟另外兩面牆同一條地板線），上面那段牆才捲，紙箱不會跑到分頁膠囊後面。
+    /// 地板、紙箱、矮櫃固定在最下面（跟另外兩面牆同一條地板線），上面那段牆才捲，紙箱與矮櫃不會跑到分頁膠囊後面。
     /// 先試軟木板兩列；放不下換一列、間隔收緊；還是放不下才捲
     private func wall(_ data: ShelfWallData) -> some View {
         GeometryReader { geo in
@@ -166,7 +167,7 @@ struct FarmView: View {
                     .mask { wallFade }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                floorStrip(flowers: data.flowers)
+                floorStrip
                     .padding(.horizontal, Sz.screenMargin)
                     .frame(maxWidth: Theme.contentMaxWidth)
                 RoomFloor(height: room.floorHeight)
@@ -206,6 +207,11 @@ struct FarmView: View {
             ShelfWallRows(items: data.lower, seat: data.lowerSeat, limit: limit, asleep: asleep,
                           onRaising: { open($0.id) }, onResident: { tap($0) }, onThings: { startArranging() })
                 .padding(.top, ShelfWallSize.shelfGap)
+            if data.flowers > 0 {
+                // 停了一陣子再回來記，每一次一朵。原本在地板條右邊，位子讓給矮櫃，搬到畢業的那一層下面
+                FarmFlowers(count: data.flowers)
+                    .padding(.top, ShelfWallSize.shelfGap)
+            }
         }
         .padding(.horizontal, Sz.screenMargin)
         .padding(.top, room.wallTop)
@@ -305,20 +311,18 @@ struct FarmView: View {
         }
     }
 
-    // MARK: 地板與紙箱
+    // MARK: 地板、紙箱、矮櫃
 
-    /// 木架下面到地板線那一條：左邊空給紙箱，右邊是回來的小花（0 朵不畫）
-    private func floorStrip(flowers: Int) -> some View {
-        HStack(alignment: .bottom, spacing: Sp.s2) {
+    /// 木架下面到地板線那一條（高 60，不捲）：左邊空給紙箱，隔 12，右邊靠右是矮櫃（抽屜、成就貼紙）。
+    /// 寬度加總：393 寬的手機內容 353，紙箱 116、隔 12，剩 225，矮櫃 212（貼紙 3 張）放得下；
+    /// 375 寬（iPhone SE）剩 207，矮櫃自己改成貼紙 2 張的 176
+    private var floorStrip: some View {
+        HStack(alignment: .bottom, spacing: Sp.s3) {
             Color.clear
                 .frame(width: ShelfWallSize.boxWidth, height: ShelfWallSize.boxClear)
                 .accessibilityHidden(true)
-            if flowers > 0 {
-                // 停了一陣子再回來記，每一次一朵
-                FarmFlowers(count: flowers)
-            } else {
-                Spacer(minLength: 0)
-            }
+            ShelfLowCabinet()
+                .frame(maxWidth: .infinity, alignment: .bottomTrailing)
         }
     }
 
@@ -445,7 +449,7 @@ enum FarmSize {
     static let keepsake: CGFloat = 44 // domy-ignore: 插畫尺寸
 }
 
-/// 回來的小花：畢業的架子下面一排，位子固定。花只是擺著，不能點
+/// 回來的小花：畢業的架子下面一排（跟著牆一起捲），位子固定。花只是擺著，不能點
 private struct FarmFlowers: View {
     /// 實際幾朵，讀屏念這個；畫的時候最多 FarmView.flowerSlots
     var count: Int

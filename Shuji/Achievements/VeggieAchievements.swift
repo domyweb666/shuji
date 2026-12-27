@@ -16,7 +16,7 @@ import VeggieKit
 
 /// 一個成就
 struct VeggieAchievement: Identifiable, Hashable {
-    /// 存檔用的代號，定了就不要改（貼紙圖也用它：Assets 裡的 "Sticker-<id>"）
+    /// 存檔用的代號，定了就不要改（徽章的圖也用它：StickerArt.known(_:)）
     let id: String
     /// 解鎖後顯示的名字
     let title: String

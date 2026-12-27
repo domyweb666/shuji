@@ -4,7 +4,7 @@ import UIKit
 @testable import Shuji
 
 /// 房間三面牆的元件總表（0 地基）。一張 402×874 放不下全部，拆兩張：
-///   Room-Kit(-Dark)     窗台那面牆與共用的：便條（小、大）、「新」、窗把手、果凍罐、蠟燭、木櫃上的細框按鈕、抽屜、櫃門貼紙、地板
+///   Room-Kit(-Dark)     窗台那面牆與共用的：便條（小、大）、「新」、窗把手、果凍罐、蠟燭、木櫃上的細框按鈕、矮櫃的抽屜面板與貼紙小櫃門（3 張、2 張）、地板
 ///   Room-Kit-2(-Dark)   架子牆與月曆牆的：軟木板、帽架、木架、紙箱、掛曆、一疊信、草帽與鉤子
 /// 拍法與資料用 RoomShotKit.swift 的 RoomShot。
 @MainActor
@@ -25,33 +25,51 @@ final class RoomKitShots: XCTestCase {
     func testRoomLayoutNumbers() {
         let inset: CGFloat = PageTabs.clearance + 34
         let board = RoomLayout(size: CGSize(width: 393, height: 852), top: 59, bottomInset: inset)
+        // 地板線：852 −（98 ＋ 24）＝ 730
         XCTAssertEqual(board.floorY, 730, accuracy: 0.5)
-        // 2026-12-27 木櫃上多一行成長條（高 22）：木櫃高 30，牠站的線與窗跟著高 30
-        XCTAssertEqual(board.cabinetTop, 487, accuracy: 0.5)
-        XCTAssertEqual(board.sky, 451, accuracy: 0.5)
-        XCTAssertEqual(board.doors.maxY, board.floorY, accuracy: 0.5, "櫃門下緣就是地板線")
+        // 2026-12-27 排法 A：木櫃縮成一條，高 8＋22＋12＋60＋12＝114（抽屜、櫃門搬到架子牆）
+        // 木櫃頂 730 − 114 ＝ 616；牠站的線 616 − 36 ＝ 580
+        XCTAssertEqual(board.cabinetTop, 616, accuracy: 0.5)
+        XCTAssertEqual(board.sky, 580, accuracy: 0.5)
+        // 成長條 616＋8＝624…646；長按排 646＋12＝658…718；到地板線 730 − 718 ＝ 12
         XCTAssertEqual(board.growRow.minY, board.cabinetTop + 8, accuracy: 0.5)
         XCTAssertEqual(board.growRow.height, 22, accuracy: 0.5)
         XCTAssertEqual(board.holdRow.minY, board.growRow.maxY + 12, accuracy: 0.5, "成長條離長按排 12")
+        XCTAssertEqual(board.holdRow.maxY, 718, accuracy: 0.5)
+        XCTAssertEqual(board.floorY - board.holdRow.maxY, 12, accuracy: 0.5, "長按排離地板線 12")
         XCTAssertEqual(board.growRow.minY - board.sky, 44, accuracy: 0.5, "成長條離牠站的線 44（墊布底在 20）")
+        // 窗頂 59＋20＝79；窗底 580 − 16 ＋ 4 ＝ 568；窗高 568 − 79 ＝ 489（不到上限 600）
         XCTAssertEqual(board.windowTop, 79, accuracy: 0.5)
+        XCTAssertEqual(board.windowHeight, 489, accuracy: 0.5)
         XCTAssertEqual(board.corkRows, 2)
         XCTAssertFalse(board.short)
         XCTAssertEqual(board.noteOrigin.y, board.windowTop + 22, accuracy: 0.5)
         XCTAssertEqual(board.noteWidth, 196.5, accuracy: 0.5)
 
+        // iPhone SE：地板線 667 −（64 ＋ 24）＝ 579；牠站的線 579 − 114 − 36 ＝ 429；
+        // 窗頂 20＋20＝40，窗底 429 − 16 ＋ 4 ＝ 417，窗高 377
         let se = RoomLayout(size: RoomShot.se, top: 20, bottomInset: PageTabs.clearance)
         XCTAssertEqual(se.floorY, 579, accuracy: 0.5)
-        XCTAssertEqual(se.sky, 300, accuracy: 0.5)
-        XCTAssertEqual(se.windowHeight, 248, accuracy: 0.5)
+        XCTAssertEqual(se.sky, 429, accuracy: 0.5)
+        XCTAssertEqual(se.windowHeight, 377, accuracy: 0.5)
         XCTAssertEqual(se.corkRows, 1)
-        XCTAssertTrue(se.short, "iPhone SE：便條貼到窗框頂，把手換到右邊窗框")
-        XCTAssertEqual(se.noteOrigin.y, se.windowTop + 6, accuracy: 0.5)
+        XCTAssertFalse(se.short, "iPhone SE 的窗高 377，過了 320：便條與把手照一般的排")
+        XCTAssertEqual(se.noteOrigin.y, se.windowTop + 22, accuracy: 0.5)
 
-        // 很高的畫面：窗高封頂 460，多的留給窗上的牆
+        // 比 SE 還矮的畫面（高 560）：地板線 560 − 88 ＝ 472，牠站的線 322，窗底 310，窗頂 20，窗高 290，算矮窗
+        let low = RoomLayout(size: CGSize(width: 375, height: 560), top: 0, bottomInset: PageTabs.clearance)
+        XCTAssertEqual(low.windowHeight, 290, accuracy: 0.5)
+        XCTAssertTrue(low.short, "矮窗：便條貼到窗框頂，把手換到右邊窗框")
+        XCTAssertEqual(low.noteOrigin.y, low.windowTop + 6, accuracy: 0.5)
+
+        // 很高的畫面：地板線 1200 − 122 ＝ 1078，牠站的線 928，窗底 916；窗高封頂 600，窗頂 316，多的留給窗上的牆
         let tall = RoomLayout(size: CGSize(width: 440, height: 1200), top: 62, bottomInset: inset)
-        XCTAssertEqual(tall.windowHeight, 460, accuracy: 0.5)
+        XCTAssertEqual(tall.windowHeight, 600, accuracy: 0.5)
         XCTAssertGreaterThan(tall.windowTop, tall.top + 20)
+
+        // 矮櫃的小櫃門：3 張 36 ＋ 把手 8 ＋ 左右各 6 ＝ 128；2 張是 92
+        XCTAssertEqual(StickerDoor.width(slots: 3), 128, accuracy: 0.5)
+        XCTAssertEqual(StickerDoor.width(slots: 2), 92, accuracy: 0.5)
     }
 }
 
@@ -109,8 +127,14 @@ private struct RoomKitSheetA: View {
                 PaperButton("養成了", fullWidth: true) {}
                 GhostButton("還沒") {}
             }
-            CabinetDrawer {}
-            StickerDoors(ids: ["node30", "node7", "node1", "return1"]) {}
+            // 架子牆矮櫃上的兩片：抽屜面板（寬 68）、貼紙小櫃門 3 張與 2 張（第二扇只拿到一張，另一格空著）
+            HStack(spacing: Sp.s2) {
+                CabinetDrawer {}
+                    .frame(width: RoomSize.lowDrawer)
+                StickerDoor(ids: ["node30", "node7", "node1"], slots: 3) {}
+                StickerDoor(ids: ["return1"], slots: 2) {}
+                Spacer(minLength: 0)
+            }
         }
         .padding(Sp.s3)
         .background {

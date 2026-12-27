@@ -1,41 +1,63 @@
 import SwiftUI
 
-// 史萊姆的長相（docs/史萊姆-規格.md）。身體是圖（Assets 的 Slime-<id>），眼睛、花、配件、草帽、蛋由這裡畫。
+// 史萊姆的長相（docs/史萊姆-規格.md）。身體是圖（Assets 的 Slime-<id>，沉穩色、沒有腮紅，tools/slime/calm.py 做的），眼睛、花紋、配件、草帽、蛋由這裡畫。
 // 座標單位一律是「身體寬的 1/100」，原點在身體那張圖的左上角；樣子先在網頁草稿調好再搬過來。
 
 /// 插畫用的顏色。只有這個檔用，介面不准拿
 private enum SlimeInk {
+    // 2026-12-27 畫風 1「收斂可愛」：全部降彩。改之前的色碼寫在每行後面，要改回來照抄
     // 時段的光
-    static let morning = Theme.hex(0xFF8E72) // domy-ignore: 插畫色
-    static let day = Theme.hex(0xFFC531) // domy-ignore: 插畫色
-    static let night = Theme.hex(0x4A68E0) // domy-ignore: 插畫色
-    // 小花
-    static let petal = Theme.hex(0xF59DBB) // domy-ignore: 插畫色
-    static let core = Theme.hex(0xFFD35C) // domy-ignore: 插畫色
+    static let morning = Theme.hex(0xC98A74) // domy-ignore: 插畫色，原 FF8E72
+    static let day = Theme.hex(0xD4B66A) // domy-ignore: 插畫色，原 FFC531
+    static let night = Theme.hex(0x5A6C9C) // domy-ignore: 插畫色，原 4A68E0
+    // 回來那天頭上開的那一朵
+    static let petal = Theme.hex(0xB98F94) // domy-ignore: 插畫色，原 F59DBB
+    static let core = Theme.hex(0xC7AE6E) // domy-ignore: 插畫色，原 FFD35C
     // 小芽
-    static let stem = Theme.hex(0x5E9A3C) // domy-ignore: 插畫色
-    static let leafLeft = Theme.hex(0x7CC25A) // domy-ignore: 插畫色
-    static let leafRight = Theme.hex(0x5FAE45) // domy-ignore: 插畫色
+    static let stem = Theme.hex(0x5F7A4E) // domy-ignore: 插畫色，原 5E9A3C
+    static let leafLeft = Theme.hex(0x7F9A6A) // domy-ignore: 插畫色，原 7CC25A
+    static let leafRight = Theme.hex(0x6B8A58) // domy-ignore: 插畫色，原 5FAE45
     // 小旗子
-    static let pole = Theme.hex(0xB58456) // domy-ignore: 插畫色
-    static let flag = Theme.hex(0xF2805F) // domy-ignore: 插畫色
-    static let knob = Theme.hex(0xFFD36A) // domy-ignore: 插畫色
+    static let pole = Theme.hex(0x8A6A4C) // domy-ignore: 插畫色，原 B58456
+    static let flag = Theme.hex(0xB5694F) // domy-ignore: 插畫色，原 F2805F
+    static let knob = Theme.hex(0xC9AE6B) // domy-ignore: 插畫色，原 FFD36A
     // 鉛筆
-    static let eraser = Theme.hex(0xF29AAE) // domy-ignore: 插畫色
-    static let metal = Theme.hex(0xC9CED6) // domy-ignore: 插畫色
-    static let pencil = Theme.hex(0xF9BE3C) // domy-ignore: 插畫色
-    static let pencilDark = Theme.hex(0xE79F24) // domy-ignore: 插畫色
-    static let wood = Theme.hex(0xF6DDB8) // domy-ignore: 插畫色
-    static let lead = Theme.hex(0x4A3B36) // domy-ignore: 插畫色
+    static let eraser = Theme.hex(0xB98A8F) // domy-ignore: 插畫色，原 F29AAE
+    static let metal = Theme.hex(0xB4B8BE) // domy-ignore: 插畫色，原 C9CED6
+    static let pencil = Theme.hex(0xC9A24E) // domy-ignore: 插畫色，原 F9BE3C
+    static let pencilDark = Theme.hex(0xAD873A) // domy-ignore: 插畫色，原 E79F24
+    static let wood = Theme.hex(0xDCCBAE) // domy-ignore: 插畫色，原 F6DDB8
+    static let lead = Theme.hex(0x2E2A28) // domy-ignore: 插畫色，原 4A3B36
     // 草帽
-    static let brimUnder = Theme.hex(0xC9903F) // domy-ignore: 插畫色
-    static let brim = Theme.hex(0xEBC073) // domy-ignore: 插畫色
-    static let strawLight = Theme.hex(0xF8DA98) // domy-ignore: 插畫色
-    static let strawDark = Theme.hex(0xE2B162) // domy-ignore: 插畫色
-    static let weave = Theme.hex(0xB0762C) // domy-ignore: 插畫色
-    static let ribbon = Theme.hex(0x8B5A71) // domy-ignore: 插畫色
+    static let brimUnder = Theme.hex(0xA8875A) // domy-ignore: 插畫色，原 C9903F
+    static let brim = Theme.hex(0xCDB282) // domy-ignore: 插畫色，原 EBC073
+    static let strawLight = Theme.hex(0xDCC79A) // domy-ignore: 插畫色，原 F8DA98
+    static let strawDark = Theme.hex(0xBFA272) // domy-ignore: 插畫色，原 E2B162
+    static let weave = Theme.hex(0x8E6F42) // domy-ignore: 插畫色，原 B0762C
+    static let ribbon = Theme.hex(0x6B5560) // domy-ignore: 插畫色，原 8B5A71
     // 影子
     static let shade = Theme.hex(0x46281C) // domy-ignore: 插畫色
+}
+
+/// 2026-12-27 畫風 1「收斂可愛」調的幾個數字，都集中在這裡。要改回原本的樣子：照每行後面的「原」改
+private enum SlimeTune {
+    /// 時段的光最濃多少（原 0.62）
+    static let lightFade: Double = 0.3
+    /// 眼睛的半寬、半高乘多少（原 1）
+    static let eyeScale: Double = 0.8
+    /// 眼睛的線（閉眼、表情）粗細乘多少（原 1）
+    static let eyeLine: Double = 0.9
+    /// 越熟眼睛越大，滿了大多少（原 0.14）
+    static let eyeGrow: Double = 0.07
+    /// 眼睛裡那顆亮點，半徑是眼睛半寬的幾成（原 0.34）
+    static let glint: Double = 0.3
+    /// 熟過半之後右下多一顆小亮點（原 true）
+    static let secondGlint: Bool = false
+    /// 身上的花紋畫成花（原 true）；false 就是素的小圓斑
+    static let flowerMarks: Bool = false
+    /// 小圓斑的半徑（身體寬的 1/100）和透明度
+    static let markRadius: Double = 3.4
+    static let markFade: Double = 0.85
 }
 
 /// 一隻的尺寸和顏色。眼睛位置、R、眼睛大小照規格的表；位置都是圖寬高的比例
@@ -57,7 +79,7 @@ struct SlimeShape {
     let shell: Color
     let spot: Color
     let lite: Color
-    /// 六朵花放哪，避開眼睛、腮紅、珍珠
+    /// 六個花紋（現在畫成小圓斑）放哪，避開眼睛、珍珠
     let flowers: [CGPoint]
 
     private static func p(_ x: Double, _ y: Double) -> CGPoint { CGPoint(x: x, y: y) }
@@ -79,62 +101,62 @@ struct SlimeShape {
 
     private static let honey = SlimeShape(
         ratio: 804.0 / 904, eyes: [p(0.373, 0.515), p(0.622, 0.515)], eyeSize: 1, radius: 0.470, bottom: 0.971,
-        head: p(0.60, 0.035), headTurn: 0, ink: Theme.hex(0x3A2614), // domy-ignore: 插畫色
-        shell: Theme.hex(0xFFD969), spot: Theme.hex(0xEDAF3E), lite: Theme.hex(0xFFF0B0), // domy-ignore: 插畫色
+        head: p(0.60, 0.035), headTurn: 0, ink: Theme.hex(0x14161C), // domy-ignore: 插畫色
+        shell: Theme.hex(0xBDA66D), spot: Theme.hex(0x9A8451), lite: Theme.hex(0xD9CFA6), // domy-ignore: 插畫色
         flowers: [p(0.82, 0.74), p(0.20, 0.72), p(0.50, 0.85), p(0.62, 0.26), p(0.40, 0.29), p(0.80, 0.35)])
 
     private static let mint = SlimeShape(
         ratio: 768.0 / 954, eyes: [p(0.298, 0.526), p(0.547, 0.494)], eyeSize: 0.95, radius: 0.445, bottom: 0.970,
-        head: p(0.44, 0.035), headTurn: 0, ink: Theme.hex(0x173F33), // domy-ignore: 插畫色
-        shell: Theme.hex(0x96F3D4), spot: Theme.hex(0x58CFA8), lite: Theme.hex(0xCFFBEC), // domy-ignore: 插畫色
+        head: p(0.44, 0.035), headTurn: 0, ink: Theme.hex(0x14161C), // domy-ignore: 插畫色
+        shell: Theme.hex(0x81A094), spot: Theme.hex(0x657F75), lite: Theme.hex(0xB5CBC4), // domy-ignore: 插畫色
         flowers: [p(0.79, 0.72), p(0.22, 0.76), p(0.48, 0.86), p(0.46, 0.28), p(0.25, 0.30), p(0.70, 0.30)])
 
     private static let taro = SlimeShape(
         ratio: 770.0 / 950, eyes: [p(0.334, 0.529), p(0.573, 0.516)], eyeSize: 0.88, radius: 0.447, bottom: 0.970,
-        head: p(0.40, 0.035), headTurn: 0, ink: Theme.hex(0x2E2350), // domy-ignore: 插畫色
-        shell: Theme.hex(0xD2C0FF), spot: Theme.hex(0xA78AEC), lite: Theme.hex(0xEAE0FF), // domy-ignore: 插畫色
+        head: p(0.40, 0.035), headTurn: 0, ink: Theme.hex(0x14161C), // domy-ignore: 插畫色
+        shell: Theme.hex(0x736B88), spot: Theme.hex(0x595270), lite: Theme.hex(0xAFA9BE), // domy-ignore: 插畫色
         flowers: [p(0.79, 0.76), p(0.21, 0.76), p(0.50, 0.86), p(0.46, 0.29), p(0.24, 0.29), p(0.68, 0.32)])
 
     private static let peach = SlimeShape(
         ratio: 790.0 / 974, eyes: [p(0.367, 0.499), p(0.604, 0.506)], eyeSize: 1.1, radius: 0.436, bottom: 0.971,
-        head: p(0.41, 0.04), headTurn: 0, ink: Theme.hex(0x4A1C28), // domy-ignore: 插畫色
-        shell: Theme.hex(0xFFBECE), spot: Theme.hex(0xF28CA8), lite: Theme.hex(0xFFE0E8), // domy-ignore: 插畫色
+        head: p(0.41, 0.04), headTurn: 0, ink: Theme.hex(0x14161C), // domy-ignore: 插畫色
+        shell: Theme.hex(0x9E7376), spot: Theme.hex(0x80595C), lite: Theme.hex(0xC9B0B3), // domy-ignore: 插畫色
         flowers: [p(0.82, 0.74), p(0.34, 0.80), p(0.58, 0.86), p(0.48, 0.29), p(0.25, 0.28), p(0.72, 0.31)])
 
     private static let xiancao = SlimeShape(
         ratio: 844.0 / 930, eyes: [p(0.409, 0.494), p(0.658, 0.482)], eyeSize: 0.8, radius: 0.456, bottom: 0.973,
-        head: p(0.46, 0.14), headTurn: -3, ink: Theme.hex(0xF6EBD8), // domy-ignore: 插畫色
-        shell: Theme.hex(0x4A3A33), spot: Theme.hex(0x8A7468), lite: Theme.hex(0x6E5B51), // domy-ignore: 插畫色
+        head: p(0.46, 0.14), headTurn: -3, ink: Theme.hex(0xE9E2D4), // domy-ignore: 插畫色
+        shell: Theme.hex(0x56504B), spot: Theme.hex(0x8A847E), lite: Theme.hex(0x726B65), // domy-ignore: 插畫色
         flowers: [p(0.79, 0.70), p(0.30, 0.75), p(0.55, 0.86), p(0.82, 0.25), p(0.22, 0.32), p(0.54, 0.30)])
 
     private static let tangyuan = SlimeShape(
         ratio: 844.0 / 800, eyes: [p(0.361, 0.529), p(0.603, 0.564)], eyeSize: 1.15, radius: 0.489, bottom: 0.975,
-        head: p(0.33, 0.04), headTurn: 4, ink: Theme.hex(0x2A2422), // domy-ignore: 插畫色
-        shell: Theme.hex(0xFFFDF6), spot: Theme.hex(0xA79F99), lite: Theme.hex(0xFFFFFF), // domy-ignore: 插畫色
+        head: p(0.33, 0.04), headTurn: 4, ink: Theme.hex(0x14161C), // domy-ignore: 插畫色
+        shell: Theme.hex(0xEFECE9), spot: Theme.hex(0xA39F9B), lite: Theme.hex(0xFAF9F7), // domy-ignore: 插畫色
         flowers: [p(0.80, 0.76), p(0.20, 0.76), p(0.50, 0.89), p(0.46, 0.28), p(0.30, 0.32), p(0.72, 0.40)])
 
     private static let diedou = SlimeShape(
         ratio: 806.0 / 952, eyes: [p(0.453, 0.515), p(0.694, 0.529)], eyeSize: 0.9, radius: 0.446, bottom: 0.971,
-        head: p(0.60, 0.035), headTurn: 0, ink: Theme.hex(0x1A2456), // domy-ignore: 插畫色
-        shell: Theme.hex(0xA2BBFF), spot: Theme.hex(0x6A8AEE), lite: Theme.hex(0xD2DEFF), // domy-ignore: 插畫色
+        head: p(0.60, 0.035), headTurn: 0, ink: Theme.hex(0x14161C), // domy-ignore: 插畫色
+        shell: Theme.hex(0x58668C), spot: Theme.hex(0x414E70), lite: Theme.hex(0x8B9BBD), // domy-ignore: 插畫色
         flowers: [p(0.83, 0.74), p(0.19, 0.72), p(0.50, 0.85), p(0.62, 0.26), p(0.42, 0.29), p(0.82, 0.36)])
 
     private static let qishui = SlimeShape(
         ratio: 760.0 / 966, eyes: [p(0.444, 0.502), p(0.686, 0.503)], eyeSize: 1, radius: 0.439, bottom: 0.970,
-        head: p(0.42, 0.035), headTurn: 0, ink: Theme.hex(0x123E57), // domy-ignore: 插畫色
-        shell: Theme.hex(0xBAF0FF), spot: Theme.hex(0x72C9E6), lite: Theme.hex(0xE2FAFF), // domy-ignore: 插畫色
+        head: p(0.42, 0.035), headTurn: 0, ink: Theme.hex(0x14161C), // domy-ignore: 插畫色
+        shell: Theme.hex(0xAFCAD1), spot: Theme.hex(0x86A3AC), lite: Theme.hex(0xD3E3E5), // domy-ignore: 插畫色
         flowers: [p(0.82, 0.76), p(0.31, 0.78), p(0.57, 0.86), p(0.46, 0.30), p(0.24, 0.29), p(0.70, 0.31)])
 
     private static let buding = SlimeShape(
         ratio: 786.0 / 936, eyes: [p(0.359, 0.462), p(0.596, 0.479)], eyeSize: 1.1, radius: 0.453, bottom: 0.971,
-        head: p(0.50, 0.04), headTurn: 0, ink: Theme.hex(0x4A2E12), // domy-ignore: 插畫色
-        shell: Theme.hex(0xFFF2A5), spot: Theme.hex(0xC0722F), lite: Theme.hex(0xFFFAD6), // domy-ignore: 插畫色
+        head: p(0.50, 0.04), headTurn: 0, ink: Theme.hex(0x14161C), // domy-ignore: 插畫色
+        shell: Theme.hex(0xD1C593), spot: Theme.hex(0x9B7659), lite: Theme.hex(0xE6E1BF), // domy-ignore: 插畫色
         flowers: [p(0.74, 0.74), p(0.22, 0.74), p(0.48, 0.84), p(0.60, 0.16), p(0.34, 0.17), p(0.80, 0.31)])
 
     private static let zhennai = SlimeShape(
         ratio: 832.0 / 886, eyes: [p(0.340, 0.522), p(0.591, 0.521)], eyeSize: 1, radius: 0.479, bottom: 0.972,
-        head: p(0.36, 0.04), headTurn: 4, ink: Theme.hex(0x3A2412), // domy-ignore: 插畫色
-        shell: Theme.hex(0xFEE0BD), spot: Theme.hex(0x5A3E2E), lite: Theme.hex(0xFFF1DF), // domy-ignore: 插畫色
+        head: p(0.36, 0.04), headTurn: 4, ink: Theme.hex(0x14161C), // domy-ignore: 插畫色
+        shell: Theme.hex(0xA48E77), spot: Theme.hex(0x3A2A20), lite: Theme.hex(0xC9BFAB), // domy-ignore: 插畫色
         flowers: [p(0.84, 0.63), p(0.17, 0.65), p(0.56, 0.27), p(0.34, 0.28), p(0.76, 0.33), p(0.18, 0.36)])
 }
 
@@ -360,7 +382,7 @@ private struct SlimeFigure: View, Equatable {
     private var jelly: some View {
         picture.overlay {
             if let light = SlimeDraw.light(look) {
-                LinearGradient(colors: [light.opacity(0.62), light.opacity(0)],
+                LinearGradient(colors: [light.opacity(SlimeTune.lightFade), light.opacity(0)],
                                startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0.48))
                     .mask { picture }
             }
@@ -464,10 +486,20 @@ private enum SlimeDraw {
                         mood: SlimeMood?) {
         let h = shape.ratio * 100
         let turns: [Double] = [0.2, -0.3, 0.1, 0.4, -0.2, 0.5]
+        // 小圓斑大小錯開一點，才不像印上去的
+        let sizes: [Double] = [1, 0.82, 0.92, 0.76, 0.96, 0.8]
+        // 比身體亮一階；湯圓本來就是白的，改用比身體暗一階的灰
+        let markColor: Color = look.kind == .tangyuan ? shape.spot.opacity(0.5) : shape.lite.opacity(SlimeTune.markFade)
         for i in 0..<min(flowerCount(look), shape.flowers.count) {
             let p = shape.flowers[i]
             let center = CGPoint(x: p.x * 100, y: p.y * CGFloat(h))
-            flower(gc, at: center, r: 6.4, turn: turns[i % turns.count])
+            if SlimeTune.flowerMarks {
+                flower(gc, at: center, r: 6.4, turn: turns[i % turns.count])
+            } else {
+                let r: Double = SlimeTune.markRadius * sizes[i % sizes.count]
+                gc.fill(oval(Double(center.x), Double(center.y), r, r * 0.92, turn: turns[i % turns.count]),
+                        with: .color(markColor))
+            }
         }
 
         eyes(gc, look: look, shape: shape, asleep: asleep, blink: blink, mood: mood)
@@ -555,15 +587,16 @@ private enum SlimeDraw {
 
     // MARK: 眼睛
 
-    /// 大小照捏捏史萊姆：半寬 S×0.056、半高 S×0.080、線寬 S×0.034
+    /// 大小照捏捏史萊姆：半寬 S×0.056、半高 S×0.080、線寬 S×0.034，再乘 SlimeTune 的縮小倍數
     private static func eyes(_ gc: GraphicsContext, look: SlimeLook, shape: SlimeShape, asleep: Bool, blink: Bool,
                              mood: SlimeMood?) {
-        // 越熟眼睛越大一點（捏捏史萊姆養成版的熟度外觀），滿了大 14%
+        // 越熟眼睛越大一點（捏捏史萊姆養成版的熟度外觀），滿了大多少看 SlimeTune.eyeGrow
         let known: Double = min(1, max(0, look.ease))
-        let s = shape.radius * 100 * shape.eyeSize * 1.35 * (1 + 0.14 * known)
-        let hw = s * 0.056
-        let hh = s * 0.080
-        let line = StrokeStyle(lineWidth: CGFloat(s * 0.034), lineCap: .round)
+        let s: Double = shape.radius * 100 * shape.eyeSize * 1.35 * (1 + SlimeTune.eyeGrow * known)
+        let hw: Double = s * 0.056 * SlimeTune.eyeScale
+        let hh: Double = s * 0.080 * SlimeTune.eyeScale
+        let lineWidth: CGFloat = CGFloat(s * 0.034 * SlimeTune.eyeLine)
+        let line = StrokeStyle(lineWidth: lineWidth, lineCap: .round)
         // 還不自動的時候眼皮垂一點，滿了全開
         let open = look.ease < 0.97 ? 0.70 + 0.22 * max(0, look.ease) : 1
         for eye in shape.eyes {
@@ -571,7 +604,7 @@ private enum SlimeDraw {
             g.translateBy(x: eye.x * 100, y: eye.y * CGFloat(shape.ratio * 100))
             if let mood {
                 g.stroke(moodLine(mood, hw: hw, hh: hh, left: eye.x == shape.eyes.first?.x), with: .color(shape.ink),
-                         style: StrokeStyle(lineWidth: CGFloat(s * 0.034), lineCap: .round, lineJoin: .round))
+                         style: StrokeStyle(lineWidth: lineWidth, lineCap: .round, lineJoin: .round))
                 continue
             }
             if asleep || blink {
@@ -589,10 +622,10 @@ private enum SlimeDraw {
                 ball.clip(to: oval(0, hh * 0.5 + drop, hw * 1.5, hh * 1.5))
             }
             ball.fill(oval(0, 0, hw, hh), with: .color(shape.ink))
-            let dot = hw * 0.34 * (drop > 0.01 ? 0.8 : 1)
+            let dot: Double = hw * SlimeTune.glint * (drop > 0.01 ? 0.8 : 1)
             g.fill(oval(-hw * 0.32, -hh * 0.4 + drop * 0.75, dot, dot), with: .color(Color.white.opacity(0.92)))
-            // 熟到一半以後，右下多一顆小亮點
-            let second: Double = min(1, max(0, known * 2 - 1))
+            // 熟到一半以後，右下多一顆小亮點（SlimeTune.secondGlint 關掉了）
+            let second: Double = SlimeTune.secondGlint ? min(1, max(0, known * 2 - 1)) : 0
             if second > 0.01 {
                 g.fill(oval(hw * 0.34, hh * 0.4, hw * 0.21, hw * 0.21), with: .color(Color.white.opacity(0.92 * second)))
             }
@@ -617,12 +650,12 @@ private enum SlimeDraw {
 
     // MARK: 花和配件
 
-    /// 五瓣小花，外面一圈白，落在哪個顏色的身上都看得到
+    /// 五瓣小花，外面一圈白，落在哪個顏色的身上都看得到。現在只有回來那天頭上開的那一朵用；身上的花紋改畫小圓斑
     static func flower(_ gc: GraphicsContext, at p: CGPoint, r: Double, turn: Double) {
         var g = gc
         g.translateBy(x: p.x, y: p.y)
         g.rotate(by: .radians(turn))
-        petals(g, r: r, pad: r * 0.15, color: Color.white.opacity(0.92))
+        petals(g, r: r, pad: r * 0.15, color: Color.white.opacity(0.7))
         petals(g, r: r, pad: 0, color: SlimeInk.petal)
         g.fill(oval(0, 0, r * 0.3, r * 0.3), with: .color(SlimeInk.core))
     }
@@ -777,7 +810,7 @@ private enum SlimeDraw {
             inside.fill(oval(s[0], floor - eggTall * s[1], s[2], s[3], turn: s[4]), with: .color(shape.spot.opacity(0.8)))
         }
         if let light {
-            let glow = Gradient(colors: [light.opacity(0.62), light.opacity(0)])
+            let glow = Gradient(colors: [light.opacity(SlimeTune.lightFade), light.opacity(0)])
             inside.fill(shell, with: .linearGradient(glow, startPoint: pt(50, floor - eggTall), endPoint: pt(50, floor - eggTall * 0.4)))
         }
         let dusk = Gradient(colors: [SlimeInk.shade.opacity(0), SlimeInk.shade.opacity(0.2)])

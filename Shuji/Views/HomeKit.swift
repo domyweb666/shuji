@@ -3,7 +3,7 @@ import SwiftUI
 // 「牠的家」共用元件（介面重新規劃 2026-12-23）。整個 app 只有一個世界：牆、木頭、紙。
 // 用法與舊代號對照在 docs/介面重新規劃-規格.md 第七節；尺寸照 .uiux/介面重新規劃-2026-12-23/gen.py 的畫板。
 // 這裡沒有的先看 Components.swift、DomyKit.swift 有沒有現成的（紙卡 Card、列 RowButton／RowLabel／RowSep、
-// 梅紫主要按鈕 DomyButton、大標題 DomyScreen／DomyHeader），同一個意思只留一種元件。
+// 主色主要按鈕 DomyButton、大標題 DomyScreen／DomyHeader），同一個意思只留一種元件。
 
 /// 牠的家自己的尺寸（Domy 代號沒有的那幾個）
 enum HomeSize {
@@ -49,7 +49,7 @@ extension View {
 
 // MARK: 分頁膠囊
 
-/// 最下面的分頁膠囊：紙色底，選到的那一項梅紫底。可以點，高 44。
+/// 最下面的分頁膠囊：深底（Theme.tabBar），選到的那一項沙色底深字，沒選到的淺字（畫風 1，2026-12-27）。可以點，高 44。
 /// 擺在哪由 RootView 管（底邊離安全區 8）；左右滑照舊，兩邊同步靠 selection
 struct PageTabs: View {
     var names: [String]
@@ -68,8 +68,8 @@ struct PageTabs: View {
             }
         }
         .frame(height: PageTabs.height)
-        // 影子只投在紙色底板上，字與選到的那塊不投影
-        .background { Capsule().fill(Theme.paper).domyShadow(DomyTokens.Elevation.level1) }
+        // 影子只投在深色底板上，字與選到的那塊不投影
+        .background { Capsule().fill(Theme.tabBar).domyShadow(DomyTokens.Elevation.level1) }
         // 膠囊字級封頂在 xLarge，大字的人長按看放大版
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
         .animation(Feel.change, value: selection)
@@ -85,14 +85,14 @@ struct PageTabs: View {
             Haptic.select()
             selection = i
         } label: {
-            // 梅紫那塊看起來 34，上下補到可點 44
+            // 選到的那塊看起來 34，上下補到可點 44
             Text(name)
                 .font(Ty.subheadline.font.weight(.semibold))
                 .lineLimit(1)
-                .foregroundStyle(on ? Theme.onAccent : Theme.strong)
+                .foregroundStyle(on ? Theme.tabOnInk : Theme.tabInk)
                 .padding(.horizontal, Sp.s4)
                 .frame(height: Sz.pickerHeight)
-                .background(on ? Theme.accent : Color.clear, in: Capsule())
+                .background(on ? Theme.tabOn : Color.clear, in: Capsule())
                 .padding(.horizontal, Sp.s1)
                 .frame(height: PageTabs.height)
                 .contentShape(Rectangle())
@@ -180,7 +180,7 @@ struct JellyDrop: View {
 
 // MARK: 木櫃上的東西
 
-/// 長按膠囊鈕的外觀：紙色膠囊寬 280 高 60，左邊一顆地瓜（按著慢慢烤黃）、一句字，進度從左往右填梅紫 soft。
+/// 長按膠囊鈕的外觀：紙色膠囊寬 280 高 60，左邊一顆地瓜（按著慢慢烤黃）、一句字，進度從左往右填沙色（Theme.soft）。
 /// 只有外觀：手勢、計時、震動、讀屏由 HoldButton.swift 包在外面接。progress 是 0…1
 struct HoldPill: View {
     var title: String
@@ -237,8 +237,8 @@ struct DonePill: View {
     }
 }
 
-/// 紙色按鈕：紙底、深梅紫字的膠囊。
-/// - large：高 60、底下有硬邊，放木櫃上（「出去玩」「先不要」「孵下一顆蛋」）。木櫃上的主要動作也用這個，梅紫底壓在木頭上看不清楚
+/// 紙色按鈕：紙底、深色強調字（Theme.strong）的膠囊。
+/// - large：高 60、底下有硬邊，放木櫃上（「出去玩」「先不要」「孵下一顆蛋」）。木櫃上的主要動作也用這個，深色主色底壓在深木頭上看不清楚
 /// - small：高 44、沒有硬邊，放牆上（右上的「跳過」「復原」）
 struct PaperButton: View {
     enum Size { case large, small }

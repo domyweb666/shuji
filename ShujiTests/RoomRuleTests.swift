@@ -177,6 +177,13 @@ final class RoomRuleTests: XCTestCase {
         }
         XCTAssertEqual(RoomRule.doorStickers(unlocked: unlocked), ["potato1", "node100", "node66", "review1", "return1", "node30"])
         XCTAssertEqual(RoomRule.doorStickers(unlocked: unlocked, limit: 2), ["potato1", "node100"])
+        // 架子牆矮櫃的小櫃門：平常露 3 張，iPhone SE 露 2 張
+        XCTAssertEqual(RoomRule.shelfDoorSlots, 3)
+        XCTAssertEqual(RoomRule.shelfDoorSlotsTight, 2)
+        XCTAssertEqual(RoomRule.doorStickers(unlocked: unlocked, limit: RoomRule.shelfDoorSlots),
+                       ["potato1", "node100", "node66"])
+        XCTAssertEqual(RoomRule.doorStickers(unlocked: unlocked, limit: RoomRule.shelfDoorSlotsTight),
+                       ["potato1", "node100"])
         XCTAssertEqual(RoomRule.doorStickers(unlocked: [:]), [])
         // 同一刻拿到的照代號排
         XCTAssertEqual(RoomRule.doorStickers(unlocked: ["b": base, "a": base]), ["a", "b"])

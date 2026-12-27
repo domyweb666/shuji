@@ -61,6 +61,24 @@ enum HomeView: String, CaseIterable {
     }
 }
 
+/// 畫風 1 的過渡處理（2026-12-27）：十扇窗景還是糖果風的舊圖，先用程式把彩度壓下來、蓋一層灰藍。
+/// 換成新畫風的窗景圖之後，把 calm 改成 false 就整個關掉（圖、撿的東西、氣球都回到原色）
+enum HomeTune {
+    static let calm: Bool = true
+    /// 窗景圖、窗外撿的東西、氣球留幾成彩度
+    static let keep: Double = 0.55
+    /// 灰藍那層蓋多濃：白天、夜晚（顏色是 Theme.roomHaze，夜晚那個值本身就暗）
+    static let hazeDay: Double = 0.16
+    static let hazeNight: Double = 0.26
+
+    /// 套在 .saturation 上的值
+    static var saturation: Double { calm ? keep : 1 }
+    static func haze(_ scheme: ColorScheme) -> Double {
+        guard calm else { return 0 }
+        return scheme == .dark ? hazeNight : hazeDay
+    }
+}
+
 /// 在窗外玩的那一隻
 struct HomeGuest: Identifiable {
     var look: SlimeLook
@@ -225,13 +243,19 @@ struct HomeScene: View {
         return ZStack(alignment: .topLeading) {
             Image("View-" + view.rawValue)
                 .resizable()
+                .saturation(HomeTune.saturation)
                 .frame(width: picture.width, height: picture.height)
             ForEach(things) { thing in
                 let side: CGFloat = HomeThing.size * picture.width
                 KeepsakeImage(item: thing.item, side: side)
+                    .saturation(HomeTune.saturation)
                     .brightness(dim)
                     .position(x: CGFloat(thing.spot.x) * picture.width, y: CGFloat(thing.spot.y) * picture.height - side / 2)
             }
+            // 灰藍蓋在窗景和撿的東西上面、牠的下面：出去玩的那一隻不跟著變灰
+            Theme.roomHaze
+                .opacity(HomeTune.haze(scheme))
+                .frame(width: picture.width, height: picture.height)
             ForEach(guests) { guest in
                 HomeGuestView(guest: guest, picture: picture.size, moving: moving)
                     .transition(.identity)
@@ -288,6 +312,7 @@ struct HomeScene: View {
             Image("Trip-balloon")
                 .resizable()
                 .frame(width: at.width, height: at.height)
+                .saturation(HomeTune.saturation)
                 .brightness(dim)
                 .offset(x: at.minX - hole.minX, y: at.minY - hole.minY + bob)
         }

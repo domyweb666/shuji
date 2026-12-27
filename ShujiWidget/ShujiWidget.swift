@@ -4,8 +4,19 @@ import SwiftUI
 import UIKit
 import WidgetKit
 
-/// 小工具跟 app 用同一套 Domy 代號（Shared/DomyTokens.swift），產品色梅紫
-private let brand = DomyTheme.plum
+/// 小工具跟 app 用同一套 Domy 代號（Shared/DomyTokens.swift）。
+/// 產品色深胡桃石墨（畫風 1，2026-12-27）：套件沒有這一組，值照抄 Shuji/App/Theme.swift 的 Theme.brand，改那邊要一起改
+private let brand = DomyTheme(
+    name: "walnut",
+    canvas: Color(domyLight: 0xD6D0C5, domyDark: 0x2E2C28), // domy-ignore: 照抄 Theme.brand
+    accent: Color(domyLight: 0x3A2E26, domyDark: 0xD9C9A8), // domy-ignore: 照抄 Theme.brand
+    onAccent: Color(domyLight: 0xF3ECDF, domyDark: 0x22201D), // domy-ignore: 照抄 Theme.brand
+    strong: Color(domyLight: 0x2E2520, domyDark: 0xE6DABF), // domy-ignore: 照抄 Theme.brand
+    soft: Color(domyLight: 0xD9C9A8, domyDark: 0x5C5243), // domy-ignore: 照抄 Theme.brand
+    tint: Color(domyLight: 0xE4DCCB, domyDark: 0x34312C), // domy-ignore: 照抄 Theme.brand
+    bright: Color(domyLight: 0xD9C9A8, domyDark: 0xD9C9A8), // domy-ignore: 照抄 Theme.brand
+    onBright: Color(domyLight: 0x22201D, domyDark: 0x22201D) // domy-ignore: 照抄 Theme.brand
+)
 private typealias Ty = DomyTokens.TypeScale
 private typealias Sp = DomyTokens.Space
 

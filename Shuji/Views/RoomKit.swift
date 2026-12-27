@@ -4,7 +4,7 @@ import Observation
 // 「房間三面牆」共用元件（2026-12-25，docs/房間三面牆-規格.md 第六節；實際簽名在同一份文件第十節）。
 // 這個檔：尺寸代號 RoomSize、版面 RoomLayout、牆與地板 RoomWall／RoomFloor、開關 RoomState、環境值 \.sillAsking、
 // 便條 RoomNote、「新」NewBadge、木櫃上的細框按鈕 GhostButton。
-// 窗台上的在 RoomSillKit.swift，架子牆的在 RoomShelfKit.swift，月曆牆的在 RoomCalendarKit.swift。
+// 窗台上的（還有架子牆矮櫃用的抽屜面板、貼紙小櫃門）在 RoomSillKit.swift，架子牆的在 RoomShelfKit.swift，月曆牆的在 RoomCalendarKit.swift。
 // 都只有外觀：手勢與讀屏名字由用的人加（有 action 的那幾個自帶按鈕與一個預設名字，外面再加一次會蓋掉）。
 // 形狀、尺寸照 .uiux/房間三面牆-2026-12-25/gen.py；顏色在 Theme.swift「房間三面牆」那一段。
 
@@ -17,28 +17,31 @@ enum RoomSize {
     static let baseboard: CGFloat = 6
     /// 地板比木櫃暗多少
     static let floorDim: Double = 0.14
-    /// 木櫃高：8＋成長條 22＋12＋長按排 60＋12＋抽屜 52＋12＋櫃門 65
-    /// （2026-12-27 多一行成長條，木櫃比原本的 213 高 30，窗跟著矮 30）
-    static let cabinet: CGFloat = 243
+    /// 木櫃高：8＋成長條 22＋12＋長按排 60＋12（長按排到地板線）
+    /// （2026-12-27 排法 A：抽屜面板與櫃門搬到架子牆，木櫃從 243 縮成一條，窗跟著高 129）
+    static let cabinet: CGFloat = 114
+    /// 牠開口問的那張紙卡最少多高（從地板線往上算）。原本跟木櫃一樣高，木櫃縮了它不跟著縮，卡上的東西才放得下
+    static let askPaper: CGFloat = 243
     /// 木櫃上、長按排上面那一行成長條多高
     static let growRow: CGFloat = 22
     /// 牠站的線到木櫃頂（跟 TodayStage.strip 同一個值）
     static let strip: CGFloat = 36
-    /// 抽屜面板、櫃門多高
+    /// 架子牆地板上那個矮櫃：抽屜面板與貼紙小櫃門多高、抽屜面板多寬
     static let drawer: CGFloat = 52
-    static let doors: CGFloat = 65
-    /// 窗最高多少，多的留給窗上的牆
-    static let windowTallest: CGFloat = 460
+    static let lowDrawer: CGFloat = 68
+    /// 窗最高多少，多的留給窗上的牆。現在的 iPhone 都不到（最高的 440×956 是 590），更高的畫面（iPad）才封頂
+    static let windowTallest: CGFloat = 600
     /// 牆矮於這個高度（牆頂到地板線），軟木板改一列
     static let corkTwoRows: CGFloat = 620
 
     // 便條
     static let noteLeft: CGFloat = 32
     static let noteDrop: CGFloat = 22
-    /// 窗矮於這個高度（iPhone SE）：便條貼到窗框頂，窗把手換到右邊窗框上，位子讓給牠
+    /// 窗矮於這個高度：便條貼到窗框頂，窗把手換到右邊窗框上，位子讓給牠。
+    /// 2026-12-27 木櫃縮成一條之後 iPhone SE 的窗高 377，不算矮窗了；留給更矮的畫面（分割畫面、橫放）
     static let shortWindow: CGFloat = 320
     static let noteDropShort: CGFloat = 6
-    /// 矮窗（多米 2026-12-27：SE 上牠太小）：牠頭上沒東西的時候，可以往上躲進便條下緣後面這麼多。
+    /// 矮窗：牠頭上沒東西的時候，可以往上躲進便條下緣後面這麼多。
     /// 便條畫在牠前面，字不會被蓋到。改回 0 就是原本的大小
     static let noteTuck: CGFloat = 28
     /// 矮窗的墊布跟著牠縮：牠的位子這麼寬時墊布是原尺寸，再窄就照比例縮，最小縮到幾成
@@ -77,9 +80,10 @@ enum RoomSize {
     /// 抽屜把手、櫃門把手
     static let drawerPull = CGSize(width: 56, height: 14)
     static let doorPull = CGSize(width: 8, height: 26)
-    /// 木櫃上的框線粗細、櫃門上的貼紙多大、櫃門左右留多少
+    /// 木櫃上的框線粗細、貼紙原本多大、小櫃門上的貼紙多大、櫃門左右留多少
     static let cabinetLine: CGFloat = 2
     static let sticker: CGFloat = 44
+    static let stickerSmall: CGFloat = 36
     static let doorPad: CGFloat = 6
 
     // 架子牆
@@ -153,7 +157,7 @@ struct RoomLayout: Equatable {
     var floorY: CGFloat { size.height - floorHeight }
     /// 木櫃上緣；木櫃下緣就是地板線
     var cabinetTop: CGFloat { floorY - RoomSize.cabinet }
-    /// 牠站的線（窗台面）。畫板 451，SE 300
+    /// 牠站的線（窗台面）。畫板 580，SE 429
     var sky: CGFloat { cabinetTop - RoomSize.strip }
     /// 牆頂：軟木板頂、掛曆的釘子
     var wallTop: CGFloat { top + Sp.s4 }
@@ -164,7 +168,7 @@ struct RoomLayout: Equatable {
 
     /// 窗框底（照 HomeWindow.of 的算法：塞到窗台後面一點）
     var windowBottom: CGFloat { sky - HomeScene.sillRise + Sp.s1 }
-    /// 窗框頂：安全區下 20；窗高超過 460 的時候往下讓，多的留給窗上的牆
+    /// 窗框頂：安全區下 20；窗高超過 600 的時候往下讓，多的留給窗上的牆
     var windowTop: CGFloat { max(top + Sp.s5, windowBottom - RoomSize.windowTallest) }
     var windowHeight: CGFloat { max(0, windowBottom - windowTop) }
     /// HomeScene、HomeWindow.of 要的 sky：把 HomeScene 放在 y = windowTop 的時候，牠站的線離那一塊的頂多高
@@ -180,22 +184,10 @@ struct RoomLayout: Equatable {
                width: max(0, contentWidth - Sz.screenMargin * 2), height: RoomSize.growRow)
     }
 
-    /// 長按排：成長條下 12，高 60，左右 20
+    /// 長按排：成長條下 12，高 60，左右 20；它的下緣再 12 就是地板線
     var holdRow: CGRect {
         let above: CGRect = growRow
         return CGRect(x: above.minX, y: above.maxY + Sp.s3, width: above.width, height: Theme.mainButton)
-    }
-
-    /// 抽屜面板：長按排下 12，高 52
-    var drawer: CGRect {
-        let row: CGRect = holdRow
-        return CGRect(x: row.minX, y: row.maxY + Sp.s3, width: row.width, height: RoomSize.drawer)
-    }
-
-    /// 兩扇櫃門：抽屜下 12，高 65，下緣就是地板線
-    var doors: CGRect {
-        let above: CGRect = drawer
-        return CGRect(x: above.minX, y: above.maxY + Sp.s3, width: above.width, height: RoomSize.doors)
     }
 
     /// 窗框上的便條：寬是畫面寬的一半（168…220），左上角在窗頂往下 22、左 32
@@ -208,7 +200,7 @@ struct RoomLayout: Equatable {
     /// 便條離窗框頂多遠
     var noteDrop: CGFloat { short ? RoomSize.noteDropShort : RoomSize.noteDrop }
 
-    /// 窗很矮（iPhone SE）
+    /// 窗很矮（比 iPhone SE 還矮的畫面）
     var short: Bool { windowHeight < RoomSize.shortWindow }
 }
 

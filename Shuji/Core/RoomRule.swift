@@ -73,8 +73,11 @@ enum RoomRule {
     /// 軟木板幾格（兩列）；牆矮只放一列時是 corkRow
     static let corkSlots: Int = 6
     static let corkRow: Int = 3
-    /// 櫃門上最多幾張貼紙
+    /// 櫃門上最多幾張貼紙（原本窗台木櫃的兩扇門；`doorStickers` 沒給 limit 時用這個）
     static let doorSlots: Int = 6
+    /// 架子牆矮櫃那扇小櫃門露幾張；放不下（iPhone SE）露幾張
+    static let shelfDoorSlots: Int = 3
+    static let shelfDoorSlotsTight: Int = 2
 
     /// 窗台上擺不擺這三樣（2026-12-27 多米：窗台不要擺太多東西，只留牠和墊布）。
     /// 要擺回來把這裡改成 true 就好，圖和畫法都還在（HomeScene、SillProps、HomeWindow.bell 都看這三個）。

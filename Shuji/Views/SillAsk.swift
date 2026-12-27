@@ -217,12 +217,12 @@ struct SillAskLayer: View {
             .transition(.opacity)
     }
 
-    /// 紙卡：從木櫃頂蓋到地板線；內容比較高就往上長
+    /// 紙卡：底邊貼地板線，至少 RoomSize.askPaper 高（木櫃縮成一條之後比木櫃高，會蓋到窗台）；內容比較高就往上長
     private func card(_ scene: SillAskScene, room: RoomLayout) -> some View {
         let side: CGFloat = SillAskSize.cardSide
         let width: CGFloat = max(0, room.contentWidth - side * 2)
         let most: CGFloat = room.floorY - (room.windowTop + Sp.s2)
-        return SillAskPaper(least: RoomSize.cabinet, most: most) {
+        return SillAskPaper(least: RoomSize.askPaper, most: most) {
             cardBody(scene)
         }
         .frame(width: width)

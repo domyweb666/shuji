@@ -1,4 +1,6 @@
 # 拍捏捏史萊姆十隻的透明底身體（不含眼睛），輸出 PNG 與眼睛位置。只讀對方專案，不改任何檔。
+# 2026-12-27 起不畫腮紅（原本這裡有呼叫 drawBlush）。拍出來是鮮豔的原色，要再過 tools/slime/calm.py 降彩；
+# 用這支重拍的圖沒有腮紅，calm.py 的 BLUSH_AT 要清空，不然會多扣一次。
 import sys, os, json, threading, functools, http.server, socketserver, base64, io
 sys.stdout.reconfigure(encoding='utf-8')
 import numpy as np
@@ -20,7 +22,7 @@ JS = r"""
     const v=viewV();ctx.setTransform(DPR*CAM.z,0,0,DPR*CAM.z,DPR*(v.x-CAM.z*CAM.x),DPR*(v.y-CAM.z*CAM.y));
     if(!jelReady())return null;
     jelRender(P,ctx.getTransform(),col);ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.drawImage(JEL.c,0,0);ctx.restore();
-    const inBody=()=>{drawBubbles(P);drawFx(P);drawBlush(P)};if(SKIN.used)skinLayer(inBody);else inBody();
+    const inBody=()=>{drawBubbles(P);drawFx(P)};if(SKIN.used)skinLayer(inBody);else inBody();
     return cv.toDataURL('image/png')};
   if(!EYE.pose)eyePose(1/60);
   const v=viewV(),S=(x,y)=>[DPR*((x-CAM.x)*CAM.z+v.x),DPR*((y-CAM.y)*CAM.z+v.y)];

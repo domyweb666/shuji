@@ -1,40 +1,10 @@
 import SwiftUI
-import UIKit
 
-// 成就貼紙的配色、動畫、字，和一張貼紙怎麼擺（拿到／剪影／進度環／問號）。
-// 貼紙的畫法照豆鍵的成就（E:\豆鍵\.uiux\成就原型-2026-12-09）。
-// 2026-12-23 介面重新規劃：原本的深梅紫漸層卡拿掉，成就卡、成就頁、詳情、拿到那一條都跟 App 其他頁同一套
+// 成就徽章的動畫、字，和一枚徽章怎麼擺（拿到／剪影／進度環／問號）。
+// 2026-12-23 介面重新規劃：成就卡、成就頁、詳情、拿到那一條都跟 App 其他頁同一套
 // （牆 Theme.wall、紙 Theme.paper、字 Theme.ink／sub、重點用梅紫 Theme.strong／accent），顏色直接用 Theme。
-// AchievementPalette 只剩貼紙插畫自己的顏色。
-
-/// 貼紙插畫用的顏色（StickerArt 用；淺深色同一組）。介面的顏色不放這裡，用 Theme
-enum AchievementPalette {
-    /// 金色（插畫）
-    static let gold = fixed(0xF3C969) // domy-ignore: 成就配色，色碼只寫在這裡
-
-    /// die-cut 白邊
-    static let paper = fixed(0xFFFCF5) // domy-ignore: 成就配色，色碼只寫在這裡
-    /// 粗黑線（偏紫的深褐，跟梅紫地瓜搭）
-    static let ink = fixed(0x3A1D2B) // domy-ignore: 成就配色，色碼只寫在這裡
-    static let blush = fixed(0xF29AB0) // domy-ignore: 成就配色，色碼只寫在這裡
-    static let leaf = fixed(0x6DBE4B) // domy-ignore: 成就配色，色碼只寫在這裡
-    static let leafDark = fixed(0x3E8E2F) // domy-ignore: 成就配色，色碼只寫在這裡
-    static let wood = fixed(0xF1D3A2) // domy-ignore: 成就配色，色碼只寫在這裡
-    static let woodDark = fixed(0xC9935A) // domy-ignore: 成就配色，色碼只寫在這裡
-    static let goldDeep = fixed(0xE0A93B) // domy-ignore: 成就配色，色碼只寫在這裡
-    static let red = fixed(0xE5534B) // domy-ignore: 成就配色，色碼只寫在這裡
-    static let pink = fixed(0xF4A6BE) // domy-ignore: 成就配色，色碼只寫在這裡
-    static let orange = fixed(0xF29B38) // domy-ignore: 成就配色，色碼只寫在這裡
-    static let teal = fixed(0x4FA3A5) // domy-ignore: 成就配色，色碼只寫在這裡
-    static let soil = fixed(0xB88A63) // domy-ignore: 成就配色，色碼只寫在這裡
-    static let basket = fixed(0xD69A57) // domy-ignore: 成就配色，色碼只寫在這裡
-    static let basketDark = fixed(0x9C6532) // domy-ignore: 成就配色，色碼只寫在這裡
-    static let basketInside = fixed(0x5A3420) // domy-ignore: 成就配色，色碼只寫在這裡
-
-    private static func fixed(_ hex: UInt32) -> Color {
-        Color(uiColor: UIColor(domyHex: hex))
-    }
-}
+// 2026-12-27 貼紙改素徽章：圖全部在 StickerArt.swift 用程式畫，舊的貼紙插畫色（AchievementPalette）拿掉了。
+// 型別名與畫面上的字沿用「貼紙」。
 
 /// 成就的動畫。換場用 Feel；Feel 沒有的照豆鍵 AchievementMotion 的秒數定在這裡
 enum AchievementMotion {
@@ -114,7 +84,7 @@ enum AchievementText {
     }
 }
 
-/// 一張貼紙。拿到的是原圖；沒拿到的是同一張圖壓成淡色剪影（白邊的輪廓還在，紙上、凹色上、牆上都看得出形狀），
+/// 一枚徽章。拿到的是原圖；沒拿到的是同一枚壓成淡色剪影（只剩外形，紙上、凹色上、牆上都看得出形狀），
 /// 累積型疊一圈進度環，秘密的疊一個問號。圖不給語音朗讀，名稱和狀態由外面那一層唸
 struct StickerView: View {
     let item: VeggieAchievement

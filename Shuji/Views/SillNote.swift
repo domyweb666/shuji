@@ -2,7 +2,8 @@ import SwiftUI
 
 // 窗台那面牆自己的零件（docs/房間三面牆-規格.md 第二節「窗台」，A 包）。外觀元件在 RoomKit／RoomSillKit，這裡接上資料與點擊：
 // 便條（窗框上那張 SillNoteButton、點開的大卡 SillNoteSheet、第二行寫什麼 SillNoteWords）、
-// 蠟燭與地瓜罐 SillProps、窗戶那顆按鈕 SillWindowDoor、木櫃下半（抽屜與櫃門貼紙）SillCabinetBase。
+// 蠟燭與地瓜罐 SillProps、窗戶那顆按鈕 SillWindowDoor。
+// （木櫃下半的抽屜與櫃門貼紙 2026-12-27 搬到架子牆：ShelfWallParts.swift 的 ShelfLowCabinet）
 // TodayView、TodayStage、TodayEmpty 共用。
 
 /// 窗台自己的尺寸（RoomSize 沒有的那幾個）
@@ -324,30 +325,5 @@ struct SillWindowDoor: View {
     private var hint: String {
         if aiming { return "不出去玩了，留在窗台" }
         return ready ? "窗戶會打開，再把牠往下拉、放手" : ""
-    }
-}
-
-// MARK: 木櫃下半
-
-/// 木櫃上長按排下面的兩樣：抽屜面板（開抽屜）、兩扇櫃門（門上貼著拿到的成就貼紙，點了看全部）。
-/// 放在最上面對齊（ZStack 的 .top）的那一塊裡；top 是那一塊的頂在這一頁的哪裡
-struct SillCabinetBase: View {
-    var room: RoomLayout
-    var top: CGFloat
-    @Environment(Store.self) private var store
-
-    var body: some View {
-        let ids: [String] = RoomRule.doorStickers(unlocked: store.achievements.unlocked)
-        VStack(spacing: Sp.s3) {
-            CabinetDrawer { openDrawer() }
-            StickerDoors(ids: ids) { store.route = [.achievements] }
-        }
-        .frame(width: max(0, room.drawer.width))
-        .padding(.top, max(0, room.drawer.minY - top))
-    }
-
-    private func openDrawer() {
-        Haptic.select()
-        RoomState.shared.drawerOpen = true
     }
 }

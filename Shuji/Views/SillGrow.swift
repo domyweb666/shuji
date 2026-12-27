@@ -44,7 +44,7 @@ struct SillGrowLine: View {
             let p: CGFloat = CGFloat(min(1, max(0, status.part)))
             // 有一點點就至少是一個圓點
             Capsule()
-                .fill(Theme.cream)
+                .fill(Theme.tabOn)
                 .frame(width: p > 0 ? max(SillGrowLine.thick, geo.size.width * p) : 0)
         }
     }

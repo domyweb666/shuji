@@ -36,6 +36,48 @@ enum ShelfWallSize {
     static let wallFloor: CGFloat = 80 // domy-ignore: 插畫尺寸
 }
 
+// MARK: 矮櫃
+
+/// 架子牆地板上的矮櫃（2026-12-27 排法 A：窗台的木櫃縮成一條，抽屜與貼紙搬到這裡）。
+/// 一塊木頭（跟木櫃、地板同一張圖），左邊抽屜面板（開抽屜，就是設定）、右邊一扇貼紙小櫃門（看全部成就）。
+/// 高 60（兩片各 52，上下各 4），底貼地板線。寬 212；位子不夠（iPhone SE）貼紙從 3 張改成 2 張，寬 176。
+/// 兩顆按鈕都高 52，讀屏名字「抽屜」「成就貼紙」（CabinetDrawer、StickerDoor 自帶）
+struct ShelfLowCabinet: View {
+    @Environment(Store.self) private var store
+
+    var body: some View {
+        let unlocked: [String: Date] = store.achievements.unlocked
+        ViewThatFits(in: .horizontal) {
+            cabinet(slots: RoomRule.shelfDoorSlots, unlocked: unlocked)
+            cabinet(slots: RoomRule.shelfDoorSlotsTight, unlocked: unlocked)
+        }
+    }
+
+    private func cabinet(slots: Int, unlocked: [String: Date]) -> some View {
+        let ids: [String] = RoomRule.doorStickers(unlocked: unlocked, limit: slots)
+        let shape = UnevenRoundedRectangle(topLeadingRadius: Rd.sm, topTrailingRadius: Rd.sm, style: .continuous)
+        return HStack(spacing: Sp.s2) {
+            CabinetDrawer { openDrawer() }
+                .frame(width: RoomSize.lowDrawer)
+            StickerDoor(ids: ids, slots: slots) { store.route = [.achievements] }
+        }
+        .padding(Sp.s1)
+        .background {
+            Image("Home-Front")
+                .resizable()
+                .scaledToFill()
+                .accessibilityHidden(true)
+        }
+        .clipShape(shape)
+        .fixedSize()
+    }
+
+    private func openDrawer() {
+        Haptic.select()
+        RoomState.shared.drawerOpen = true
+    }
+}
+
 /// 木架上的一樣東西
 enum ShelfWallItem: Identifiable {
     /// 在養的（不含窗台那隻）；蛋也是這個
