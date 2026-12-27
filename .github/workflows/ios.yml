@@ -40,7 +40,7 @@ jobs:
 
   build-and-test:
     runs-on: macos-26-intel
-    timeout-minutes: 100
+    timeout-minutes: 130
     steps:
       - uses: actions/checkout@v4
 
