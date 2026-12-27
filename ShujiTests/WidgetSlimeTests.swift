@@ -28,7 +28,7 @@ final class WidgetSlimeTests: XCTestCase {
         let egg: WidgetSnapshot = WidgetSnapshot.make(state: s.state, today: s.today)
         XCTAssertEqual(egg.slimeKind, SlimeKind.diedou.rawValue)
         XCTAssertEqual(egg.slimeEgg, true, "一天都還沒做是蛋")
-        XCTAssertEqual(egg.slimeName, "蝶豆", "沒取名字是角色名")
+        XCTAssertEqual(egg.slimeName, "青金石", "沒取名字是角色名")
         XCTAssertEqual(egg.title, "讀一頁書")
         XCTAssertEqual(egg.status, .none)
 
@@ -109,7 +109,7 @@ final class WidgetSlimeTests: XCTestCase {
         XCTAssertTrue(fed.asleep, "今天做了閉眼")
         XCTAssertEqual(fed.spoken, "阿圓吃飽了，做了 15 天")
 
-        let egg = try XCTUnwrap(GlanceCopy.widgetSlime(name: "芋圓", title: "讀一頁書", nodes: 0, status: .none, egg: true))
+        let egg = try XCTUnwrap(GlanceCopy.widgetSlime(name: "紫水晶", title: "讀一頁書", nodes: 0, status: .none, egg: true))
         XCTAssertEqual(egg.top, "還沒孵出來")
         XCTAssertEqual(egg.bottom, "讀一頁書")
         XCTAssertFalse(egg.asleep)

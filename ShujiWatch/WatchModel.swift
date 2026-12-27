@@ -98,9 +98,9 @@ final class WatchModel {
         let kind: String = args[i + 1]
         let done: Bool = kind == "done"
         let pets: [WatchPet] = [
-            WatchPet(id: "a", line: "如果起床喝完第一杯水，我就打開檔案寫一句。", name: "芋圓", kind: "taro",
+            WatchPet(id: "a", line: "如果起床喝完第一杯水，我就打開檔案寫一句。", name: "紫水晶", kind: "taro",
                      egg: false, status: done ? .done : .open),
-            WatchPet(id: "b", line: "如果刷完牙，我就翻開書讀一頁。", name: "蜜蜜", kind: "honey",
+            WatchPet(id: "b", line: "如果刷完牙，我就翻開書讀一頁。", name: "琥珀", kind: "honey",
                      egg: true, status: .open),
         ]
         return WatchState(full: kind != "locked", day: WatchSync.dayString(), pets: pets, acked: [])

@@ -60,14 +60,14 @@ final class SlimeFunTests: XCTestCase {
         s.plant(floor: "讀一頁書", trigger: "上床前")
         let id: String = try XCTUnwrap(s.state.habit?.id)
         XCTAssertNil(birth(s.state, id)?.name)
-        XCTAssertEqual(s.state.slimeProfile(id, today: s.today)?.name, "蝶豆", "沒取就是角色名")
-        XCTAssertEqual(s.state.slimeProfile(id, today: s.today)?.kindName, "蝶豆")
+        XCTAssertEqual(s.state.slimeProfile(id, today: s.today)?.name, "青金石", "沒取就是角色名")
+        XCTAssertEqual(s.state.slimeProfile(id, today: s.today)?.kindName, "青金石")
 
         s.renameSlime(id, to: "  小芋頭 \n")
         XCTAssertEqual(birth(s.state, id)?.name, "小芋頭", "去頭尾空白")
         XCTAssertEqual(birth(s.state, id)?.asked, true, "取了就算問過")
         XCTAssertEqual(s.state.slimeProfile(id, today: s.today)?.name, "小芋頭")
-        XCTAssertEqual(s.state.slimeProfile(id, today: s.today)?.kindName, "蝶豆", "角色名不變")
+        XCTAssertEqual(s.state.slimeProfile(id, today: s.today)?.kindName, "青金石", "角色名不變")
         XCTAssertEqual(s.state.slimeProfile(id, today: s.today)?.look.kind, .diedou)
 
         s.renameSlime(id, to: "一二三四五六七八九十")
@@ -75,7 +75,7 @@ final class SlimeFunTests: XCTestCase {
 
         s.renameSlime(id, to: "   ")
         XCTAssertNil(birth(s.state, id)?.name, "空的就清掉")
-        XCTAssertEqual(s.state.slimeProfile(id, today: s.today)?.name, "蝶豆", "回到角色名")
+        XCTAssertEqual(s.state.slimeProfile(id, today: s.today)?.name, "青金石", "回到角色名")
 
         s.renameSlime("沒有這個", to: "阿土")
         XCTAssertEqual(s.state.slimes.count, 1, "對不到的不動")
@@ -87,8 +87,8 @@ final class SlimeFunTests: XCTestCase {
         XCTAssertNil(SlimeRule.cleanName(" \n "))
         XCTAssertEqual(SlimeRule.cleanName("123456789"), "12345678")
         XCTAssertEqual(SlimeRule.maxNameLength, 8)
-        XCTAssertEqual(SlimeRule.displayName(nil, kind: .taro), "芋圓")
-        XCTAssertEqual(SlimeRule.displayName("", kind: .taro), "芋圓")
+        XCTAssertEqual(SlimeRule.displayName(nil, kind: .taro), "紫水晶")
+        XCTAssertEqual(SlimeRule.displayName("", kind: .taro), "紫水晶")
         XCTAssertEqual(SlimeRule.displayName("阿土", kind: .taro), "阿土")
     }
 
@@ -118,7 +118,7 @@ final class SlimeFunTests: XCTestCase {
         obj["slimes"] = [["habit": id, "kind": "diedou"]] as [[String: Any]]
         let old: AppState = try decode(obj)
         XCTAssertEqual(old.slimes, [SlimeBirth(habit: id, kind: .diedou)], "那一筆沒有被丟掉")
-        XCTAssertEqual(old.slimeProfile(id, today: T)?.name, "蝶豆")
+        XCTAssertEqual(old.slimeProfile(id, today: T)?.name, "青金石")
 
         obj["slimes"] = [["habit": id, "kind": "diedou", "name": "阿豆", "asked": true]] as [[String: Any]]
         let named: AppState = try decode(obj)
@@ -218,8 +218,8 @@ final class SlimeFunTests: XCTestCase {
         XCTAssertEqual(s.slimeProfile("a", today: T)?.moves, [])
         s.records = done("a", run(15, endingAt: T))
         XCTAssertEqual(s.slimeProfile("a", today: T)?.moves, [.bubble, .flat, .roll])
-        XCTAssertEqual(s.slimeProfile("a", today: T)?.name, "芋圓", "還沒派到也有角色名")
-        XCTAssertEqual(s.slimeProfile("a", today: T)?.kindName, "芋圓")
+        XCTAssertEqual(s.slimeProfile("a", today: T)?.name, "紫水晶", "還沒派到也有角色名")
+        XCTAssertEqual(s.slimeProfile("a", today: T)?.kindName, "紫水晶")
     }
 
     // MARK: 情境

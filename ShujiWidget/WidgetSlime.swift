@@ -112,7 +112,7 @@ struct WidgetSlimeView: View {
                 .accessibilityHidden(true)
         } else {
             figure
-                // 湯圓在白底、仙草在深色底都要看得到邊（照 SlimeArt.swift 的 SlimeHalo，寬 96 時的大小）
+                // 大理石在白底、黑曜石在深色底都要看得到邊（照 SlimeArt.swift 的 SlimeHalo，寬 96 時的大小）
                 .shadow(color: dark ? Color.white.opacity(0.32) : shade.opacity(0.26),
                         radius: dark ? 1.5 : 2.3, x: 0, y: dark ? 0 : 1) // domy-ignore: 插畫的影子
                 .accessibilityHidden(true)

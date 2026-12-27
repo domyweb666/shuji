@@ -79,7 +79,7 @@ struct SlimeShape {
     let shell: Color
     let spot: Color
     let lite: Color
-    /// 六個花紋（現在畫成小圓斑）放哪，避開眼睛、珍珠
+    /// 六個花紋（現在畫成小圓斑）放哪，避開眼睛、花崗岩的黑點
     let flowers: [CGPoint]
 
     private static func p(_ x: Double, _ y: Double) -> CGPoint { CGPoint(x: x, y: y) }
@@ -215,7 +215,7 @@ struct SlimeView: View {
         return CGPoint(x: width / 2 + (unit.x - 0.5) * width * s, y: floor + (unit.y * height - floor) * s)
     }
 
-    /// 讀屏念的：「芋圓，少年」
+    /// 讀屏念的：「紫水晶，少年」
     static func label(_ look: SlimeLook) -> String { "\(look.kind.name)，\(look.stage.label)" }
 
     /// 沒看著、減少動態、省電模式、進背景都不動
@@ -403,7 +403,7 @@ private struct SlimeFigure: View, Equatable {
     }
 }
 
-/// 湯圓在白卡上、仙草在深色底上都要看得到邊：淺色墊淡淡的影子，深色透一圈微光
+/// 大理石在白卡上、黑曜石在深色底上都要看得到邊：淺色墊淡淡的影子，深色透一圈微光
 private struct SlimeHalo: ViewModifier {
     var width: CGFloat
     var dark: Bool
@@ -488,7 +488,7 @@ private enum SlimeDraw {
         let turns: [Double] = [0.2, -0.3, 0.1, 0.4, -0.2, 0.5]
         // 小圓斑大小錯開一點，才不像印上去的
         let sizes: [Double] = [1, 0.82, 0.92, 0.76, 0.96, 0.8]
-        // 比身體亮一階；湯圓本來就是白的，改用比身體暗一階的灰
+        // 比身體亮一階；大理石本來就是白的，改用比身體暗一階的灰
         let markColor: Color = look.kind == .tangyuan ? shape.spot.opacity(0.5) : shape.lite.opacity(SlimeTune.markFade)
         for i in 0..<min(flowerCount(look), shape.flowers.count) {
             let p = shape.flowers[i]

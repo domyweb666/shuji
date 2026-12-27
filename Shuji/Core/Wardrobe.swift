@@ -31,7 +31,7 @@ struct OutfitItem: Identifiable, Equatable {
     var slot: OutfitSlot
     /// 圖名（Assets）。圖是 80×80 個單位的畫布，原點在正中間
     var image: String
-    /// 深色身體（仙草）換這一張：鏡框、鬍子改成淺色。沒有另一張的是 nil
+    /// 深色身體（黑曜石）換這一張：鏡框、鬍子改成淺色。沒有另一張的是 nil
     var lightImage: String? = nil
     /// 這一件實際畫在畫布的哪裡（單位，原點在畫布正中間）：左、上、右、下。換裝頁的小格子照這個裁
     var box: [Double]
@@ -79,7 +79,7 @@ enum Wardrobe {
         return item.image
     }
 
-    /// 身體是深色的那幾隻（深色鏡框、鬍子在牠臉上看不見）。現在只有仙草
+    /// 身體是深色的那幾隻（深色鏡框、鬍子在牠臉上看不見）。現在只有黑曜石
     static func lightInk(_ kind: SlimeKind) -> Bool { kind == .xiancao }
 }
 

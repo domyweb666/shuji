@@ -368,7 +368,7 @@ struct ShelfResidentCell: View {
     private var canAsk: Bool { resident.due && !resident.waiting }
     private var status: String { resident.waiting ? "等著重新養" : resident.stay }
 
-    /// 「仙草，早睡，住了 5 個月」
+    /// 「黑曜石，早睡，住了 5 個月」
     private var spoken: String { "\(resident.slime.name)，\(resident.slime.title)，\(status)" }
 
     var body: some View {

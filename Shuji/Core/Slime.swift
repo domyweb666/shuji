@@ -10,16 +10,16 @@ enum SlimeKind: String, Codable, CaseIterable {
 
     var name: String {
         switch self {
-        case .honey: return "蜜蜜"
-        case .mint: return "薄荷"
-        case .taro: return "芋圓"
-        case .peach: return "桃桃"
-        case .xiancao: return "仙草"
-        case .diedou: return "蝶豆"
-        case .qishui: return "汽水"
-        case .buding: return "布丁"
-        case .tangyuan: return "湯圓"
-        case .zhennai: return "珍奶"
+        case .honey: return "琥珀"
+        case .mint: return "翠玉"
+        case .taro: return "紫水晶"
+        case .peach: return "紅玉髓"
+        case .xiancao: return "黑曜石"
+        case .diedou: return "青金石"
+        case .qishui: return "月光石"
+        case .buding: return "砂岩"
+        case .tangyuan: return "大理石"
+        case .zhennai: return "花崗岩"
         }
     }
 }
@@ -185,9 +185,9 @@ struct SlimeProfile: Identifiable, Equatable {
     var days: Int? = nil
     /// 重新種回來的那隻：小籤「二次發芽」（SlimeFarm.swift）
     var second: Bool = false
-    /// 畫面上叫牠什麼：取過就是取的名字，沒取就是角色名（芋圓）
+    /// 畫面上叫牠什麼：取過就是取的名字，沒取就是角色名（紫水晶）
     var name: String
-    /// 角色名，給「芋圓・讀一頁書」那行用
+    /// 角色名，給「紫水晶・讀一頁書」那行用
     var kindName: String
     /// 已經會的動作，照學會的先後
     var moves: [SlimeMove]

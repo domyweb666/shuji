@@ -4,10 +4,10 @@ import Foundation
 // 全部是純函式，today 由外面傳進來；選哪一句用習慣編號加日期算，沒有亂數，同一天打開幾次都一樣。
 //
 // 十隻的個性（plain 情境各有自己的幾句）：
-//   蜜蜜 honey：黏人        薄荷 mint：坐不住       芋圓 taro：愛發呆
-//   桃桃 peach：愛乾淨      仙草 xiancao：話很少    蝶豆 diedou：愛問
-//   汽水 qishui：急性子     布丁 buding：貪吃       湯圓 tangyuan：膽小
-//   珍奶 zhennai：愛漂亮
+//   琥珀 honey：黏人        玉 mint：坐不住       紫水晶 taro：愛發呆
+//   紅玉髓 peach：愛乾淨      黑曜石 xiancao：話很少    青金石 diedou：愛問
+//   月光石 qishui：急性子     砂岩 buding：貪吃       大理石 tangyuan：膽小
+//   花崗岩 zhennai：愛漂亮
 //
 // 寫法：牠是一隻小東西，講吃的、睡的、今天的事。一句最多 14 個字（SlimeLines.maxLength）。
 // 不講道理、不鼓勵、不誇獎使用者；不講沒做的日子、不講餓；不用插值。
@@ -238,7 +238,7 @@ enum SlimeLines {
                 "這個窗台我最圓。",
                 "我今天特別亮。",
                 "剛剛那一口很漂亮。",
-                "我比石頭亮多了。",
+                "我比昨天亮一點。",
                 "我打嗝也很好聽。",
                 "看我，這個角度。",
             ]

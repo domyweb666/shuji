@@ -23,7 +23,7 @@ final class WatchSyncTests: XCTestCase {
     }
 
     private func pet(_ id: String, _ status: WatchPet.Status) -> WatchPet {
-        WatchPet(id: id, line: "如果刷完牙，我就翻開書。", name: "芋圓", kind: "taro", egg: false, status: status)
+        WatchPet(id: id, line: "如果刷完牙，我就翻開書。", name: "紫水晶", kind: "taro", egg: false, status: status)
     }
 
     private func state(full: Bool = true, day: String = "2026-11-26", _ pets: [WatchPet], acked: [String] = []) -> WatchState {

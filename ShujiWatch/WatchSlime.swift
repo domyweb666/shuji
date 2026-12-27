@@ -3,7 +3,7 @@ import SwiftUI
 // 手錶上的牠：簡化畫法，一團身體色塊加兩顆眼睛；蛋是一顆有斑點的蛋。
 // 手機上的牠是圖（Shuji/Views/SlimeArt.swift），手錶先不帶圖，只照種類上色。
 // ⚠️ 顏色抄自 SlimeArt.swift 的 SlimeShape（shell、lite、spot、ink），2026-12-27 改成沉穩低彩度那一組。那邊加了新的一隻或改了色，這裡要跟著改；
-// 不認得的種類先用蜜蜜的顏色。
+// 不認得的種類先用琥珀的顏色。
 
 struct WatchSlimeLook {
     let body: Color
@@ -52,7 +52,7 @@ struct WatchSlimeView: View {
             let round = Gradient(stops: [.init(color: look.lite, location: 0), .init(color: look.body, location: 0.6)])
             ctx.fill(shape, with: .radialGradient(round, center: CGPoint(x: w * 0.38, y: h * 0.3),
                                                   startRadius: 0, endRadius: w * 0.75))
-            // 仙草是深色的，手錶底是黑的，描一圈淡邊才看得到輪廓
+            // 黑曜石是深色的，手錶底是黑的，描一圈淡邊才看得到輪廓
             ctx.stroke(shape, with: .color(Color.white.opacity(0.35)), lineWidth: 1)
             if egg {
                 var inside: GraphicsContext = ctx

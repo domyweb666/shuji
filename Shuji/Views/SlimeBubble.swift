@@ -86,7 +86,7 @@ private extension SlimeMove {
     }
 }
 
-/// 「第 15 天／芋圓學會打滾了／捏牠的時候，牠會滾給你看。」疊在今天頁上，三秒自己收，點了也收
+/// 「第 15 天／紫水晶學會打滾了／捏牠的時候，牠會滾給你看。」疊在今天頁上，三秒自己收，點了也收
 struct SlimeLearnCard: View {
     var name: String
     var move: SlimeMove
@@ -128,7 +128,7 @@ private extension SlimeTrait {
     }
 }
 
-/// 身上長出東西那張卡：「第 7 天／芋圓染上月光色了／因為是睡前做的。」跟學會的卡同一個樣子、一樣高
+/// 身上長出東西那張卡：「第 7 天／紫水晶染上月光色了／因為是睡前做的。」跟學會的卡同一個樣子、一樣高
 struct SlimeSproutCard: View {
     var name: String
     var trait: SlimeTrait

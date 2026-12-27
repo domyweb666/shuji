@@ -459,7 +459,7 @@ final class SlimeTests: XCTestCase {
         XCTAssertEqual(s.state.slimeProfile(id, today: s.today)?.title, "跑步")
         s.shelveHabit()
         s.plant(floor: "讀完一個小節", trigger: "上床前")
-        XCTAssertEqual(s.state.slimes.last?.kind, .honey, "蝶豆用過了")
+        XCTAssertEqual(s.state.slimes.last?.kind, .honey, "青金石用過了")
         s.plant(floor: "讀一頁書", trigger: "上床前")
         XCTAssertEqual(s.state.slimes.last?.kind, .diedou, "同一句種回來，沿用原來那隻")
         XCTAssertEqual(s.state.slimes.count, 3)

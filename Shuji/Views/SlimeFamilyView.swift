@@ -84,7 +84,7 @@ private struct SlimeFamilyLink: View {
     }
 }
 
-/// 一隻一張卡：「第 2 代・芋圓」（取過名字就寫名字）、習慣名、基因小籤。正在養的用產品色描邊
+/// 一隻一張卡：「第 2 代・紫水晶」（取過名字就寫名字）、習慣名、基因小籤。正在養的用產品色描邊
 private struct SlimeFamilyCard: View {
     var slime: SlimeProfile
     @Environment(\.dynamicTypeSize) private var typeSize

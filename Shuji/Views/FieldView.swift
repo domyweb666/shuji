@@ -473,7 +473,7 @@ struct MonthGrid: View {
     private static let bold: CGFloat = Sz.hairline * 2
     private static let dash: [CGFloat] = [4, 3] // domy-ignore: 虛線一段多長、空多少
     /// 果凍外面那一圈邊：牠自己的墨色淡一半。每一隻都加：
-    /// 白殼那隻（湯圓）在淺色紙上、深殼那隻（仙草）在深色紙上，都要靠這一圈才看得出形狀
+    /// 白殼那隻（大理石）在淺色紙上、深殼那隻（黑曜石）在深色紙上，都要靠這一圈才看得出形狀
     private static let edgeFade: Double = 0.5
 
     /// 一格多高（不含上下的留白）、星期那一列多高（nil 是照字高）

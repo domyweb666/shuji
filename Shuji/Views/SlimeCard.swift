@@ -122,7 +122,7 @@ struct SlimeCardSheet: View {
         }
     }
 
-    /// 名字下面那行：取過名字是「芋圓・讀一頁書」；沒取過名字就是角色名，上面已經寫了，這行只寫習慣名
+    /// 名字下面那行：取過名字是「紫水晶・讀一頁書」；沒取過名字就是角色名，上面已經寫了，這行只寫習慣名
     static func subtitle(_ p: SlimeProfile) -> String {
         p.name == p.kindName ? p.title : "\(p.kindName)・\(p.title)"
     }

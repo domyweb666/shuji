@@ -181,7 +181,7 @@ final class ScreenshotTests: XCTestCase {
     }
 
     /// 紀錄・月曆（兩個習慣，大標下才寫習慣名）。2026-12-22 三頁重排：紀錄是第 2 頁，標題列右上是獎盃和齒輪。
-    /// 2026-12-23：大標下面第一行是預估哪時候養成；月曆一張紙卡，做過的日子墊一滴果凍（芋圓的淡紫）、
+    /// 2026-12-23：大標下面第一行是預估哪時候養成；月曆一張紙卡，做過的日子墊一滴果凍（紫水晶的淡紫）、
     /// 跳過（12、22）是虛線圈、今天 28 是梅紫圈；下面一張紙卡三個數字（做了、跳過、漏掉）
     func testFieldCalendar() throws {
         let s = try makeStore(ShotData.state(second: true), page: 2)
@@ -207,14 +207,14 @@ final class ScreenshotTests: XCTestCase {
         }
     }
 
-    /// 月曆的果凍用牠的殼色。兩隻最難看清楚的：湯圓（白殼，淺色紙上要靠那一圈邊）、仙草（深殼，深色紙上要靠那一圈邊）。
+    /// 月曆的果凍用牠的殼色。兩隻最難看清楚的：大理石（白殼，淺色紙上要靠那一圈邊）、黑曜石（深殼，深色紙上要靠那一圈邊）。
     /// 壓在果凍上的日期用牠的墨色，淺深模式都要讀得到
     func testFieldCalendarShells() throws {
         let kinds: [(name: String, kind: SlimeKind)] = [(name: "White", kind: .tangyuan), (name: "DarkShell", kind: .xiancao)]
         for item in kinds {
             for dark in [false, true] {
                 var st: AppState = ShotData.state(doneToday: true)
-                // 平常是照習慣的字派的（每天寫作是芋圓），這裡直接指定
+                // 平常是照習慣的字派的（每天寫作是紫水晶），這裡直接指定
                 st.slimes = [SlimeBirth(habit: ShotData.writeID, kind: item.kind)]
                 let s = try makeStore(st, page: 2)
                 XCTAssertEqual(s.state.slimeProfile(ShotData.writeID, today: s.today)?.look.kind, item.kind)
@@ -255,7 +255,7 @@ final class ScreenshotTests: XCTestCase {
     }
 
     /// 大家（原本叫農場）當成第 0 頁：大標「大家」、副標「在養 1 隻・畢業 4 隻」、右上角齒輪，最下面是分頁膠囊。
-    /// 兩層木架：在養的一隻（芋圓，坐正中間）；畢業的四隻戴草帽，一層坐三隻，第四隻往下加一層。
+    /// 兩層木架：在養的一隻（紫水晶，坐正中間）；畢業的四隻戴草帽，一層坐三隻，第四隻往下加一層。
     /// 架子下面一排回來的小花、一張紙卡（之後想養的）
     func testPageFarm() throws {
         let s = try makeStore(ShotData.slimeFarm(), page: 0)
@@ -267,7 +267,7 @@ final class ScreenshotTests: XCTestCase {
         try shoot("Page-Farm-Dark", store: s, dark: true) { RootView() }
     }
 
-    /// 大家頁、木架坐滿：在養的兩隻（芋圓和一顆蛋，一層兩隻）、畢業的四隻（三隻加一隻，兩層）。
+    /// 大家頁、木架坐滿：在養的兩隻（紫水晶和一顆蛋，一層兩隻）、畢業的四隻（三隻加一隻，兩層）。
     /// 下面的紙卡、收起來的在第二張（捲到底）
     func testPageFarmAll() throws {
         for dark in [false, true] {
@@ -474,7 +474,7 @@ final class ScreenshotTests: XCTestCase {
     }
 
     /// 今天頁點牠彈出來的那張卡（原本拍苗圃，2026-12-22 第二批改成卡；截圖名字不改）。整張紙底：
-    /// 牠、芋圓、「每天寫作・第 32 天」、繼承的小籤、兩條進度「長大」「變自動」、牠會的、看牠的家譜
+    /// 牠、紫水晶、「每天寫作・第 32 天」、繼承的小籤、兩條進度「長大」「變自動」、牠會的、看牠的家譜
     func testSlimeNursery() throws {
         let s = try makeStore(ShotData.slimeFamily())
         let slime: SlimeProfile = try XCTUnwrap(s.state.slimeProfile(ShotData.writeID, today: s.today))
@@ -523,7 +523,7 @@ final class ScreenshotTests: XCTestCase {
         try shoot("Slime-Family-One", store: s) { NavigationStack { RouteView(route: .slimeFamily) } }
     }
 
-    /// 畢業那頁（TodayView.swift 的 DugView）：牆上大標「蝶豆長大了」和留下的基因，牠戴草帽坐在窗台上；
+    /// 畢業那頁（TodayView.swift 的 DugView）：牆上大標「青金石長大了」和留下的基因，牠戴草帽坐在窗台上；
     /// 木櫃上一張紙卡三個數字（做了 91 天／回來 5 次／養了 96 天）、一句話、按鈕「孵下一顆蛋」
     func testSlimeDug() throws {
         for dark in [false, true] {
@@ -644,7 +644,7 @@ final class ScreenshotTests: XCTestCase {
 
     // MARK: 名字與「牠會的」（2026-12-22 不無聊五樣）
 
-    /// 每天寫作那隻芋圓只做過 count 天（連續到昨天），順便取名字。做 15 天是會三個動作
+    /// 每天寫作那隻紫水晶只做過 count 天（連續到昨天），順便取名字。做 15 天是會三個動作
     private func funStore(fed count: Int, name: String?) throws -> Store {
         var st: AppState = ShotData.slimeFamily()
         let first: DayKey = ShotData.today.adding(-count)
@@ -654,8 +654,8 @@ final class ScreenshotTests: XCTestCase {
         return s
     }
 
-    /// 取名字（第一次）：今天做了第一次、剛孵出來。整張紙底，小的牠、「牠孵出來了，是一隻芋圓」、輸入框提示字「芋圓」、
-    /// 主按鈕「就叫芋圓」、次按鈕「先叫芋圓就好」
+    /// 取名字（第一次）：今天做了第一次、剛孵出來。整張紙底，小的牠、「牠孵出來了，是一隻紫水晶」、輸入框提示字「紫水晶」、
+    /// 主按鈕「就叫紫水晶」、次按鈕「先叫紫水晶就好」
     func testFunName() throws {
         var st: AppState = ShotData.slimeFamily()
         st.records.removeAll { $0.habit == ShotData.writeID }
@@ -687,14 +687,14 @@ final class ScreenshotTests: XCTestCase {
         }
     }
 
-    /// 點牠的卡：最上面「阿圓」和右邊一支筆（改名字）、下面「芋圓・每天寫作・第 32 天」；
+    /// 點牠的卡：最上面「阿圓」和右邊一支筆（改名字）、下面「紫水晶・每天寫作・第 32 天」；
     /// 兩條進度下面一排「牠會的」：吐泡泡、變扁、打滾，最後一籤凹色帶鎖「再 10 天　學會彈高」；
     /// 「長大」那條右邊寫下一個里程碑還差幾天（第 15 天當天做了是「今天學會打滾了」），下面列接下來三個里程碑
     func testFunCard() throws {
         let s: Store = try funStore(fed: 15, name: "阿圓")
         let slime: SlimeProfile = try XCTUnwrap(s.state.slimeProfile(ShotData.writeID, today: s.today))
         XCTAssertEqual(slime.name, "阿圓")
-        XCTAssertEqual(slime.kindName, "芋圓")
+        XCTAssertEqual(slime.kindName, "紫水晶")
         XCTAssertEqual(slime.moves, [.bubble, .flat, .roll])
         XCTAssertEqual(SlimeRule.nextMove(nodes: slime.nodes)?.left, 10)
         try shoot("Fun-Card", store: s, settle: 3) {
@@ -712,7 +712,7 @@ final class ScreenshotTests: XCTestCase {
         }
     }
 
-    /// 七個動作都會了（做超過 40 天）：一排七籤，沒有帶鎖的那一籤。沒取名字：最上面「芋圓」，下面只寫習慣名和第幾天
+    /// 七個動作都會了（做超過 40 天）：一排七籤，沒有帶鎖的那一籤。沒取名字：最上面「紫水晶」，下面只寫習慣名和第幾天
     func testFunCardAllMoves() throws {
         let s: Store = try makeStore(ShotData.slimeNow())
         let slime: SlimeProfile = try XCTUnwrap(s.state.slimeProfile(ShotData.writeID, today: s.today))
@@ -727,7 +727,7 @@ final class ScreenshotTests: XCTestCase {
 
     // MARK: 不無聊五樣：今天頁（泡泡、你不在的時候、學會動作）
 
-    /// 芋圓做過 count 天（連續到昨天），今天也做了。這次打開要自動問的卡先用掉，才不會蓋住今天頁
+    /// 紫水晶做過 count 天（連續到昨天），今天也做了。這次打開要自動問的卡先用掉，才不會蓋住今天頁
     private func funFedToday(before count: Int) throws -> Store {
         let s: Store = try funStore(fed: count, name: nil)
         s.state.records.append(DayRecord(id: "rec-shot-fun-today", habit: ShotData.writeID, kind: .done,
@@ -768,7 +768,7 @@ final class ScreenshotTests: XCTestCase {
     /// 頭上一片葉子
     func testFunTraceLeaf() throws { try shootTrace("Fun-Trace-Leaf", .leaf) }
 
-    /// 做到第 15 天學會打滾：牠滾到一半，上面一張卡「第 15 天／芋圓學會打滾了」加一句怎麼看牠做，
+    /// 做到第 15 天學會打滾：牠滾到一半，上面一張卡「第 15 天／紫水晶學會打滾了」加一句怎麼看牠做，
     /// 木櫃上那條成長條是滿的，旁邊寫「今天學會打滾了」。卡平常三秒自己收，截圖固定開著
     func testFunLearn() throws {
         let s: Store = try funFedToday(before: 14)
@@ -1444,7 +1444,7 @@ extension ShotData {
         return s
     }
 
-    /// 三代：早睡（仙草，畢業）→ 讀一頁書（蝶豆，畢業）→ 每天寫作（芋圓，31 節、少年）
+    /// 三代：早睡（黑曜石，畢業）→ 讀一頁書（青金石，畢業）→ 每天寫作（紫水晶，31 節、少年）
     static func slimeFamily() -> AppState {
         var s = AppState()
         // 假紀錄的時區跟這台模擬器一樣，漏掉的那天才算得出「回來」
@@ -1497,8 +1497,8 @@ extension ShotData {
     }
 
     /// 大家頁畢業的四隻，在養的還是每天寫作（docs/史萊姆-農場-規格.md；月之丘、森林這些地現在不畫，資料還在）：
-    /// 早睡（仙草，月之丘，挖出來 5 個月、沒問過：可以問）、讀一頁書（蝶豆，森林，排在之後想養的：等著重新種）、
-    /// 多喝水（汽水，池塘，挖出來 40 天、5 天前問過）、散步（薄荷，草原，挖出來 12 天）
+    /// 早睡（黑曜石，月之丘，挖出來 5 個月、沒問過：可以問）、讀一頁書（青金石，森林，排在之後想養的：等著重新種）、
+    /// 多喝水（月光石，池塘，挖出來 40 天、5 天前問過）、散步（玉，草原，挖出來 12 天）
     static func slimeFarm() -> AppState {
         var s = slimeFamily()
         let zone = TimeZone.current.identifier
@@ -1611,10 +1611,10 @@ extension ShotData {
 //   Postcards-All(-Dark)         全部的明信片
 //   Slime-Sheet                  十隻乘五階段總表
 // 紀錄
-//   Field-Calendar(-Dark)        月曆（芋圓，兩個習慣）
+//   Field-Calendar(-Dark)        月曆（紫水晶，兩個習慣）
 //   Field-Calendar-Done(-Dark)、Field-Calendar-Skip(-Dark)   月曆上今天做了、今天跳過
-//   Field-Calendar-White(-Dark)  白殼那隻（湯圓）的月曆
-//   Field-Calendar-DarkShell(-Dark)   深殼那隻（仙草）的月曆
+//   Field-Calendar-White(-Dark)  白殼那隻（大理石）的月曆
+//   Field-Calendar-DarkShell(-Dark)   深殼那隻（黑曜石）的月曆
 //   Field-Analysis(-Dark)        分析
 // 週報與自動問的卡
 //   Week-Potatoes(-Dark)         週報七顆地瓜：沒做、回來、做了、跳過

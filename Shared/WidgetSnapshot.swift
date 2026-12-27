@@ -94,9 +94,9 @@ struct WidgetSnapshot: Codable, Equatable {
     /// 預覽、還沒拿到資料時用
     static let sample = WidgetSnapshot(trigger: "起床喝完第一杯水", floor: "打開檔案寫一句", nodes: 12,
                                        status: .none, day: DayKey.today().string, updated: Date(), full: true,
-                                       slimeKind: "taro", slimeEgg: false, slimeName: "芋圓", title: "寫一句",
+                                       slimeKind: "taro", slimeEgg: false, slimeName: "紫水晶", title: "寫一句",
                                        habit: "sample",
                                        pets: [Pet(id: "sample", title: "寫一句", trigger: "起床喝完第一杯水",
                                                   floor: "打開檔案寫一句", nodes: 12, status: .none,
-                                                  slimeKind: "taro", slimeEgg: false, slimeName: "芋圓")])
+                                                  slimeKind: "taro", slimeEgg: false, slimeName: "紫水晶")])
 }

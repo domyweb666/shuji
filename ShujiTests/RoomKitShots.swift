@@ -195,7 +195,7 @@ private struct RoomKitSheetB: View {
         let seat: CGFloat = FarmSize.seat(slot: RoomRule.seatGraduate, tallest: FarmSize.graduateTallest, crowned: false)
         return RoomShelf(seat: seat) {
             ShelfSeat(look: look, slot: RoomRule.seatGraduate, tallest: FarmSize.graduateTallest, asleep: false, crowned: false) {
-                Text("薄荷 · 做了 6 天")
+                Text("翠玉 · 做了 6 天")
                     .domyType(Ty.footnote)
                     .foregroundStyle(Theme.sub)
                     .lineLimit(1)

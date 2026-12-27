@@ -23,7 +23,7 @@ import UIKit
 /// 拍法與資料用 RoomShotKit.swift 的 RoomShot、ScreenshotTests.swift 的 ShotData。
 @MainActor
 final class RoomSillShots: XCTestCase {
-    /// 芋圓養了 count 天（照 ScreenshotTests 的 funStore：三代那一份資料，只留最近幾天）。doneToday 再補今天那一筆
+    /// 紫水晶養了 count 天（照 ScreenshotTests 的 funStore：三代那一份資料，只留最近幾天）。doneToday 再補今天那一筆
     private func fedStore(days count: Int, doneToday: Bool) throws -> Store {
         var st: AppState = ShotData.slimeFamily()
         let first: DayKey = ShotData.today.adding(-count)

@@ -345,7 +345,7 @@ private struct PaywallPicture: View {
     /// 進來的那一項：底換梅紫淡底
     var picked: Bool
 
-    /// 換裝那張畫的牠：芋圓成體（紫色那隻，跟其他畫面的主角同一隻），戴貝雷帽和墨鏡（Wardrobe 的 id）。
+    /// 換裝那張畫的牠：紫水晶成體（紫色那隻，跟其他畫面的主角同一隻），戴貝雷帽和墨鏡（Wardrobe 的 id）。
     /// 2026-12-27：毛線帽、圓眼鏡改成玩得到的，這裡換成完整版才有的兩件（WearRule.fullOnly）
     private static let model = SlimeLook(
         kind: .taro, stage: .adult, ease: 1, traits: [],
