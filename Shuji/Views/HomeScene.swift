@@ -17,10 +17,10 @@ enum HomeView: String, CaseIterable {
         case .haibian: return "窗外是海邊"
         case .yinxing: return "窗外是銀杏路"
         case .dingceng: return "窗外是頂樓曬衣場"
-        case .yundao: return "窗外是雲上的島"
+        case .yundao: return "窗外是雲海"
         case .xueye: return "窗外是雪地小屋"
         case .jingyu: return "窗外有一隻鯨魚"
-        case .baobing: return "窗外是剉冰山"
+        case .baobing: return "窗外是雪山"
         }
     }
 
@@ -33,10 +33,10 @@ enum HomeView: String, CaseIterable {
         case .haibian: return "夏天的海"
         case .yinxing: return "銀杏路"
         case .dingceng: return "頂樓曬衣場"
-        case .yundao: return "雲上的島"
+        case .yundao: return "雲海"
         case .xueye: return "雪地小屋"
         case .jingyu: return "鯨魚經過"
-        case .baobing: return "剉冰山"
+        case .baobing: return "雪山"
         }
     }
 
@@ -61,18 +61,21 @@ enum HomeView: String, CaseIterable {
     }
 }
 
-/// 畫風 1 的過渡處理（2026-12-27）：十扇窗景還是糖果風的舊圖，先用程式把彩度壓下來、蓋一層灰藍。
-/// 換成新畫風的窗景圖之後，把 calm 改成 false 就整個關掉（圖、撿的東西、氣球都回到原色）
+/// 畫風 1（2026-12-27）：十扇窗景已經換成低彩度的寫實繪景，圖本身不再壓彩度、不蓋灰藍（calm 關著）。
+/// 窗外撿的東西和氣球還是糖果色的舊圖，照舊壓彩度（thingSaturation），才不會在新窗景上跳出來。
+/// calm 改回 true 就是舊的過渡處理：窗景圖也壓彩度、再蓋一層灰藍
 enum HomeTune {
-    static let calm: Bool = true
-    /// 窗景圖、窗外撿的東西、氣球留幾成彩度
+    static let calm: Bool = false
+    /// 壓彩度的時候留幾成
     static let keep: Double = 0.55
     /// 灰藍那層蓋多濃：白天、夜晚（顏色是 Theme.roomHaze，夜晚那個值本身就暗）
     static let hazeDay: Double = 0.16
     static let hazeNight: Double = 0.26
 
-    /// 套在 .saturation 上的值
+    /// 窗景圖套在 .saturation 上的值
     static var saturation: Double { calm ? keep : 1 }
+    /// 窗外撿的東西、氣球套在 .saturation 上的值
+    static var thingSaturation: Double { keep }
     static func haze(_ scheme: ColorScheme) -> Double {
         guard calm else { return 0 }
         return scheme == .dark ? hazeNight : hazeDay
@@ -248,7 +251,7 @@ struct HomeScene: View {
             ForEach(things) { thing in
                 let side: CGFloat = HomeThing.size * picture.width
                 KeepsakeImage(item: thing.item, side: side)
-                    .saturation(HomeTune.saturation)
+                    .saturation(HomeTune.thingSaturation)
                     .brightness(dim)
                     .position(x: CGFloat(thing.spot.x) * picture.width, y: CGFloat(thing.spot.y) * picture.height - side / 2)
             }
@@ -312,7 +315,7 @@ struct HomeScene: View {
             Image("Trip-balloon")
                 .resizable()
                 .frame(width: at.width, height: at.height)
-                .saturation(HomeTune.saturation)
+                .saturation(HomeTune.thingSaturation)
                 .brightness(dim)
                 .offset(x: at.minX - hole.minX, y: at.minY - hole.minY + bob)
         }

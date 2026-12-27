@@ -37,26 +37,26 @@ struct HomeSpot: Identifiable, Equatable {
     private static let daotian: [HomeSpot] = [
         make(.daotian, "palm", "檳榔樹上", 0.11, 0.335, 0.14, -6.0, .open, 0.1,
              "葉子很會晃，我抱著不放。", "上面有一顆檳榔，沒吃。"),
-        make(.daotian, "peak", "山頂", 0.71, 0.235, 0.13, 0.0, .happy, 0.13,
+        make(.daotian, "peak", "山頂", 0.675, 0.24, 0.13, 0.0, .happy, 0.13,
              "我喊了一聲，山也喊了一聲。", "這次換山先喊。"),
-        make(.daotian, "roof", "紅屋頂", 0.745, 0.478, 0.13, 5.0, .shut, 0.1,
+        make(.daotian, "roof", "紅屋頂", 0.745, 0.505, 0.13, 5.0, .shut, 0.1,
              "瓦片熱熱的，剛好睡覺。", "屋子裡在煮飯，好香。"),
         make(.daotian, "rail", "鐵道上", 0.36, 0.605, 0.14, 0.0, .open, 0.13,
              "等了好久，沒有火車。", "火車來了！我有讓路。"),
-        make(.daotian, "egret", "白鷺旁邊", 0.79, 0.85, 0.17, -4.0, .happy, 0.12,
+        make(.daotian, "egret", "白鷺旁邊", 0.69, 0.85, 0.17, -4.0, .happy, 0.12,
              "牠單腳站。我沒有腳。", "牠看了我一眼，繼續站。"),
     ]
 
     private static let yinghua: [HomeSpot] = [
         make(.yinghua, "branch", "櫻花枝上", 0.63, 0.2, 0.14, 7.0, .happy, 0.12,
              "滿頭都是花瓣，先不拍掉。", "有一朵剛好開在我旁邊。"),
-        make(.yinghua, "snow", "雪山頂", 0.49, 0.318, 0.13, 0.0, .squeeze, 0.1,
+        make(.yinghua, "snow", "雪山頂", 0.468, 0.325, 0.13, 0.0, .squeeze, 0.1,
              "好冰，屁股好冰。", "這次有墊一片葉子。"),
-        make(.yinghua, "bridge", "紅橋上", 0.5, 0.508, 0.15, 0.0, .open, 0.13,
+        make(.yinghua, "bridge", "紅橋上", 0.5, 0.54, 0.15, 0.0, .open, 0.13,
              "橋上可以看到兩邊的水。", "有魚從橋下過去，我揮手了。"),
         make(.yinghua, "petal", "花瓣船上", 0.37, 0.778, 0.16, -5.0, .shut, 0.13,
              "漂著漂著就睡著了。", "今天換一片大的坐。"),
-        make(.yinghua, "grass", "草地上", 0.87, 0.75, 0.17, 4.0, .happy, 0.12,
+        make(.yinghua, "grass", "草地上", 0.9, 0.72, 0.17, 4.0, .happy, 0.12,
              "滾下去，再走上來。", "今天滾了四次。"),
     ]
 
@@ -95,7 +95,7 @@ struct HomeSpot: Identifiable, Equatable {
              "葉子一直掉到我臉上。", "接到三片，都送樹了。"),
         make(.yinxing, "leaves", "葉子堆", 0.13, 0.835, 0.17, 0.0, .happy, 0.12,
              "跳進去，找不到自己。", "裡面還有一隻瓢蟲。"),
-        make(.yinxing, "bench", "長椅上", 0.89, 0.79, 0.16, 0.0, .shut, 0.12,
+        make(.yinxing, "bench", "長椅上", 0.91, 0.81, 0.16, 0.0, .shut, 0.12,
              "旁邊的人在看書，我看他。", "今天整張椅子都是我的。"),
     ]
 
@@ -115,9 +115,9 @@ struct HomeSpot: Identifiable, Equatable {
     private static let yundao: [HomeSpot] = [
         make(.yundao, "mill", "風車上", 0.315, 0.25, 0.13, 5.0, .squeeze, 0.11,
              "轉三圈，天在下面。", "這次轉五圈，沒有吐。"),
-        make(.yundao, "balloon", "熱氣球裡", 0.665, 0.25, 0.12, -3.0, .happy, 0.11,
+        make(.yundao, "balloon", "熱氣球裡", 0.665, 0.24, 0.12, -3.0, .happy, 0.11,
              "底下的雲看起來像飯。", "飛得很慢，剛好。"),
-        make(.yundao, "islet", "小樹島", 0.115, 0.525, 0.13, 0.0, .open, 0.12,
+        make(.yundao, "islet", "小樹島", 0.14, 0.58, 0.13, 0.0, .open, 0.12,
              "這座島站我一個就滿了。", "樹長高了一點點。"),
         make(.yundao, "moon", "圓月島", 0.8, 0.567, 0.15, 0.0, .shut, 0.13,
              "離月亮很近，也不能吃。", "樹下很涼，睡了一下。"),
@@ -128,18 +128,18 @@ struct HomeSpot: Identifiable, Equatable {
     private static let xueye: [HomeSpot] = [
         make(.xueye, "chimney", "煙囪上", 0.51, 0.337, 0.12, 0.0, .happy, 0.1,
              "屁股熱熱的，不想下來。", "今天的煙是湯的味道。"),
-        make(.xueye, "mount", "雪山頂", 0.33, 0.272, 0.13, -5.0, .squeeze, 0.12,
+        make(.xueye, "mount", "雪山頂", 0.335, 0.28, 0.13, -5.0, .squeeze, 0.12,
              "風好大，臉都歪了。", "在上面放了一顆小石頭。"),
-        make(.xueye, "pine", "松樹頂", 0.79, 0.575, 0.14, 6.0, .open, 0.12,
+        make(.xueye, "pine", "松樹頂", 0.8, 0.415, 0.14, 6.0, .open, 0.12,
              "雪掉下去，樹就彈起來。", "抖一抖，下了一場小雪。"),
-        make(.xueye, "door", "小屋門口", 0.5, 0.635, 0.15, 0.0, .open, 0.13,
+        make(.xueye, "door", "小屋門口", 0.5, 0.615, 0.15, 0.0, .open, 0.13,
              "聞到湯的味道，在門口站了一下。", "門開了一點點，有光。"),
-        make(.xueye, "snowman", "雪人旁邊", 0.29, 0.88, 0.17, 0.0, .happy, 0.13,
+        make(.xueye, "snowman", "雪人旁邊", 0.27, 0.88, 0.17, 0.0, .happy, 0.13,
              "牠不講話，我也不講話。", "牠今天比較瘦。"),
     ]
 
     private static let jingyu: [HomeSpot] = [
-        make(.jingyu, "whale", "鯨魚背上", 0.23, 0.197, 0.15, -6.0, .happy, 0.19,
+        make(.jingyu, "whale", "鯨魚背上", 0.23, 0.22, 0.15, -6.0, .happy, 0.19,
              "牠不知道我在上面。", "今天牠唱歌，背會震。"),
         make(.jingyu, "fish", "魚群裡", 0.4, 0.52, 0.14, 8.0, .open, 0.14,
              "排隊排到一半，牠們轉彎了。", "我現在是第六隻。"),
@@ -147,21 +147,21 @@ struct HomeSpot: Identifiable, Equatable {
              "不能摸。我摸了。", "跟牠學漂，學不會。"),
         make(.jingyu, "coral", "珊瑚裡", 0.13, 0.79, 0.17, -12.0, .shut, 0.12,
              "裡面有人在睡午覺。", "卡住一下下，已經好了。"),
-        make(.jingyu, "star", "海星旁邊", 0.66, 0.89, 0.17, 0.0, .shut, 0.12,
+        make(.jingyu, "star", "海星旁邊", 0.7, 0.9, 0.17, 0.0, .shut, 0.12,
              "牠一整天沒動，我也沒動。", "牠今天換了位置，差一點點。"),
     ]
 
     private static let baobing: [HomeSpot] = [
-        make(.baobing, "cherry", "櫻桃頂", 0.47, 0.145, 0.14, 7.0, .open, 0.12,
-             "上面很滑，我抓著梗。", "今天有蜜蜂來問路。"),
-        make(.baobing, "flag", "冰旗上", 0.155, 0.375, 0.13, -9.0, .happy, 0.1,
+        make(.baobing, "cherry", "山尖上", 0.473, 0.18, 0.14, 7.0, .open, 0.12,
+             "山尖好尖，只站得下我。", "今天有雲從腳下過去。"),
+        make(.baobing, "flag", "冰旗上", 0.105, 0.37, 0.13, -9.0, .happy, 0.1,
              "有人以為我在賣冰。", "風一吹，我跟著轉了三圈。"),
-        make(.baobing, "pudding", "布丁上", 0.865, 0.575, 0.16, 0.0, .shut, 0.12,
-             "躺下去就陷進去了。", "我把洞補好了，看不出來。"),
-        make(.baobing, "taro", "芋圓堆", 0.34, 0.61, 0.14, 5.0, .open, 0.1,
-             "這幾顆都不理我。", "找到一顆跟我一樣紫的。"),
-        make(.baobing, "pearl", "珍珠旁邊", 0.7, 0.88, 0.17, -4.0, .happy, 0.12,
-             "牠們滾，我也滾。", "數到第九顆就睡著了。"),
+        make(.baobing, "pudding", "大石頭上", 0.81, 0.605, 0.16, 0.0, .shut, 0.12,
+             "石頭上有雪，坐下去涼涼的。", "我把雪拍平了，比較好坐。"),
+        make(.baobing, "taro", "石頭堆", 0.32, 0.628, 0.14, 5.0, .open, 0.1,
+             "這幾顆都不理我。", "找到一顆跟我一樣圓的。"),
+        make(.baobing, "pearl", "雪地上", 0.7, 0.88, 0.17, -4.0, .happy, 0.12,
+             "踩一步，留一個圓圓的印子。", "昨天的印子不見了，再踩一次。"),
     ]
 
     static let all: [HomeSpot] = daotian + yinghua + shancheng + haibian + yinxing
