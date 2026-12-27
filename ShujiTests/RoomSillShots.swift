@@ -14,7 +14,10 @@ import UIKit
 ///   Room-Sill-Dug     畢業頁：木櫃上紙卡與「孵下一顆蛋」，下面露地板
 ///   Room-Sill-SE      iPhone SE（375×667）
 ///   Room-Sill-XXL     大字（xxLarge）
-/// 2026-12-27 起窗台不擺蠟燭、風鈴（RoomRule.sillCandle／sillChime 都關著），上面寫到蠟燭的地方圖裡不會有。
+///   Room-Sill-Grow    成長條自己一張：蛋、差幾天、今天剛到、等畢業那幾種字，放在木櫃的木頭上（另有 -SE）
+///   （今天剛好做到里程碑、條是滿的那一刻：ScreenshotTests 的 Fun-Learn）
+/// 2026-12-27 起窗台不擺蠟燭、風鈴、地瓜罐（RoomRule.sillCandle／sillChime／sillJar 都關著），上面寫到的地方圖裡不會有；
+/// 木櫃上、長按鈕的上面多一行成長條（SillGrow.swift），每一張都看得到（放手中、瞄準中除外）。
 /// 拍法與資料用 RoomShotKit.swift 的 RoomShot、ScreenshotTests.swift 的 ShotData。
 @MainActor
 final class RoomSillShots: XCTestCase {
@@ -110,6 +113,44 @@ final class RoomSillShots: XCTestCase {
     func testSillSEDone() throws {
         try RoomShot.pair("Room-Sill-SE-Done", size: RoomShot.se, make: { try self.fedStore(days: 12, doneToday: true) }) { _ in
             RootView()
+        }
+    }
+
+    /// 成長條的每一種字排成一張，底是木櫃的木頭。row 的寬照窗台上那一排（最寬 318）
+    private func growSheet() -> some View {
+        let list: [GrowStatus] = [
+            GrowRule.status(nodes: 0, hat: 0, fedToday: false),
+            GrowRule.status(nodes: 1, hat: 0, fedToday: true),
+            GrowRule.status(nodes: 3, hat: 0, fedToday: true),
+            GrowRule.status(nodes: 5, hat: 0, fedToday: false),
+            GrowRule.status(nodes: 14, hat: 0, fedToday: true),
+            GrowRule.status(nodes: 21, hat: 0, fedToday: true),
+            GrowRule.status(nodes: 39, hat: 0, fedToday: false),
+            GrowRule.status(nodes: 45, hat: 2, fedToday: false),
+            GrowRule.status(nodes: 60, hat: 5, fedToday: true),
+            GrowRule.status(nodes: 70, hat: 8, fedToday: true),
+        ]
+        return ZStack {
+            Image("Home-Front").resizable().ignoresSafeArea()
+            VStack(spacing: Sp.s3) {
+                ForEach(Array(list.enumerated()), id: \.offset) { _, status in
+                    SillGrowLine(status: status)
+                        .frame(maxWidth: 318)
+                }
+            }
+            .padding(.horizontal, Sz.screenMargin)
+        }
+    }
+
+    func testSillGrow() throws {
+        try RoomShot.pair("Room-Sill-Grow", make: { try RoomShot.store(ShotData.state()) }) { _ in
+            self.growSheet()
+        }
+    }
+
+    func testSillGrowSE() throws {
+        try RoomShot.pair("Room-Sill-Grow-SE", size: RoomShot.se, make: { try RoomShot.store(ShotData.state()) }) { _ in
+            self.growSheet()
         }
     }
 

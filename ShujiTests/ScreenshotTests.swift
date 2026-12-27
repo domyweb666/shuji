@@ -688,7 +688,8 @@ final class ScreenshotTests: XCTestCase {
     }
 
     /// 點牠的卡：最上面「阿圓」和右邊一支筆（改名字）、下面「芋圓・每天寫作・第 32 天」；
-    /// 兩條進度下面一排「牠會的」：吐泡泡、變扁、打滾，最後一籤凹色帶鎖「再 10 天學下一個」
+    /// 兩條進度下面一排「牠會的」：吐泡泡、變扁、打滾，最後一籤凹色帶鎖「再 10 天　學會彈高」；
+    /// 「長大」那條右邊寫下一個里程碑還差幾天（第 15 天當天做了是「今天學會打滾了」），下面列接下來三個里程碑
     func testFunCard() throws {
         let s: Store = try funStore(fed: 15, name: "阿圓")
         let slime: SlimeProfile = try XCTUnwrap(s.state.slimeProfile(ShotData.writeID, today: s.today))
@@ -768,7 +769,7 @@ final class ScreenshotTests: XCTestCase {
     func testFunTraceLeaf() throws { try shootTrace("Fun-Trace-Leaf", .leaf) }
 
     /// 做到第 15 天學會打滾：牠滾到一半，上面一張卡「第 15 天／芋圓學會打滾了」加一句怎麼看牠做，
-    /// 木櫃上那排第 15 個點（大的）剛亮。卡平常三秒自己收，截圖固定開著
+    /// 木櫃上那條成長條是滿的，旁邊寫「今天學會打滾了」。卡平常三秒自己收，截圖固定開著
     func testFunLearn() throws {
         let s: Store = try funFedToday(before: 14)
         let slime: SlimeProfile = try XCTUnwrap(s.state.slimeProfile(ShotData.writeID, today: s.today))

@@ -67,7 +67,7 @@ final class OutfitDecorTests: XCTestCase {
         var look = SlimeLook(kind: .taro, stage: .baby, ease: 0, traits: [], outfit: outfit)
         XCTAssertEqual(look.worn(full: true), outfit)
         XCTAssertTrue(look.topped(full: true))
-        // 沒買、退款：不畫，存檔裡的還在
+        // 沒買、退款，也還沒玩到任何一件：不畫，存檔裡的還在（玩到的那幾件照畫，看 WearRuleTests）
         XCTAssertNil(look.worn(full: false))
         XCTAssertFalse(look.topped(full: false))
         XCTAssertEqual(look.outfit, outfit)
@@ -93,7 +93,7 @@ final class OutfitDecorTests: XCTestCase {
         let sprout = SlimeLook(kind: .honey, stage: .adult, ease: 0, traits: [.home])
         XCTAssertFalse(FarmSize.crowned([plain, glasses], outfit: true))
         XCTAssertTrue(FarmSize.crowned([plain, hatted], outfit: true))
-        XCTAssertFalse(FarmSize.crowned([plain, hatted], outfit: false), "沒買就不畫帽子，也不用留")
+        XCTAssertFalse(FarmSize.crowned([plain, hatted], outfit: false), "沒買、派對帽是完整版的：不畫，也不用留")
         XCTAssertTrue(FarmSize.crowned([sprout], outfit: false), "地點配件是免費的，照舊要留")
         let low: CGFloat = FarmSize.seat(slot: FarmSize.raisingSlot, tallest: FarmSize.raisingTallest, crowned: false)
         let high: CGFloat = FarmSize.seat(slot: FarmSize.raisingSlot, tallest: FarmSize.raisingTallest, crowned: true)

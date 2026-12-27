@@ -9,7 +9,7 @@ enum FullFeature: String, CaseIterable, Identifiable, Hashable {
     case widget
     /// Apple Watch 按住記錄
     case watch
-    /// 牠的外觀：帽子、頭上、臉上
+    /// 牠的外觀：帽子、頭上、臉上。12 件裡 8 件要這個；另外 4 件玩得到，不看這個（Core/WearRule.swift）
     case outfit
     /// 大家頁佈置
     case decor

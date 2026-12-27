@@ -87,7 +87,7 @@ final class RoomRuleTests: XCTestCase {
         XCTAssertEqual(RoomRule.hatLine(1), "草帽編好了。")
     }
 
-    // MARK: 地瓜罐
+    // MARK: 地瓜罐（2026-12-27 收起來了，RoomRule.sillJar 是 false；算法留著）
 
     func testJarOnReviewDayAndTheDayAfter() {
         XCTAssertEqual(AppState().jarDrops(today: D), 0, "沒有在養的")
@@ -199,10 +199,12 @@ final class RoomRuleTests: XCTestCase {
         XCTAssertEqual(AppState().candle(today: D, full: true), .out, "沒有在養的")
     }
 
-    /// 2026-12-27 窗台清乾淨：蠟燭、風鈴不擺；連著幾天接在罐子那一句後面，「今天跳過」的小字不提蠟燭
-    func testSillKeepsOnlyTheJar() {
+    /// 2026-12-27 窗台清乾淨：蠟燭、風鈴、地瓜罐都不擺（長到哪看木櫃上的成長條，GrowRuleTests）；
+    /// 「今天跳過」的小字不提蠟燭。罐子那一句的算法留著，開關打開就能擺回來
+    func testSillIsCleared() {
         XCTAssertFalse(RoomRule.sillCandle)
         XCTAssertFalse(RoomRule.sillChime)
+        XCTAssertFalse(RoomRule.sillJar)
         XCTAssertEqual(RoomRule.jarLine(3, streak: nil), "這週做了 3 天")
         XCTAssertEqual(RoomRule.jarLine(3, streak: "連著 12 天"), "這週做了 3 天，連著 12 天")
         XCTAssertEqual(RoomRule.jarLine(0, streak: "連著 2 天"), "這週還沒有地瓜，連著 2 天")

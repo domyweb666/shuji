@@ -76,12 +76,14 @@ enum RoomRule {
     /// 櫃門上最多幾張貼紙
     static let doorSlots: Int = 6
 
-    /// 窗台上擺不擺這兩樣（2026-12-27 多米：窗台不要擺太多東西，只留牠、墊布、地瓜罐）。
-    /// 要擺回來把這裡改成 true 就好，圖和畫法都還在（HomeScene、SillProps、HomeWindow.bell 都看這兩個）。
-    /// 蠟燭收起來的時候，「連著 N 天」改接在點地瓜罐的那一句後面（jarLine(_:streak:)）；
-    /// 風鈴收起來的時候，彈出去也不會撞到它（HomeWindow.bellSpot 是 nil）
+    /// 窗台上擺不擺這三樣（2026-12-27 多米：窗台不要擺太多東西，只留牠和墊布）。
+    /// 要擺回來把這裡改成 true 就好，圖和畫法都還在（HomeScene、SillProps、HomeWindow.bell 都看這三個）。
+    /// 風鈴收起來的時候，彈出去也不會撞到它（HomeWindow.bellSpot 是 nil）。
+    /// 地瓜罐也收了：地瓜是按滿當場餵的，不存罐子；長到哪看木櫃上那條成長條（GrowRule.swift）。
+    /// 「連著 N 天」原本在蠟燭、後來接在罐子那一句後面，現在寫在月曆牆「這個月 N 天」下面（FieldView.monthHeader）
     static let sillCandle: Bool = false
     static let sillChime: Bool = false
+    static let sillJar: Bool = false
 
     /// 木架上一個位子多寬：在養的、蛋、畢業的、小東西（擺飾與紀念品）
     static let seatRaising: CGFloat = 112
@@ -99,7 +101,7 @@ enum RoomRule {
         drops > 0 ? "這週做了 \(drops) 天" : "這週還沒有地瓜"
     }
 
-    /// 蠟燭沒擺的時候點罐子講的：後面接「連著 12 天」（streak 給 `streakLine(today:full:)`，沒有就只講罐子那一句）
+    /// 罐子擺著、蠟燭沒擺的時候點罐子講的：後面接「連著 12 天」（streak 給 `streakLine(today:full:)`，沒有就只講罐子那一句）
     static func jarLine(_ drops: Int, streak: String?) -> String {
         guard let streak else { return jarLine(drops) }
         return jarLine(drops) + "，" + streak

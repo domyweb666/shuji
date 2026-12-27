@@ -3,6 +3,8 @@ import SwiftUI
 // 今天頁點牠彈出來的那張卡「牠的卡」（2026-12-23 介面重新規劃：整張紙底，照畫板 SlimeCard），
 // 還有它跟別處共用的幾個元件：紙底彈出卡的外框（PaperSheetFrame，取名字的卡也用）、
 // 繼承的小籤（SlimeHeirTags）、兩條進度（SlimeGrowth）、「牠會的」（SlimeMoves）。
+// 2026-12-27 餵大牠：「長大」那條、接下來幾個里程碑、「牠會的」最後那一籤都讀 Core/GrowRule.swift，
+// 跟窗台木櫃上那條成長條（SillGrow.swift）是同一句、同一個數字。
 
 /// 整張紙底的彈出卡外框（牠的卡、取名字）。排法跟 SheetFrame 一樣：照內容高、左右 20、內容離卡上緣 24、不顯示把手；
 /// 只有卡底從牆換成紙。裡面的次要按鈕、籤、圓鈕會自己改用凹色（domyOnPaper），自己畫的格子用 Theme.sunk
@@ -101,9 +103,9 @@ struct SlimeCardSheet: View {
             if tagged {
                 SlimeHeirTags(own: p.own, days: p.days, list: p.inherited, second: p.second, fill: Theme.soft)
             }
-            SlimeGrowth(slime: p)
+            SlimeGrowth(slime: p, status: store.state.growStatus(p.id, today: store.today))
             if hatched {
-                SlimeMoves(moves: p.moves, left: SlimeRule.nextMove(nodes: p.nodes)?.left)
+                SlimeMoves(moves: p.moves, next: SlimeRule.nextMove(nodes: p.nodes))
             }
             if !mine.isEmpty {
                 places(mine, total: cards.count)
@@ -246,16 +248,23 @@ struct SlimeCardSheet: View {
     }
 }
 
-/// 「牠會的」：已經會的動作一個一籤，最後一籤（凹色、有鎖）寫還差幾天。七個都會了沒有最後那一籤
+/// 「牠會的」：已經會的動作一個一籤，最後一籤（凹色、有鎖）寫再幾天學會哪一個（跟成長條同一句，GrowRule.line）。
+/// 七個都會了沒有最後那一籤
 struct SlimeMoves: View {
     var moves: [SlimeMove]
-    /// 下一個動作還差幾天；七個都會了是 nil
-    var left: Int?
+    /// 下一個動作是哪個、還差幾天（SlimeRule.nextMove）；七個都會了是 nil
+    var next: (move: SlimeMove, left: Int)?
+
+    /// 最後那一籤的字：「再 3 天　學會打滾」
+    private var ahead: String? {
+        guard let next else { return nil }
+        return GrowRule.line(left: next.left, GrowEvent.move(next.move))
+    }
 
     private var spoken: String {
         var parts: [String] = []
         if !moves.isEmpty { parts.append(moves.map(\.label).joined(separator: "、")) }
-        if let left { parts.append("再 \(left) 天學下一個") }
+        if let next { parts.append("再 \(next.left) 天學會\(next.move.label)") }
         return parts.joined(separator: "，")
     }
 
@@ -266,8 +275,8 @@ struct SlimeMoves: View {
                 ForEach(moves, id: \.rawValue) { move in
                     tag(move.label, on: true)
                 }
-                if let left {
-                    tag("再 \(left) 天學下一個", on: false)
+                if let ahead {
+                    tag(ahead, on: false)
                 }
             }
         }
@@ -333,14 +342,33 @@ struct SlimeHeirTags: View {
     }
 }
 
-/// 兩條進度：「長大」（做了幾天）、「變自動」。牠的卡用。不寫分數和門檻
+/// 兩條進度：「長大」、「變自動」。牠的卡用。
+/// 「長大」那條跟窗台木櫃上的成長條同一份（GrowStatus）：右邊寫「再 3 天　學會打滾」，下面列接下來三個里程碑是第幾天。
+/// 畢業的那隻沒有下一步（status 是 nil），照舊寫做了幾天。「變自動」不寫分數
 struct SlimeGrowth: View {
     var slime: SlimeProfile
+    /// 在養的那隻現在的成長條（AppState.growStatus）；畢業的是 nil
+    var status: GrowStatus? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: Sp.s6) {
-            GrowthBar(label: "長大", value: SlimeRule.fedText(nodes: slime.nodes), part: SlimeGrowth.grown(slime))
+            grow
             GrowthBar(label: "變自動", value: SlimeGrowth.easeText(slime), part: slime.look.ease)
+        }
+    }
+
+    @ViewBuilder
+    private var grow: some View {
+        if let status {
+            let steps: [GrowStep] = GrowRule.upcoming(nodes: slime.nodes)
+            VStack(alignment: .leading, spacing: Sp.s3) {
+                GrowthBar(label: "長大", value: status.text, part: status.part, spoken: status.spoken)
+                if !steps.isEmpty {
+                    GrowSteps(steps: steps)
+                }
+            }
+        } else {
+            GrowthBar(label: "長大", value: SlimeRule.fedText(nodes: slime.nodes), part: SlimeGrowth.grown(slime))
         }
     }
 
@@ -357,12 +385,34 @@ struct SlimeGrowth: View {
     }
 }
 
+/// 接下來幾個里程碑，一列一個：「第 15 天　學會打滾」。只是看
+private struct GrowSteps: View {
+    var steps: [GrowStep]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Sp.s1) {
+            ForEach(steps) { step in
+                Text(step.row)
+                    .domyType(Ty.subheadline)
+                    .foregroundStyle(Theme.sub)
+                    .monospacedDigit()
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityLabel(step.spoken)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
 /// 一條進度：左邊是什麼、右邊到哪了，下面一條（底是凹色，放在紙上）
 struct GrowthBar: View {
     var label: String
     var value: String
     /// 0 到 1
     var part: Double
+    /// 讀屏念的；沒給就念 value
+    var spoken: String? = nil
 
     private static let thick: CGFloat = 10 // domy-ignore: 進度條粗細
 
@@ -387,7 +437,7 @@ struct GrowthBar: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(label)
-        .accessibilityValue(value)
+        .accessibilityValue(spoken ?? value)
     }
 
     private var filled: some View {

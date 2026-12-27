@@ -181,19 +181,26 @@ struct RoomShelf<Content: View>: View {
 /// - items：這一排掛的；nil 是空鉤子（牆上那一排：現在戴著的那件）
 /// - labels：每件下面寫不寫名字（牆上那一排不寫，OutfitWall 的三排寫）
 /// - picked：現在選著（戴著）的那一件的 id：那一格畫成虛線框，名字後面多「戴著」
+/// - notes：哪幾件名字下面多一行小字（id 對那一行）：還沒拿到的寫怎麼拿（「第 7 天拿到」），沒買的寫「完整版」
+/// - dim：哪幾件畫淡一點（還沒拿到、現在戴不上的）
 /// - onTap：點了哪一格（空鉤子給 nil）。牆上那一排整排都是開 OutfitWall，不用看參數
 /// 用法：`HatRack(items: four, labels: false, picked: nil) { _ in openWall() }`
 struct HatRack: View {
     var items: [OutfitItem?]
     var labels: Bool
     var picked: String?
+    var notes: [String: String]
+    var dim: Set<String>
     var onTap: (OutfitItem?) -> Void
     @Environment(\.colorScheme) private var scheme
 
-    init(items: [OutfitItem?], labels: Bool = false, picked: String? = nil, onTap: @escaping (OutfitItem?) -> Void) {
+    init(items: [OutfitItem?], labels: Bool = false, picked: String? = nil, notes: [String: String] = [:],
+         dim: Set<String> = [], onTap: @escaping (OutfitItem?) -> Void) {
         self.items = items
         self.labels = labels
         self.picked = picked
+        self.notes = notes
+        self.dim = dim
         self.onTap = onTap
     }
 
@@ -265,6 +272,7 @@ struct HatRack: View {
         } else if let item {
             RoomOutfitThumb(item: item, side: RoomSize.outfit, light: scheme == .dark)
                 .domyShadow(DomyTokens.Elevation.level1)
+                .opacity(dim.contains(item.id) ? 0.45 : 1) // domy-ignore: 還沒拿到的畫淡
         } else {
             Color.clear
                 .frame(width: RoomSize.outfit, height: RoomSize.outfit)
@@ -273,12 +281,17 @@ struct HatRack: View {
 
     private func caption(_ item: OutfitItem?, on: Bool) -> String {
         guard let item else { return "" }
-        return on ? "\(item.name)　戴著" : item.name
+        if on { return "\(item.name)　戴著" }
+        // 名字一行、小字一行
+        if let note: String = notes[item.id] { return item.name + "\n" + note }
+        return item.name
     }
 
     private func spoken(_ item: OutfitItem?, on: Bool) -> String {
         guard let item else { return "空的掛鉤" }
-        return on ? "\(item.name)，戴著" : item.name
+        if on { return "\(item.name)，戴著" }
+        if let note: String = notes[item.id] { return "\(item.name)，\(note)" }
+        return item.name
     }
 }
 

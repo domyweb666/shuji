@@ -171,6 +171,7 @@ final class RoomShelfShots: XCTestCase {
 
     // MARK: 帽架那面牆、紙箱
 
+    /// 沒買：玩得到的 4 件拿到的照常、沒拿到的畫淡寫怎麼拿，其餘 8 件名字下面寫「完整版」（Core/WearRule.swift）
     func testOutfitWall() throws {
         try RoomShot.pair("Room-Shelf-OutfitWall", settle: 3, make: {
             try RoomShot.store(ShotData.slimeNow(), page: 0)

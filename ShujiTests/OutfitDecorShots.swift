@@ -8,7 +8,7 @@ import UIKit
 /// 「買了」用測試區的假裝買了（Purchases.shared.debugFull），只有 Debug 建置有。
 ///
 /// 圖名對照：
-///   Outfit-Sheet(-Dark)          換裝頁，沒買：右上「完整版」的籤，三排都能點
+///   Outfit-Sheet(-Dark)          換裝頁，沒買：玩得到的 4 件拿到的照常、沒拿到的畫淡寫「第 21 天拿到」，其餘 8 件下面寫「完整版」
 ///   Outfit-Sheet-Full(-Dark)     換裝頁，買了：毛線帽、蝴蝶結、圓眼鏡三格都選著
 ///   Outfit-Today(-Dark)          今天頁，牠戴滿三格
 ///   Outfit-Card                  牠的卡：多一顆「換裝」

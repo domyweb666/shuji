@@ -153,6 +153,8 @@ struct SlimeLook: Equatable {
     var traits: [SlimeTrait]
     /// 牠身上戴的（完整版第 4 項）。存檔裡有什麼就帶什麼，畫不畫由畫的地方看 worn(full:)（Wardrobe.swift）
     var outfit: SlimeOutfit? = nil
+    /// 玩到的穿戴（id，WearRule.swift）：沒買完整版也畫這幾件。整個存檔共用，從紀錄現算
+    var gifts: Set<String> = []
 }
 
 /// 繼承來的一個特徵。from 是給它的那個習慣的名字
@@ -474,11 +476,14 @@ extension AppState {
 
         let birth: SlimeBirth? = slimeBirth(habitID)
         let kind: SlimeKind = birth?.kind ?? SlimeRule.kind(for: h)
+        // 玩到的穿戴：沒換過裝的那隻用不到，不用算
+        let gifts: Set<String> = birth?.outfit == nil ? Set<String>() : earnedWear
         let look = SlimeLook(kind: kind,
                              stage: potato == nil ? SlimeRule.stage(nodes: nodes) : .graduate,
                              ease: SlimeRule.ease(score: score),
                              traits: SlimeRule.worn(own: own, inherited: given),
-                             outfit: birth?.outfit)
+                             outfit: birth?.outfit,
+                             gifts: gifts)
         return SlimeProfile(id: habitID, title: h.title, generation: line.generation, look: look, nodes: nodes,
                             nodesToNext: potato == nil ? SlimeRule.nodesToNext(nodes: nodes) : nil,
                             score: score, own: own, inherited: inherited, days: potato.map { slimeDays($0) },

@@ -468,6 +468,14 @@ struct DugView: View {
                 .domyType(Ty.subheadline)
                 .foregroundStyle(Theme.cream)
                 .fixedSize(horizontal: false, vertical: true)
+            // 第一次有史萊姆畢業：拿到畢業那一件穿戴（Core/WearRule.swift）
+            if let crown: OutfitItem = store.state.newGraduateWear {
+                Text(WearRule.cardTitle(crown) + "。")
+                    .domyType(Ty.subheadline)
+                    .fontWeight(.semibold)
+                    .foregroundStyle(Theme.cream)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             PaperButton("孵下一顆蛋" + (store.state.queue.first.map { "：\($0)" } ?? ""), fullWidth: true) {
                 store.plantNext()
             }

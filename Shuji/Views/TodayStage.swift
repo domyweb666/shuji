@@ -6,7 +6,8 @@ import UIKit
 /// 窗台下面是站在地板上的木櫃（長按排、抽屜、兩扇貼著貼紙的櫃門），最底下一條地板。
 /// 原本上半的日期列、大標、切換選單、那排長大的圓點都拿掉了；習慣那句話在窗框的便條上（TodayView 疊在這一塊上面）。
 /// 「出去玩／先不要」兩顆按鈕換成點窗戶：今天做了窗才開得了，開著的時候往下拉牠才是彈弓，再點一下窗就關上。
-/// 蠟燭是連續天數、罐子是這週做了幾天（SillNote.swift 的 SillProps）。沒做的日子牠照樣站著，畫面上沒有任何催促。
+/// 蠟燭、地瓜罐都收起來了（RoomRule.sillCandle、sillJar）；木櫃上長按排的上面多一行成長條（SillGrow.swift，
+/// 2026-12-27 餵大牠）：寫再幾天會怎樣，按滿餵下去那一刻往前長一格。沒做的日子牠照樣站著，畫面上沒有任何催促。
 ///
 /// 2026-12-22「不無聊五樣」（docs/史萊姆-不無聊五樣-規格.md）：牠頭上會多三樣東西，一次只出一樣——
 /// 還沒餵時「你不在的時候」那一行和窗台上的小東西；餵到學會動作的那一顆出一張卡；餵完牠講一句的泡泡。
@@ -61,6 +62,8 @@ struct TodayStage: View {
     @State private var learned: SlimeMove? = nil
     /// 身上長出東西的卡開著：長了什麼
     @State private var sprout: SlimeTrait? = nil
+    /// 拿到穿戴的卡開著：拿到哪一件（Core/WearRule.swift）
+    @State private var wearGift: OutfitItem? = nil
     /// 地瓜還在飛的時候身上先照吃之前畫，吃到那一刻才長出來
     @State private var oldTraits: [SlimeTrait]? = nil
     /// 牠正在做的那個動作、做了幾次（SlimeMoveFX 看到次數變了就做一次）
@@ -199,7 +202,7 @@ struct TodayStage: View {
 
     /// 窗可以開（把手旁邊有「開窗」）：做過、演完了、今天還沒出去
     private var ready: Bool {
-        guard let slime, !staging, !chewing, !naming, learned == nil, sprout == nil, !cardShot else { return false }
+        guard let slime, !staging, !chewing, !naming, learned == nil, sprout == nil, wearGift == nil, !cardShot else { return false }
         return slime.look.stage != .egg && store.state.canFling(slime.id, today: t)
     }
 
@@ -223,10 +226,10 @@ struct TodayStage: View {
         let card: SlimeMove? = slime.flatMap { shownCard($0) }
         let bud: SlimeTrait? = card == nil ? slime.flatMap { shownSprout($0) } : nil
         // 瞄準的時候泡泡先收掉，才看得到要瞄哪裡；牠在窗台開口問的時候，泡泡讓給牠要問的那一句
-        let quiet: Bool = card != nil || bud != nil || aimingNow || asking
+        let quiet: Bool = card != nil || bud != nil || wearGift != nil || aimingNow || asking
         let line: String? = quiet ? nil : slime.flatMap { shownLine($0) ?? homeLine($0) }
         let trace: SlimeTrace? = line == nil ? slime.flatMap { shownTrace($0) } : nil
-        let headroom: CGFloat = bud != nil ? SlimeLearnCard.height + Sp.s3
+        let headroom: CGFloat = bud != nil || wearGift != nil ? SlimeLearnCard.height + Sp.s3
             : headRoom(card: card, line: line, trace: trace)
         let top: CGFloat = room.windowTop
         GeometryReader { geo in
@@ -307,11 +310,30 @@ struct TodayStage: View {
         }
     }
 
-    /// 木櫃上：長按排（牠在窗台開口問的時候讓給牠的答案）、抽屜、櫃門貼紙
+    /// 成長條現在畫成什麼樣。地瓜還在飛的那一下先照吃之前畫，吃到那一刻才往前長
+    private func growStatus(_ p: SlimeProfile) -> GrowStatus {
+        let flying: Bool = doneToday && chewing
+        let nodes: Int = flying ? max(0, p.nodes - 1) : p.nodes
+        let hat: Int = RoomRule.hatSteps(store.state.signals(today: t))
+        return GrowRule.status(nodes: nodes, hat: hat, fedToday: doneToday && !chewing)
+    }
+
+    /// 成長條出不出來：放手中不用記，先收起來；瞄準的時候畫面留給彈弓；牠在窗台開口問的時候木櫃讓給牠
+    private var showsGrow: Bool { !asking && !onLetGo && !aimingNow }
+
+    /// 木櫃上：成長條、長按排（牠在窗台開口問的時候讓給牠的答案）、抽屜、櫃門貼紙
     @ViewBuilder
     private func cabinet(_ slime: SlimeProfile?) -> some View {
         let top: CGFloat = room.windowTop
         let row: CGRect = room.holdRow
+        if let slime, showsGrow {
+            let line: CGRect = room.growRow
+            SillGrowLine(status: growStatus(slime))
+                .frame(maxWidth: TodayStage.rowWidth)
+                .frame(width: max(0, line.width), height: line.height)
+                .padding(.top, max(0, line.minY - top))
+                .transition(.opacity)
+        }
         if !asking {
             counter(slime)
                 .frame(maxWidth: TodayStage.rowWidth)
@@ -348,6 +370,13 @@ struct TodayStage: View {
         if card == nil, let bud = shownSprout(slime) {
             above(top - Sp.s3, own: SlimeLearnCard.height) {
                 SlimeSproutCard(name: slime.name, trait: bud, nodes: slime.nodes) { closeSprout() }
+            }
+            .transition(.scale(scale: 0.9, anchor: .bottom).combined(with: .opacity))
+        }
+        // 拿到穿戴的卡：排在學會、長出東西的卡後面，一次一張
+        if card == nil, shownSprout(slime) == nil, let item = wearGift {
+            above(top - Sp.s3, own: SlimeLearnCard.height) {
+                SlimeWearCard(item: item, nodes: slime.nodes) { closeWear() }
             }
             .transition(.scale(scale: 0.9, anchor: .bottom).combined(with: .opacity))
         }
@@ -429,7 +458,7 @@ struct TodayStage: View {
     /// 記好了就打盹；地瓜還在飛的那一下、學會的卡開著的時候先醒著
     /// 瞄準中、等著被彈出去的時候也醒著
     private var asleep: Bool {
-        doneToday && !chewing && learned == nil && sprout == nil && !cardShot && !aimingNow
+        doneToday && !chewing && learned == nil && sprout == nil && wearGift == nil && !cardShot && !aimingNow
     }
 
     /// 截圖固定開著一張卡（學會、長出東西）
@@ -1080,8 +1109,10 @@ struct TodayStage: View {
         let move: SlimeMove? = out ? nil : SlimeRule.learned(at: fed.nodes)
         // 同一次又學動作又長東西：只出學會的卡，身上照樣長
         let bud: SlimeTrait? = out || move != nil ? nil : store.state.slimeSprout(fed.id, today: t)
+        // 剛好拿到穿戴：前面的卡收了再出一張
+        let wear: Bool = !out && store.state.newWear(fed.id, today: t) != nil
         staging = true
-        busy = ask || move != nil || bud != nil || picking
+        busy = ask || move != nil || bud != nil || wear || picking
         startBurst()
         guard !reduceMotion else {
             afterMeal(ask: ask, move: move)
@@ -1163,14 +1194,14 @@ struct TodayStage: View {
         showTask?.cancel()
         showTask = nil
         withAnimation(Feel.transition) { learned = nil }
-        finish()
+        showWear()
     }
 
     /// 這一次剛好長出東西：上面出一張卡，三秒自己收，點了也收。沒長就直接出泡泡
     private func showSprout() {
         guard doneToday, trip == nil, let p: SlimeProfile = slime,
               let bud: SlimeTrait = store.state.slimeSprout(p.id, today: t) else {
-            finish()
+            showWear()
             return
         }
         withAnimation(Feel.open) { sprout = bud }
@@ -1192,6 +1223,35 @@ struct TodayStage: View {
         showTask?.cancel()
         showTask = nil
         withAnimation(Feel.transition) { sprout = nil }
+        showWear()
+    }
+
+    /// 這一次剛好拿到穿戴（做到第 7、21、45 天）：前面的卡收了之後再出一張，三秒自己收，點了也收。沒拿到就直接出泡泡
+    private func showWear() {
+        guard doneToday, trip == nil, let p: SlimeProfile = slime,
+              let item: OutfitItem = store.state.newWear(p.id, today: t) else {
+            finish()
+            return
+        }
+        withAnimation(Feel.open) { wearGift = item }
+        showTask?.cancel()
+        guard !store.screenReaderOn() else {
+            UIAccessibility.post(notification: .announcement,
+                                 argument: SlimeWearCard.spoken(item: item, nodes: p.nodes))
+            return
+        }
+        showTask = Task { @MainActor in
+            try? await Task.sleep(for: .seconds(TodayStage.learnSeconds))
+            guard !Task.isCancelled else { return }
+            closeWear()
+        }
+    }
+
+    /// 拿到穿戴的卡收掉，接著出泡泡
+    private func closeWear() {
+        showTask?.cancel()
+        showTask = nil
+        withAnimation(Feel.transition) { wearGift = nil }
         finish()
     }
 
@@ -1218,6 +1278,7 @@ struct TodayStage: View {
         staging = false
         learned = nil
         sprout = nil
+        wearGift = nil
         oldTraits = nil
         waitingMove = nil
         flightTask?.cancel()

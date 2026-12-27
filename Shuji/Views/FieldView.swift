@@ -247,9 +247,13 @@ struct FieldView: View {
         m.year == t.year ? "\(m.month) 月" : "\(m.year)年\(m.month)月"
     }
 
-    /// 月份靠左，右邊「這個月 13 天」與兩個箭頭。翻到別的月才有「今天」鈕
+    /// 月份靠左，右邊「這個月 13 天」與兩個箭頭。翻到別的月才有「今天」鈕。
+    /// 「這個月 13 天」下面多一行小字「連著 12 天」（2026-12-27：原本在窗台的蠟燭、後來在地瓜罐，兩樣都收了搬來這裡）：
+    /// 完整版、設定開著、看的是這個月才有；沒買、關掉、0 天、翻到別的月都不出現
     private func monthHeader(_ m: MonthReport, blank: Bool) -> some View {
         let count: String = blank ? "現在沒有在養的" : "這個月 \(m.done) 天"
+        let streak: String? = blank || back > 0 ? nil
+            : store.state.streakLine(today: t, full: Purchases.shared.can(.streak))
         let earlier: Bool = store.state.monthReport(today: t, back: back + 1) != nil
         return HStack(spacing: Sp.s2) {
             Text(verbatim: monthTitle(m))
@@ -267,12 +271,25 @@ struct FieldView: View {
                 }
             }
             Spacer(minLength: 0)
-            Text(count)
-                .domyType(Ty.subheadline)
-                .monospacedDigit()
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-                .foregroundStyle(Theme.sub)
+            VStack(alignment: .trailing, spacing: 0) {
+                Text(count)
+                    .domyType(Ty.subheadline)
+                    .monospacedDigit()
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                    .foregroundStyle(Theme.sub)
+                if let streak {
+                    Text(streak)
+                        .domyType(Ty.footnote)
+                        .monospacedDigit()
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                        .foregroundStyle(Theme.sub)
+                }
+            }
+            // 兩行加起來不高過這一列（48）
+            .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+            .accessibilityElement(children: .combine)
             if !blank {
                 HStack(spacing: 0) {
                     monthArrow("chevron.left", "上個月", enabled: earlier) { turned = back + 1 }

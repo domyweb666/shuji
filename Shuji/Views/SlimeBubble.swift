@@ -147,7 +147,25 @@ struct SlimeSproutCard: View {
     }
 }
 
-/// 兩張卡共用的樣子：三行字、點了收
+/// 拿到穿戴那張卡：「第 7 天／拿到毛線帽了／到帽架幫牠戴上。」跟學會的卡同一個樣子、一樣高（規則與字在 Core/WearRule.swift）
+struct SlimeWearCard: View {
+    var item: OutfitItem
+    /// 做到第幾天
+    var nodes: Int
+    var onClose: () -> Void
+
+    /// 讀屏、朗讀通知共用
+    static func spoken(item: OutfitItem, nodes: Int) -> String {
+        "第 \(nodes) 天，\(WearRule.cardTitle(item))。\(WearRule.cardLine)"
+    }
+
+    var body: some View {
+        SlimeDayCard(day: "第 \(nodes) 天", title: WearRule.cardTitle(item), line: WearRule.cardLine,
+                     spoken: SlimeWearCard.spoken(item: item, nodes: nodes), onClose: onClose)
+    }
+}
+
+/// 三張卡共用的樣子：三行字、點了收
 private struct SlimeDayCard: View {
     var day: String
     var title: String

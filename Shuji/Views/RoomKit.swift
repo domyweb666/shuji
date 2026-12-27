@@ -17,8 +17,11 @@ enum RoomSize {
     static let baseboard: CGFloat = 6
     /// 地板比木櫃暗多少
     static let floorDim: Double = 0.14
-    /// 木櫃高：12＋長按排 60＋12＋抽屜 52＋12＋櫃門 65
-    static let cabinet: CGFloat = 213
+    /// 木櫃高：8＋成長條 22＋12＋長按排 60＋12＋抽屜 52＋12＋櫃門 65
+    /// （2026-12-27 多一行成長條，木櫃比原本的 213 高 30，窗跟著矮 30）
+    static let cabinet: CGFloat = 243
+    /// 木櫃上、長按排上面那一行成長條多高
+    static let growRow: CGFloat = 22
     /// 牠站的線到木櫃頂（跟 TodayStage.strip 同一個值）
     static let strip: CGFloat = 36
     /// 抽屜面板、櫃門多高
@@ -144,7 +147,7 @@ struct RoomLayout: Equatable {
     var floorY: CGFloat { size.height - floorHeight }
     /// 木櫃上緣；木櫃下緣就是地板線
     var cabinetTop: CGFloat { floorY - RoomSize.cabinet }
-    /// 牠站的線（窗台面）。畫板 481，SE 330
+    /// 牠站的線（窗台面）。畫板 451，SE 300
     var sky: CGFloat { cabinetTop - RoomSize.strip }
     /// 牆頂：軟木板頂、掛曆的釘子
     var wallTop: CGFloat { top + Sp.s4 }
@@ -165,10 +168,16 @@ struct RoomLayout: Equatable {
     var contentWidth: CGFloat { min(size.width, Theme.contentMaxWidth) }
     var contentLeft: CGFloat { (size.width - contentWidth) / 2 }
 
-    /// 長按排：木櫃頂往下 12，高 60，左右 20
+    /// 成長條那一行：木櫃頂往下 8，高 22，左右 20
+    var growRow: CGRect {
+        CGRect(x: contentLeft + Sz.screenMargin, y: cabinetTop + Sp.s2,
+               width: max(0, contentWidth - Sz.screenMargin * 2), height: RoomSize.growRow)
+    }
+
+    /// 長按排：成長條下 12，高 60，左右 20
     var holdRow: CGRect {
-        CGRect(x: contentLeft + Sz.screenMargin, y: cabinetTop + Sp.s3,
-               width: max(0, contentWidth - Sz.screenMargin * 2), height: Theme.mainButton)
+        let above: CGRect = growRow
+        return CGRect(x: above.minX, y: above.maxY + Sp.s3, width: above.width, height: Theme.mainButton)
     }
 
     /// 抽屜面板：長按排下 12，高 52

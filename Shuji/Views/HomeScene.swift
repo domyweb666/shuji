@@ -192,7 +192,10 @@ struct HomeScene: View {
             if RoomRule.sillCandle {
                 prop("Home-Candle", HomeScene.candle, x: Sp.s4 + HomeScene.candle.width / 2, foot: HomeScene.propFoot)
             }
-            prop("Home-Jar", HomeScene.jar, x: width - Sp.s4 - HomeScene.jar.width / 2, foot: HomeScene.propFoot)
+            // 地瓜罐也收了（RoomRule.sillJar）：地瓜當場餵，長到哪看木櫃上的成長條
+            if RoomRule.sillJar {
+                prop("Home-Jar", HomeScene.jar, x: width - Sp.s4 - HomeScene.jar.width / 2, foot: HomeScene.propFoot)
+            }
             prop("Home-Cloth", cloth, x: width / 2, foot: HomeScene.clothFoot)
         }
         .allowsHitTesting(false)

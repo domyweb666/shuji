@@ -184,7 +184,8 @@ private struct SillNoteRowView: View {
 // MARK: 蠟燭與地瓜罐
 
 /// 窗台上的蠟燭（連續天數）與地瓜罐（這週做了幾天）：火、光暈、地瓜蓋在 HomeScene 畫的那兩樣上面，各是一顆按鈕。
-/// 放在跟 HomeScene 同一塊座標裡（sky 是牠站的線離那一塊的頂多高）。沒有在養的時候罐空、蠟燭不亮
+/// 放在跟 HomeScene 同一塊座標裡（sky 是牠站的線離那一塊的頂多高）。沒有在養的時候罐空、蠟燭不亮。
+/// 2026-12-27 兩樣都收起來了（RoomRule.sillCandle、sillJar 都是 false），這一層現在是空的；開關打開就擺回來
 struct SillProps: View {
     var sky: CGFloat
     var width: CGFloat
@@ -198,13 +199,16 @@ struct SillProps: View {
         let candleY: CGFloat = sky + SillSize.propFoot - RoomSize.candle.height / 2
         let jarY: CGFloat = sky + SillSize.propFoot - RoomSize.jar.height / 2
         ZStack {
-            // 2026-12-27 窗台清乾淨：蠟燭看 RoomRule.sillCandle，關著就沒有這一顆，連著幾天改由罐子講
+            // 2026-12-27 窗台清乾淨：蠟燭看 RoomRule.sillCandle，關著就沒有這一顆
             if RoomRule.sillCandle {
                 candleButton(candle)
                     .position(x: Sp.s4 + RoomSize.candle.width / 2, y: candleY)
             }
-            jarButton(drops)
-                .position(x: width - Sp.s4 - RoomSize.jar.width / 2, y: jarY)
+            // 罐子也收了（RoomRule.sillJar）：兩個都關著的時候這一層是空的
+            if RoomRule.sillJar {
+                jarButton(drops)
+                    .position(x: width - Sp.s4 - RoomSize.jar.width / 2, y: jarY)
+            }
         }
         .sheet(isPresented: $paywall) { PaywallSheet(from: .streak) }
     }

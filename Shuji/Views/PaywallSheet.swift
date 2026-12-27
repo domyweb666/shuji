@@ -345,10 +345,11 @@ private struct PaywallPicture: View {
     /// 進來的那一項：底換梅紫淡底
     var picked: Bool
 
-    /// 換裝那張畫的牠：芋圓成體（紫色那隻，跟其他畫面的主角同一隻），戴毛線帽和圓眼鏡（Wardrobe 的 id）
+    /// 換裝那張畫的牠：芋圓成體（紫色那隻，跟其他畫面的主角同一隻），戴貝雷帽和墨鏡（Wardrobe 的 id）。
+    /// 2026-12-27：毛線帽、圓眼鏡改成玩得到的，這裡換成完整版才有的兩件（WearRule.fullOnly）
     private static let model = SlimeLook(
         kind: .taro, stage: .adult, ease: 1, traits: [],
-        outfit: SlimeOutfit(hat: "hat-knit", face: "face-glasses"))
+        outfit: SlimeOutfit(hat: "hat-beret", face: "face-shades"))
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: Rd.lg, style: .continuous)
@@ -384,7 +385,7 @@ private struct PaywallPicture: View {
         }
     }
 
-    /// 戴著帽子和眼鏡的牠，旁邊一盆盆栽。沒買的人也要看得到穿戴，所以用試穿的畫法（tryOn）；不動
+    /// 戴著帽子和墨鏡的牠，旁邊一盆盆栽。沒買的人也要看得到穿戴，所以用試穿的畫法（tryOn）；不動
     private var dress: some View {
         // 牠是主角：站在中間偏左一點，盆栽小小的靠右下，兩個站在同一條底線上（離小圖底 12）。
         // 牠最高 38，上面帽子再高出寬的 0.24，整個還在小圖裡面

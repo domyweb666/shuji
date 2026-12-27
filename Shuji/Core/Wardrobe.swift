@@ -1,7 +1,8 @@
 import Foundation
 
 // 牠的穿戴目錄（docs/完整版買斷-規格.md 第 4 項、docs/外觀與擺飾-素材盤點.md）。
-// 三格各 4 件，一共 12 件，完整版一買就全部有。不做用天數換、不做抽。
+// 三格各 4 件，一共 12 件。2026-12-27 起：4 件玩得到（做到第 7、21、45 天、有一隻畢業，WearRule.swift），
+// 其餘 8 件是完整版的；買了完整版 12 件全部有。不做抽。
 // 圖是 .uiux/外觀與佈置-2026-12-25/穿戴.py 出的（Assets 的 Outfit/Outfit-<id>），app 和小工具各放一份。
 // 存檔存的是每一件的 id（SlimeBirth.outfit，FullNine.swift）；id 定了就不改，改了舊存檔會對不到。
 // 這裡只有資料和純函式；怎麼畫在 Shuji/Views/SlimeArt.swift 的 SlimeDraw.details()。
@@ -128,10 +129,11 @@ extension SlimeOutfit {
 
 extension SlimeLook {
     /// 畫面上真的要畫的穿戴。full 是完整版能不能用（Purchases.shared.can(.outfit)）：
-    /// 沒買、退款了都不畫，存檔裡的留著。蛋沒有頭也沒有眼睛，不穿
+    /// 沒買、退款了只畫玩到的那幾件（gifts，WearRule.swift），其他的不畫，存檔裡的留著。蛋沒有頭也沒有眼睛，不穿
     func worn(full: Bool) -> SlimeOutfit? {
-        guard full, stage != .egg, let outfit else { return nil }
-        let now: SlimeOutfit = outfit.known
+        guard stage != .egg, let outfit else { return nil }
+        let known: SlimeOutfit = outfit.known
+        let now: SlimeOutfit = full ? known : known.kept(gifts)
         return now.isEmpty ? nil : now
     }
 

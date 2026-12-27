@@ -35,7 +35,7 @@ enum SlimeRigTune {
     /// 瞄準的時候第二根手指放上來：第一根還沒拉超過這麼遠（點）就改成兩指捏
     static let slingSwitch: Double = 24
     /// 掰成兩隻：1 開、0 關（捏捏史萊姆 2026-12-15 之後預設是關的，這裡開著，多米要的是掰得開）
-    static let split: Double = 1
+    static let split: Double = 0   // 多米 2026-12-27：掰成兩隻再合回拿掉
     /// 拉到極限要撐幾秒才斷（捏捏史萊姆是 12，等於幾乎不會斷）
     static let splitHold: Double = 1.2
 

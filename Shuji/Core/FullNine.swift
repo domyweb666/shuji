@@ -12,7 +12,7 @@ import Foundation
 // MARK: - 穿戴
 
 /// 牠身上戴的：帽子、頭上的小東西、臉上的小東西，各一格。存的是那一件的 id，沒戴是 nil。
-/// 買了又退款也留著，畫不畫看 Purchases.shared.can(.outfit)
+/// 買了又退款也留著，畫不畫看 Purchases.shared.can(.outfit)；玩到的那 4 件沒買也畫（WearRule.swift）
 struct SlimeOutfit: Codable, Equatable {
     var hat: String? = nil
     var head: String? = nil

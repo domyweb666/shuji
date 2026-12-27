@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 // 架子牆自己的零件（docs/房間三面牆-規格.md 第二節「架子牆」，B 包）。
 // 牆本身在 FarmView.swift；這裡有：木架上要排什麼（ShelfWallData／ShelfWallItem）、一層一層的木架（ShelfWallRows）、
@@ -469,7 +470,8 @@ struct BoxSheet: View {
 
 /// 點帽架攤開的那面牆（畫板 11）：三排掛鉤各 4 件、牠站在一塊木板上、梅紫「好了」。
 /// 點哪一件牠就戴上，那個鉤子空出來；再點一下拿下來。
-/// 沒買完整版照樣能試穿；按「好了」有換才開付費頁，買成了直接套用（跟 OutfitSheet 的 confirm／paywallClosed 同一套）
+/// 2026-12-27：12 件分兩種（Core/WearRule.swift）。玩得到的 4 件拿到了就能穿、能存，還沒拿到的畫淡、下面寫怎麼拿，點了只講一句；
+/// 完整版的 8 件沒買照樣能試穿，按「好了」身上有沒買的才開付費頁，買成了直接套用（跟 OutfitSheet 同一套）。買了的 12 件全有
 struct OutfitWall: View {
     var habitID: String
     var onDone: () -> Void
@@ -478,9 +480,15 @@ struct OutfitWall: View {
     @State private var draft: SlimeOutfit = SlimeOutfit()
     @State private var loaded: Bool = false
     @State private var paywall: Bool = false
+    /// 點了還沒拿到的那一件：「好了」上面講一句怎麼拿
+    @State private var hint: String? = nil
     private let purchases = Purchases.shared
 
     private var full: Bool { purchases.can(.outfit) }
+    /// 玩到的那幾件（id）
+    private var earned: Set<String> { store.state.earnedWear }
+    /// 現在能穿、能存的那幾件
+    private var owned: Set<String> { WearRule.owned(full: full, earned: earned) }
 
     var body: some View {
         let slime: SlimeProfile? = store.state.slimeProfile(habitID, today: store.today)
@@ -507,10 +515,11 @@ struct OutfitWall: View {
         }
     }
 
-    /// 牠現在存的那一套（不認得的 id 先拿掉）
+    /// 牠現在身上戴的那一套：存檔裡的，拿掉不認得的、現在不能穿的（沒買、退款後的完整版那幾件）
     private var saved: SlimeOutfit {
         let look: SlimeLook? = store.state.slimeProfile(habitID, today: store.today)?.look
-        return look?.outfit?.known ?? SlimeOutfit()
+        let known: SlimeOutfit = look?.outfit?.known ?? SlimeOutfit()
+        return known.kept(owned)
     }
 
     private func load() {
@@ -523,9 +532,6 @@ struct OutfitWall: View {
 
     private var racks: some View {
         VStack(alignment: .trailing, spacing: Sp.s4) {
-            if !full {
-                Chip("完整版")
-            }
             ForEach(OutfitSlot.allCases) { slot in
                 rack(slot)
             }
@@ -536,19 +542,42 @@ struct OutfitWall: View {
     }
 
     private func rack(_ slot: OutfitSlot) -> some View {
-        let items: [OutfitItem?] = Wardrobe.items(slot).map { item -> OutfitItem? in item }
+        let list: [OutfitItem] = Wardrobe.items(slot)
+        let items: [OutfitItem?] = list.map { item -> OutfitItem? in item }
         let picked: String? = draft[slot]
-        return HatRack(items: items, labels: true, picked: picked) { item in
+        let got: Set<String> = earned
+        // 名字下面那一行：還沒拿到的寫怎麼拿，沒買的寫「完整版」
+        var notes: [String: String] = [:]
+        var dim: Set<String> = []
+        for item in list {
+            if let note: String = WearRule.note(item.id, full: full, earned: got) { notes[item.id] = note }
+            if locked(item) { dim.insert(item.id) }
+        }
+        return HatRack(items: items, labels: true, picked: picked, notes: notes, dim: dim) { item in
             pick(slot, item)
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(slot.title)
     }
 
-    /// 點一件：戴上；點戴著的那一件：拿下來
+    /// 玩得到、但還沒拿到，也沒買完整版：現在戴不上
+    private func locked(_ item: OutfitItem) -> Bool {
+        WearRule.isGift(item.id) && !owned.contains(item.id)
+    }
+
+    /// 點一件：戴上；點戴著的那一件：拿下來。還沒拿到的那幾件不戴，講一句怎麼拿
     private func pick(_ slot: OutfitSlot, _ item: OutfitItem?) {
         guard let item else { return }
         Haptic.select()
+        if locked(item) {
+            let line: String? = WearRule.hint(item.id)
+            withAnimation(Feel.transition) { hint = line }
+            if let line { UIAccessibility.post(notification: .announcement, argument: line) }
+            return
+        }
+        if hint != nil {
+            withAnimation(Feel.transition) { hint = nil }
+        }
         if draft[slot] == item.id {
             draft[slot] = nil
         } else {
@@ -563,8 +592,19 @@ struct OutfitWall: View {
             if let slime {
                 preview(slime)
             }
-            DomyButton("好了", size: .large) { confirm() }
-                .frame(maxWidth: HomeSize.holdWidth)
+            // 字和按鈕靠近一點（8）
+            VStack(spacing: Sp.s2) {
+                if let hint {
+                    Text(hint)
+                        .domyType(Ty.footnote)
+                        .foregroundStyle(Theme.sub)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .transition(.opacity)
+                }
+                DomyButton("好了", size: .large) { confirm() }
+                    .frame(maxWidth: HomeSize.holdWidth)
+            }
         }
         .padding(.horizontal, Sz.screenMargin)
         .padding(.bottom, Sp.s6)
@@ -592,9 +632,10 @@ struct OutfitWall: View {
 
     // MARK: 套用
 
-    /// 買了的直接存。沒買的：跟現在存的一樣就只是關掉，有換才開付費頁
+    /// 身上每一件都能穿（買了完整版，或都是玩到的）：直接存。
+    /// 有完整版的還沒買：跟現在戴的一樣就只是關掉，有換才開付費頁
     private func confirm() {
-        if full {
+        if draft.kept(owned) == draft {
             store.setOutfit(habitID, to: draft)
             onDone()
         } else if draft == saved {

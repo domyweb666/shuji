@@ -26,10 +26,14 @@ final class RoomKitShots: XCTestCase {
         let inset: CGFloat = PageTabs.clearance + 34
         let board = RoomLayout(size: CGSize(width: 393, height: 852), top: 59, bottomInset: inset)
         XCTAssertEqual(board.floorY, 730, accuracy: 0.5)
-        XCTAssertEqual(board.cabinetTop, 517, accuracy: 0.5)
-        XCTAssertEqual(board.sky, 481, accuracy: 0.5)
+        // 2026-12-27 木櫃上多一行成長條（高 22）：木櫃高 30，牠站的線與窗跟著高 30
+        XCTAssertEqual(board.cabinetTop, 487, accuracy: 0.5)
+        XCTAssertEqual(board.sky, 451, accuracy: 0.5)
         XCTAssertEqual(board.doors.maxY, board.floorY, accuracy: 0.5, "櫃門下緣就是地板線")
-        XCTAssertEqual(board.holdRow.minY, board.cabinetTop + 12, accuracy: 0.5)
+        XCTAssertEqual(board.growRow.minY, board.cabinetTop + 8, accuracy: 0.5)
+        XCTAssertEqual(board.growRow.height, 22, accuracy: 0.5)
+        XCTAssertEqual(board.holdRow.minY, board.growRow.maxY + 12, accuracy: 0.5, "成長條離長按排 12")
+        XCTAssertEqual(board.growRow.minY - board.sky, 44, accuracy: 0.5, "成長條離牠站的線 44（墊布底在 20）")
         XCTAssertEqual(board.windowTop, 79, accuracy: 0.5)
         XCTAssertEqual(board.corkRows, 2)
         XCTAssertFalse(board.short)
@@ -38,8 +42,8 @@ final class RoomKitShots: XCTestCase {
 
         let se = RoomLayout(size: RoomShot.se, top: 20, bottomInset: PageTabs.clearance)
         XCTAssertEqual(se.floorY, 579, accuracy: 0.5)
-        XCTAssertEqual(se.sky, 330, accuracy: 0.5)
-        XCTAssertEqual(se.windowHeight, 278, accuracy: 0.5)
+        XCTAssertEqual(se.sky, 300, accuracy: 0.5)
+        XCTAssertEqual(se.windowHeight, 248, accuracy: 0.5)
         XCTAssertEqual(se.corkRows, 1)
         XCTAssertTrue(se.short, "iPhone SE：便條貼到窗框頂，把手換到右邊窗框")
         XCTAssertEqual(se.noteOrigin.y, se.windowTop + 6, accuracy: 0.5)
