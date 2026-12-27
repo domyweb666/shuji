@@ -174,7 +174,7 @@ struct TodayView: View {
         if store.state.letgo == nil {
             if store.state.log(on: t) == nil {
                 let lit: Bool = store.state.candle(today: t, full: Purchases.shared.can(.streak)).isLit
-                rows.append(SillNoteRow(id: "skip", title: "今天跳過", note: lit ? "蠟燭不會熄" : nil,
+                rows.append(SillNoteRow(id: "skip", title: "今天跳過", note: lit ? RoomRule.skipNote : nil,
                                         action: { openSheet(.skip) }))
             } else {
                 rows.append(SillNoteRow(id: "undo", title: "復原今天", action: { undoToday() }))

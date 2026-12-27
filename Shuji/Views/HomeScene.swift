@@ -111,7 +111,8 @@ struct HomeWindow: Equatable {
 
     /// 風鈴畫多大（窗戶窄就跟著小）；窗洞太矮不掛
     var bell: CGSize? {
-        guard hole.height >= HomeScene.bell.height * 1.6 else { return nil }
+        // 2026-12-27 窗台清乾淨：RoomRule.sillChime 關著就不掛
+        guard RoomRule.sillChime, hole.height >= HomeScene.bell.height * 1.6 else { return nil }
         let scale: CGFloat = min(1, hole.width / 328)
         return CGSize(width: HomeScene.bell.width * scale, height: HomeScene.bell.height * scale)
     }
@@ -187,7 +188,10 @@ struct HomeScene: View {
                 .resizable()
                 .frame(width: width, height: HomeScene.sillHeight)
                 .padding(.top, max(0, sillTop))
-            prop("Home-Candle", HomeScene.candle, x: Sp.s4 + HomeScene.candle.width / 2, foot: HomeScene.propFoot)
+            // 2026-12-27 窗台清乾淨：蠟燭看 RoomRule.sillCandle，關著不畫
+            if RoomRule.sillCandle {
+                prop("Home-Candle", HomeScene.candle, x: Sp.s4 + HomeScene.candle.width / 2, foot: HomeScene.propFoot)
+            }
             prop("Home-Jar", HomeScene.jar, x: width - Sp.s4 - HomeScene.jar.width / 2, foot: HomeScene.propFoot)
             prop("Home-Cloth", cloth, x: width / 2, foot: HomeScene.clothFoot)
         }

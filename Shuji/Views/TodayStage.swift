@@ -531,6 +531,11 @@ struct TodayStage: View {
         let canPull: Bool = aimingNow && opened && (place?.roomy ?? false)
         var look: SlimeLook = p.look
         if chewing, let oldTraits { look.traits = oldTraits }
+        // 接物理的時候要把牠拍成圖：照現在畫的這一隻，不動、表情另外給
+        let shown: SlimeLook = look
+        let dozing: Bool = asleep
+        let flowered: Bool = back
+        let wide: CGFloat = size.width
         // 卡開著的時候牠先不動
         return SlimeView(look: look, width: size.width, asleep: asleep,
                          moving: watched && !showCard && !naming, bloom: back)
@@ -546,7 +551,13 @@ struct TodayStage: View {
                                    look: p.look, moves: p.moves,
                                    onPull: canPull ? { pulled($0) } : nil,
                                    onFling: canPull ? { fling($0, p, size: size, sky: sky, place: place) } : nil,
-                                   lift: reach))
+                                   lift: reach,
+                                   portrait: { mood in
+                                       AnyView(SlimeView(look: shown, width: wide, asleep: dozing && mood == nil,
+                                                         moving: false, bloom: flowered)
+                                           .environment(\.slimeMood, mood))
+                                   },
+                                   portraitKey: "\(shown.traits.count)-\(dozing)-\(flowered)"))
             // 換習慣就是換一隻，不要從上一隻變過去
             .id(p.id)
             .transition(.identity)

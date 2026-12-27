@@ -14,6 +14,7 @@ import UIKit
 ///   Room-Sill-Dug     畢業頁：木櫃上紙卡與「孵下一顆蛋」，下面露地板
 ///   Room-Sill-SE      iPhone SE（375×667）
 ///   Room-Sill-XXL     大字（xxLarge）
+/// 2026-12-27 起窗台不擺蠟燭、風鈴（RoomRule.sillCandle／sillChime 都關著），上面寫到蠟燭的地方圖裡不會有。
 /// 拍法與資料用 RoomShotKit.swift 的 RoomShot、ScreenshotTests.swift 的 ShotData。
 @MainActor
 final class RoomSillShots: XCTestCase {

@@ -95,6 +95,12 @@ enum Haptic {
         light.impactOccurred(intensity: 0.3 + 0.7 * min(1, max(0, power)))
     }
 
+    /// 窗台那隻接了捏捏史萊姆的物理（Rig/SlimeRigHost.swift）：拉長、搓、快斷了那種細細的一下，力道 0 到 1
+    static func grain(_ power: Double) {
+        guard VeggieHaptics.isEnabled else { return }
+        light.impactOccurred(intensity: 0.15 + 0.6 * min(1, max(0, power)))
+    }
+
     /// 成就貼紙貼上去那一下
     static func thunk() {
         guard VeggieHaptics.isEnabled else { return }

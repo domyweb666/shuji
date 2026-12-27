@@ -198,8 +198,11 @@ struct SillProps: View {
         let candleY: CGFloat = sky + SillSize.propFoot - RoomSize.candle.height / 2
         let jarY: CGFloat = sky + SillSize.propFoot - RoomSize.jar.height / 2
         ZStack {
-            candleButton(candle)
-                .position(x: Sp.s4 + RoomSize.candle.width / 2, y: candleY)
+            // 2026-12-27 窗台清乾淨：蠟燭看 RoomRule.sillCandle，關著就沒有這一顆，連著幾天改由罐子講
+            if RoomRule.sillCandle {
+                candleButton(candle)
+                    .position(x: Sp.s4 + RoomSize.candle.width / 2, y: candleY)
+            }
             jarButton(drops)
                 .position(x: width - Sp.s4 - RoomSize.jar.width / 2, y: jarY)
         }
@@ -217,7 +220,9 @@ struct SillProps: View {
     }
 
     private func jarButton(_ drops: Int) -> some View {
-        let line: String = RoomRule.jarLine(drops)
+        let streak: String? = RoomRule.sillCandle ? nil
+            : store.state.streakLine(today: store.today, full: Purchases.shared.can(.streak))
+        let line: String = RoomRule.jarLine(drops, streak: streak)
         return Button { store.show(line) } label: {
             JellyJar(drops: drops, size: RoomSize.jar)
                 .contentShape(Rectangle())

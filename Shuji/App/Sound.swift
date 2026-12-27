@@ -33,6 +33,9 @@ final class SoundPlayer {
     /// 拎起來啵一聲、落地（同一批錄音，各四段）。第一次拎才讀
     private var unstickClips: [AVAudioPCMBuffer]?
     private var landClips: [AVAudioPCMBuffer]?
+    /// 拉長的那一聲、黏在牆上（同一批錄音，各四段，2026-12-27 接物理時搬來）。第一次用到才讀
+    private var stretchClips: [AVAudioPCMBuffer]?
+    private var clingClips: [AVAudioPCMBuffer]?
     private var turn = 0
     private var idle: DispatchWorkItem?
     private var observers: [NSObjectProtocol] = []
@@ -164,6 +167,26 @@ final class SoundPlayer {
             if self.landClips == nil { self.landClips = self.clips("ai-fx-land", count: 4) }
             self.turn += 1
             self.playOne(self.landClips, now: true)
+        }
+    }
+
+    /// 被拉長：短短黏黏的一聲。不切掉前面的，連著拉的時候才接得起來
+    func stretch() {
+        queue.async { [weak self] in
+            guard let self else { return }
+            if self.stretchClips == nil { self.stretchClips = self.clips("ai-pull-strand", count: 4) }
+            self.turn += 1
+            self.playOne(self.stretchClips)
+        }
+    }
+
+    /// 黏到牆上
+    func cling() {
+        queue.async { [weak self] in
+            guard let self else { return }
+            if self.clingClips == nil { self.clingClips = self.clips("ai-fx-cling", count: 4) }
+            self.turn += 1
+            self.playOne(self.clingClips, now: true)
         }
     }
 

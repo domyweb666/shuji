@@ -19,6 +19,8 @@ enum SlimeSoftTune {
     static let tapSeconds: Double = 0.25
     /// 啵、落地的聲音與震動最少隔多久
     static let fxGap: Double = 0.6
+    /// 接物理那條路（Rig/SlimeRigHost.swift）把牠拍成圖，一點最多幾個 pixel（再多只是吃記憶體）
+    static let shotScale: CGFloat = 2
 }
 
 /// 手指正按在牠身上：從哪開始、拖了多少、最遠走到多遠、幾時按下去的、那時牠的位子在螢幕哪裡

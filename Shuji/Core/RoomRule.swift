@@ -76,6 +76,13 @@ enum RoomRule {
     /// 櫃門上最多幾張貼紙
     static let doorSlots: Int = 6
 
+    /// 窗台上擺不擺這兩樣（2026-12-27 多米：窗台不要擺太多東西，只留牠、墊布、地瓜罐）。
+    /// 要擺回來把這裡改成 true 就好，圖和畫法都還在（HomeScene、SillProps、HomeWindow.bell 都看這兩個）。
+    /// 蠟燭收起來的時候，「連著 N 天」改接在點地瓜罐的那一句後面（jarLine(_:streak:)）；
+    /// 風鈴收起來的時候，彈出去也不會撞到它（HomeWindow.bellSpot 是 nil）
+    static let sillCandle: Bool = false
+    static let sillChime: Bool = false
+
     /// 木架上一個位子多寬：在養的、蛋、畢業的、小東西（擺飾與紀念品）
     static let seatRaising: CGFloat = 112
     static let seatEgg: CGFloat = 72
@@ -91,6 +98,15 @@ enum RoomRule {
     static func jarLine(_ drops: Int) -> String {
         drops > 0 ? "這週做了 \(drops) 天" : "這週還沒有地瓜"
     }
+
+    /// 蠟燭沒擺的時候點罐子講的：後面接「連著 12 天」（streak 給 `streakLine(today:full:)`，沒有就只講罐子那一句）
+    static func jarLine(_ drops: Int, streak: String?) -> String {
+        guard let streak else { return jarLine(drops) }
+        return jarLine(drops) + "，" + streak
+    }
+
+    /// 便條大卡「今天跳過」右邊的小字：連著的天數不會因為跳過斷掉。蠟燭沒擺就不提蠟燭
+    static var skipNote: String { sillCandle ? "蠟燭不會熄" : "連著的天數不會斷" }
 
     /// 點草帽的提示條，不給數字。nil（沒在養、還是蛋）沒有話
     static func hatLine(_ done: Double?) -> String? {

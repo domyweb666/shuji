@@ -820,6 +820,7 @@ struct SlimeTraitChips: View {
 /// 掛在 SlimeView 外面：變形的支點在腳底，只有牠身上那一塊收得到手勢，位子不會跟著變形跑。
 /// 2026-12-25 一碰就陷：平常手指一碰就有反應、手指那一塊凹下去，有給 lift 的還能拎著走（Core/SlimeSoft.swift）。
 /// 瞄準中（拉彈弓）和減少動態走原本那條：按住 delay 再拖
+/// 2026-12-27：今天頁窗台那隻（有給 lift 和 portrait）改走第三條，接捏捏史萊姆整套物理，見下面「接捏捏史萊姆的物理」
 struct SlimeSqueeze: ViewModifier {
     /// 身體多寬（點），拖多遠算捏到底照這個比
     var width: CGFloat
@@ -837,6 +838,11 @@ struct SlimeSqueeze: ViewModifier {
     var onFling: ((CGSize) -> Bool)? = nil
     /// 能拎到哪（今天頁窗台那隻才給）。沒給就只捏、身體不走
     var lift: SlimeSoft.Bounds? = nil
+    /// 2026-12-27 窗台那隻接捏捏史萊姆的物理（Rig/SlimeRigHost.swift）：給了就是「牠平常的樣子怎麼畫」（表情給進去），
+    /// 拍成圖貼在物理上，兩指掰得開、拎得起來甩。要跟 lift 一起給才有用；沒給就照上面那幾條路。
+    /// portraitKey：畫出來會變、look 裡又沒有的東西（打盹、頭上的花），變了就重拍
+    var portrait: ((SlimeMood?) -> AnyView)? = nil
+    var portraitKey: String = ""
     @State private var flung: Bool = false
     /// 輪到第幾個、做了幾次、這次做哪個
     @State private var turn: Int = 0
@@ -854,6 +860,14 @@ struct SlimeSqueeze: ViewModifier {
     @State private var gripping: Bool = false
     @State private var poppedAt: Date = Date.distantPast
     @State private var landedAt: Date = Date.distantPast
+    /// 接物理那條路：兩塊畫面互相找、拍好的圖、物理那一層正在畫、瞄準中手指拉到哪、回到原位之後要不要做動作
+    @State private var rigLink = SlimeRigLink()
+    @State private var rigShots = SlimeRigShots()
+    @State private var rigActive: Bool = false
+    @State private var slingPull: CGSize? = nil
+    @State private var moveDue: Bool = false
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.displayScale) private var displayScale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// 截圖用：固定畫成被按著、或拎在半空
     @Environment(\.slimeSoftShot) private var shot
@@ -868,7 +882,9 @@ struct SlimeSqueeze: ViewModifier {
 
     func body(content: Content) -> some View {
         Group {
-            if softMode {
+            if rigMode, let lift {
+                rigBody(content, lift: lift)
+            } else if softMode {
                 softBody(content)
             } else {
                 oldBody(content)
@@ -1049,6 +1065,156 @@ struct SlimeSqueeze: ViewModifier {
             // 還在半空就不做動作，等牠掉回去
             if !lifted { release() }
         }
+    }
+
+    // MARK: 接捏捏史萊姆的物理（2026-12-27，Rig/SlimeRigHost.swift）
+
+    /// 窗台那隻：有給能拎到哪、有給怎麼拍，而且不是截圖固定畫的那兩種。
+    /// 這條路上手指全部由 SlimeRigTouch 收（多指、不用先按住），瞄準中一根手指往下拉就是彈弓；減少動態時不接物理，只剩點一下和彈弓
+    private var rigMode: Bool { lift != nil && portrait != nil && shot == nil }
+
+    /// 這些變了就重拍
+    private struct RigKey: Equatable {
+        var look: SlimeLook?
+        var width: CGFloat
+        var dark: Bool
+        var still: Bool
+        var extra: String
+    }
+
+    private func rigBody(_ content: Content, lift: SlimeSoft.Bounds) -> some View {
+        let pulling: Bool = slingPull != nil
+        let shape: CGSize = slingShape
+        // 拉彈弓的時候擠成 > <，放開笑一下
+        let face: SlimeMood? = pulling ? SlimeMood.squeeze : (pleased ? SlimeMood.happy : nil)
+        // 物理那一層蓋多大：左右到能拎到的邊、往上到能拎到的頂，底跟位子的底對齊
+        let bodyWide: CGFloat = width * bodyScale
+        let under: CGFloat = seat.height * (1 - anchor.y)
+        let bodyTall: CGFloat = seat.height * anchor.y * bodyScale
+        let hostWide: CGFloat = max(seat.width, bodyWide + CGFloat(lift.left + lift.right))
+        let hostTall: CGFloat = max(seat.height, under + bodyTall + CGFloat(lift.up))
+        let spot = CGRect(x: (hostWide - seat.width) / 2, y: hostTall - seat.height, width: seat.width, height: seat.height)
+        // 收手指的那一塊：平常只蓋牠身上，物理在畫的時候跟那一層一樣大（拎到旁邊也抓得到）
+        let padWide: CGFloat = rigActive ? hostWide : min(hostWide, bodyWide + Sp.s4)
+        let padTall: CGFloat = rigActive ? hostTall : min(hostTall, under + bodyTall + Sp.s4)
+        let colors: SlimeShape? = look.map { SlimeShape.of($0.kind) }
+        let key = RigKey(look: look, width: width, dark: scheme == .dark, still: reduceMotion, extra: portraitKey)
+        return acted(content)
+            .transformEnvironment(\.slimeMood) { mood in
+                if let face { mood = face }
+            }
+            .modifier(SlimeLean(shift: slingLean, foot: anchor.y))
+            .scaleEffect(x: shape.width, y: shape.height, anchor: anchor)
+            .animation(Feel.open, value: pulling)
+            // 物理那一層在畫的時候，這一隻先藏起來
+            .opacity(rigActive ? 0 : 1)
+            .background {
+                GeometryReader { geo in
+                    Color.clear.onChange(of: geo.size, initial: true) { _, size in seat = size }
+                }
+            }
+            .overlay(alignment: .bottom) {
+                if seat.width > 0, seat.height > 0 {
+                    ZStack(alignment: .bottom) {
+                        SlimeRigStage(link: rigLink, seat: spot, pad: width * SlimeSoftTune.dentPad,
+                                      normal: rigShots.normal, squeezed: rigShots.squeezed,
+                                      artScale: rigShots.scale, artKey: String(rigShots.serial),
+                                      physics: !reduceMotion, sling: onFling != nil,
+                                      tint: colors?.shell ?? Color.white, ink: colors?.ink ?? Color.black,
+                                      onActive: { on in rigWoke(on) },
+                                      onGrip: { held in rigGrip(held) },
+                                      onTap: {
+                                          moveDue = false
+                                          onTap?()
+                                      },
+                                      onSling: { pull in slingMoved(pull) },
+                                      onSlingEnd: { pull in slingEnded(pull) })
+                            .frame(width: hostWide, height: hostTall)
+                            .allowsHitTesting(false)
+                        SlimeRigTouch(link: rigLink)
+                            .frame(width: padWide, height: padTall)
+                    }
+                    .frame(width: hostWide, height: hostTall, alignment: .bottom)
+                    .accessibilityHidden(true)
+                }
+            }
+            .task(id: key) {
+                await MainActor.run { shootRig() }
+            }
+    }
+
+    /// 把牠平常的樣子拍成兩張圖（平常的臉、被捏著的臉），四周多留一截，草帽才不會被切
+    @MainActor
+    private func shootRig() {
+        let next: Int = rigShots.serial + 1
+        guard let portrait, !reduceMotion, width > 1 else {
+            rigShots = SlimeRigShots(serial: next)
+            return
+        }
+        let pad: CGFloat = width * SlimeSoftTune.dentPad
+        let scale: CGFloat = min(SlimeSoftTune.shotScale, displayScale)
+        let mode: ColorScheme = scheme
+        func take(_ mood: SlimeMood?) -> CGImage? {
+            let renderer = ImageRenderer(content: portrait(mood).padding(pad).environment(\.colorScheme, mode))
+            renderer.scale = scale
+            renderer.isOpaque = false
+            return renderer.cgImage
+        }
+        rigShots = SlimeRigShots(normal: take(nil), squeezed: take(SlimeMood.squeeze), scale: Double(scale), serial: next)
+    }
+
+    /// 物理那一層開始畫、畫完回到原位
+    private func rigWoke(_ on: Bool) {
+        rigActive = on
+        guard !on else { return }
+        // 回到原位了：笑一下，輪到的動作這時候才做
+        smile()
+        if moveDue {
+            moveDue = false
+            release()
+        }
+    }
+
+    /// 有手指按著：頁面先不捲、不翻
+    private func rigGrip(_ held: Bool) {
+        gripping = held
+        SlimeHold.shared.held = held
+        if !held, rigActive { moveDue = true }
+    }
+
+    /// 瞄準中手指在拉（nil：不拉了、被打斷）
+    private func slingMoved(_ pull: CGSize?) {
+        let before: CGSize? = slingPull
+        slingPull = pull
+        onPull?(pull)
+        if before == nil, pull != nil {
+            Haptic.squeeze()
+            SoundPlayer.shared.squeeze()
+        }
+    }
+
+    /// 瞄準中放手：拉夠遠就飛出去，不夠就彈回原位，當成捏一下
+    private func slingEnded(_ pull: CGSize) {
+        let flew: Bool = onFling?(pull) ?? false
+        slingPull = nil
+        onPull?(nil)
+        guard !flew else { return }
+        SoundPlayer.shared.unsqueeze()
+        smile()
+        release()
+    }
+
+    /// 拉彈弓的時候頭往手指那邊偏多少、身體壓成幾倍（跟原本那條一樣的算法）
+    private var slingLean: CGFloat {
+        guard let slingPull, !reduceMotion else { return 0 }
+        let far = CGFloat(FlingPull.full)
+        return max(-far, min(far, slingPull.width)) * 0.42
+    }
+
+    private var slingShape: CGSize {
+        guard let slingPull, !reduceMotion else { return CGSize(width: 1, height: 1) }
+        let tall: Double = FlingPull(dx: Double(slingPull.width), dy: Double(slingPull.height)).tall
+        return CGSize(width: 1 / tall.squareRoot(), height: tall)
     }
 
     /// 有給 look 才掛動作；沒給的（苗圃）跟原本一樣
