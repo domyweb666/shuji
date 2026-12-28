@@ -37,6 +37,30 @@ final class SoundPlayer {
     private var stretchClips: [AVAudioPCMBuffer]?
     private var clingClips: [AVAudioPCMBuffer]?
     private var turn = 0
+    /// 拉絲、搓揉兩條循環音（2026-12-28，照捏捏史萊姆 SlimeAudio 的 pullVoice、rubVoice）：音量、音高、亮度每一格跟著物理走
+    private final class LoopVoice {
+        let player = AVAudioPlayerNode()
+        let speed = AVAudioUnitVarispeed()
+        let eq = AVAudioUnitEQ(numberOfBands: 1)
+        var level: Double = 0
+        var playing: Bool = false
+        var takes: [AVAudioPCMBuffer]? = nil
+        init() {
+            let b = eq.bands[0]
+            b.filterType = .lowPass
+            b.frequency = 8000
+            b.bandwidth = 0.7
+            b.bypass = false
+        }
+    }
+    private let pullLoop = LoopVoice()
+    private let rubLoop = LoopVoice()
+    /// 拉多長（幾個半徑）、拉長得多快（抹平 60 毫秒）、上次幫引擎延命是幾時
+    private var loopStretch: Double = 0
+    private var loopSpeed: Double = 0
+    private var loopKeptAt: CFTimeInterval = 0
+    /// 只在主執行緒碰：放手之後還要再算多久（等聲音收完），到 0 就不再丟工作
+    private var loopTail: Double = 0
     private var idle: DispatchWorkItem?
     private var observers: [NSObjectProtocol] = []
 
@@ -190,7 +214,121 @@ final class SoundPlayer {
         }
     }
 
+    // MARK: 拉絲、搓揉循環音（窗台那隻接物理，Rig/SlimeRigHost.swift 每一格叫一次，主執行緒）
+
+    /// rub 搓得多用力（0 到 1，已經乘過 rubMax）、stretch 拉多長（幾個半徑）、open 手指多快拉開新的地方（每秒幾個半徑）、
+    /// grabbing 有沒有抓著、share 兩條循環音打幾折（有顆粒聲時 0.5）。數字照捏捏史萊姆 SlimeAudio.frame
+    func rigLoops(dt: Double, rub: Double, stretch: Double, open: Double, grabbing: Bool,
+                  pullMax: Double, rubMax: Double, share: Double) {
+        if grabbing || rub > 0.005 {
+            loopTail = 0.6
+        } else if loopTail > 0 {
+            loopTail -= dt
+        } else {
+            return
+        }
+        queue.async { [weak self] in
+            self?.driveLoops(dt: dt, rub: rub, stretch: stretch, open: open, grabbing: grabbing,
+                             pullMax: pullMax, rubMax: rubMax, share: share)
+        }
+    }
+
+    /// 物理那一層收掉：兩條循環音馬上停
+    func rigLoopsStop() {
+        loopTail = 0
+        queue.async { [weak self] in self?.stopLoops() }
+    }
+
     // MARK: 以下只在 queue 上跑
+
+    private static func clamp(_ x: Double, _ a: Double, _ b: Double) -> Double { max(a, min(b, x)) }
+
+    private func driveLoops(dt rawDt: Double, rub: Double, stretch rawStretch: Double, open rawOpen: Double, grabbing: Bool,
+                            pullMax: Double, rubMax: Double, share: Double) {
+        let dt: Double = SoundPlayer.clamp(rawDt, 0.001, 0.1)
+        let stretch: Double = grabbing ? rawStretch : 0
+        let vraw: Double = abs(stretch - loopStretch) / dt
+        loopStretch = stretch
+        loopSpeed += (vraw - loopSpeed) * (1 - exp(-dt / 0.06))
+        let st: Double = stretch
+        let v: Double = loopSpeed
+        // 拉絲：越細越高越亮、越快越大聲、撐著不動幾乎沒聲音；手指拉開新的地方有一層底
+        let pullOn: Double = 0.2
+        let open: Double = grabbing ? max(0, rawOpen) : 0
+        let base: Double = open > 0 ? pullMax * PullFxSet.g * min(1, open / PullFxSet.v) : 0
+        let pulling: Bool = grabbing && (stretch > pullOn || base > 0.005)
+        let gain: Double = (0.12 + 0.18 * (1 - exp(-max(0, st - 0.6) / 4))) * SoundPlayer.clamp((st - 0.2) / 0.4, 0, 1) + 0.88 * min(1, v / 2.5)
+        let loud: Double = stretch > pullOn ? pullMax * SoundPlayer.clamp(gain, 0, 1) : 0
+        let pullTarget: Double = (pulling ? max(loud, base) : 0) * share
+        let pullRate: Double = 0.85 * pow(2, 16 * (1 - exp(-st / 5)) / 12)
+        let pullLowpass: Double = 1000 + 7000 * (1 - exp(-st / 5))
+        drive(pullLoop, name: "ai-pull-loop", target: pullTarget, dt: dt, attack: 0.05, decay: 0.12,
+              rate: pulling ? pullRate : nil, lowpass: pulling ? pullLowpass : nil)
+        // 搓揉：拉遠了就讓給拉絲那一條
+        let duck: Double = SoundPlayer.clamp(1 - (st - 0.3) / 0.7, 0, 1)
+        let level: Double = SoundPlayer.clamp(rub, 0, 1) * duck * share
+        let n: Double = rubMax > 0 && share > 0 ? SoundPlayer.clamp(level / share / rubMax, 0, 1) : 0
+        drive(rubLoop, name: "ai-rub-loop61", target: level, dt: dt, attack: 0.06, decay: 0.06,
+              rate: 0.94 + 0.12 * n, lowpass: 1400 + 2600 * n)
+        // 還在響就不要讓引擎被暫停（一秒延一次就夠）
+        if pullLoop.playing || rubLoop.playing {
+            let now: CFTimeInterval = CACurrentMediaTime()
+            if now - loopKeptAt > 1 {
+                loopKeptAt = now
+                scheduleIdle()
+            }
+        }
+    }
+
+    private func drive(_ v: LoopVoice, name: String, target: Double, dt: Double, attack: Double, decay: Double,
+                       rate: Double?, lowpass: Double?) {
+        // 引擎被系統停掉了（來電、進背景）：當成沒在播，下次要響再重開
+        if v.playing && !engine.isRunning {
+            v.playing = false
+            v.level = 0
+        }
+        if target > 0.005 && !v.playing {
+            if v.takes == nil { v.takes = clips(name, count: 4) }
+            guard let takes = v.takes, !takes.isEmpty, start() else { return }
+            v.player.stop()
+            v.player.volume = 0
+            v.level = 0
+            v.player.scheduleBuffer(takes[Int.random(in: 0..<takes.count)], at: nil, options: .loops, completionHandler: nil)
+            v.player.play()
+            v.playing = true
+            loopKeptAt = CACurrentMediaTime()
+            scheduleIdle()
+        }
+        guard v.playing else { return }
+        v.level += (target - v.level) * (1 - exp(-dt / (target > v.level ? attack : decay)))
+        v.player.volume = Float(v.level)
+        if let rate { v.speed.rate += (Float(rate) - v.speed.rate) * Float(1 - exp(-dt / 0.03)) }
+        if let lowpass { v.eq.bands[0].frequency += (Float(lowpass) - v.eq.bands[0].frequency) * Float(1 - exp(-dt / 0.03)) }
+        if target <= 0.005 && v.level < 0.004 {
+            v.player.stop()
+            v.playing = false
+            v.level = 0
+        }
+    }
+
+    private func stopLoops() {
+        for v in [pullLoop, rubLoop] where v.playing {
+            v.player.stop()
+            v.playing = false
+            v.level = 0
+        }
+        loopStretch = 0
+        loopSpeed = 0
+    }
+
+    private func attach(_ v: LoopVoice) {
+        engine.attach(v.player)
+        engine.attach(v.speed)
+        engine.attach(v.eq)
+        engine.connect(v.player, to: v.speed, format: format)
+        engine.connect(v.speed, to: v.eq, format: format)
+        engine.connect(v.eq, to: engine.mainMixerNode, format: format)
+    }
 
     private func playOne(_ clips: [AVAudioPCMBuffer]?, now: Bool = false) {
         guard let clips, !clips.isEmpty else { return }
@@ -217,6 +355,8 @@ final class SoundPlayer {
         engine.connect(player, to: engine.mainMixerNode, format: format)
         engine.attach(chimePlayer)
         engine.connect(chimePlayer, to: engine.mainMixerNode, format: format)
+        attach(pullLoop)
+        attach(rubLoop)
         wired = true
     }
 
@@ -287,6 +427,7 @@ final class SoundPlayer {
         guard wired else { return }
         if player.isPlaying { player.stop() }
         if chimePlayer.isPlaying { chimePlayer.stop() }
+        stopLoops()
         if engine.isRunning { engine.stop() }
     }
 

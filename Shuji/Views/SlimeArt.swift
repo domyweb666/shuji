@@ -179,6 +179,10 @@ struct SlimeView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.colorScheme) private var scheme
     @Environment(\.slimeMood) private var mood
+    /// 先停在靜止的樣子（窗台那隻換成物理那一層的時候）
+    @Environment(\.slimeHush) private var hush
+    /// 從什麼時候開始慢慢動回來。平常是很久以前（照常動）；停著的時候是很久以後（一點都不動）
+    @State private var easeFrom: Date = Date.distantPast
 
     /// 配件、草帽、穿戴的帽子最多高出位子多少（寬的倍數）。
     /// 穿戴的帽子都畫在這個高度裡（.uiux/外觀與佈置-2026-12-25/穿戴.py，最高的離帽緣 25.3 個單位）
@@ -235,8 +239,12 @@ struct SlimeView: View {
 
     var body: some View {
         let look: SlimeLook = dressed(full: tryOn || Purchases.shared.can(.outfit))
-        return TimelineView(.animation(minimumInterval: interval, paused: still)) { timeline in
-            let pose = still ? SlimePose.rest : SlimePose.at(timeline.date, look: look, asleep: asleep)
+        let frozen: Bool = still || hush
+        return TimelineView(.animation(minimumInterval: interval, paused: frozen)) { timeline in
+            let pose = frozen
+                ? SlimePose.rest
+                : SlimePose.at(timeline.date, look: look, asleep: asleep)
+                    .eased(SlimePose.wake(timeline.date, since: easeFrom))
             SlimeFigure(look: look, width: width, asleep: asleep, blink: pose.blink, dark: scheme == .dark, mood: mood)
                 .equatable()
                 .overlay { headFlower(look) }
@@ -245,6 +253,10 @@ struct SlimeView: View {
                 .offset(y: -CGFloat(pose.lift) * width)
         }
         .frame(width: width, height: SlimeView.height(look.kind, width: width))
+        // 停住的那一刻先記成「還沒開始」，放開之後才從靜止的樣子慢慢動回來，中間不會跳一下
+        .onChange(of: hush) { _, quiet in
+            easeFrom = quiet ? Date.distantFuture : Date()
+        }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(SlimeView.label(look))
         .accessibilityAddTraits(.isImage)
@@ -278,6 +290,26 @@ struct SlimePose: Equatable {
     var blink: Bool = false
 
     static let rest = SlimePose()
+
+    /// 停住之後多久動回原本的幅度（秒）
+    private static let wakeSeconds: Double = 0.8
+
+    /// 從 since 開始算，現在動回幾成（0 到 1，頭尾放慢）
+    static func wake(_ date: Date, since: Date) -> Double {
+        let u: Double = max(0, min(1, date.timeIntervalSince(since) / wakeSeconds))
+        return u * u * (3 - 2 * u)
+    }
+
+    /// 動的幅度打幾折：0 就是靜止的樣子，1 照原本
+    func eased(_ k: Double) -> SlimePose {
+        guard k < 1 else { return self }
+        var out: SlimePose = self
+        out.wide = 1 + (wide - 1) * k
+        out.tall = 1 + (tall - 1) * k
+        out.lift = lift * k
+        out.tilt = tilt * k
+        return out
+    }
 
     private static let breath: Double = 4
     private static let sleepBreath: Double = 6
@@ -324,6 +356,20 @@ struct SlimePose: Equatable {
     private mutating func squash(_ a: Double) {
         tall *= 1 - a
         wide *= 1 + a * 0.7
+    }
+}
+
+// MARK: 先停著
+
+private struct SlimeHushKey: EnvironmentKey {
+    static let defaultValue: Bool = false
+}
+
+extension EnvironmentValues {
+    /// 窗台那隻換成物理那一層的時候給 true：SlimeView 先停在靜止的樣子（不呼吸、不跳），放開之後慢慢動回來
+    var slimeHush: Bool {
+        get { self[SlimeHushKey.self] }
+        set { self[SlimeHushKey.self] = newValue }
     }
 }
 
@@ -902,6 +948,8 @@ struct SlimeSqueeze: ViewModifier {
     @State private var rigLink = SlimeRigLink()
     @State private var rigShots = SlimeRigShots()
     @State private var rigActive: Bool = false
+    /// 藏著的那一隻先停在靜止的樣子（手放開到換回來這一段）
+    @State private var rigHush: Bool = false
     @State private var slingPull: CGSize? = nil
     @State private var moveDue: Bool = false
     @Environment(\.colorScheme) private var scheme
@@ -914,6 +962,8 @@ struct SlimeSqueeze: ViewModifier {
     static let delay: Double = 0.15
     /// 放開之後笑多久
     private static let smileSeconds: Double = 0.9
+    /// 換成物理那一層的時候，原本那一隻多久淡掉（秒）
+    private static let rigFade: Double = 0.08
 
     /// 一碰就陷：平常都走這條。瞄準中（拉彈弓）、減少動態走原本那條
     private var softMode: Bool { !reduceMotion && onFling == nil }
@@ -1144,8 +1194,11 @@ struct SlimeSqueeze: ViewModifier {
             .modifier(SlimeLean(shift: slingLean, foot: anchor.y))
             .scaleEffect(x: shape.width, y: shape.height, anchor: anchor)
             .animation(Feel.open, value: pulling)
-            // 物理那一層在畫的時候，這一隻先藏起來
+            // 物理那一層貼的是牠靜止的樣子：手放開之後這一隻（藏著的）先停在靜止的樣子，換回來的那一格兩邊才會一樣，之後慢慢動回來（SlimeView 讀 slimeHush）
+            .environment(\.slimeHush, rigHush)
+            // 物理那一層在畫的時候，這一隻先藏起來。藏的那一下很短地淡掉（牠平常在呼吸，跟靜止的圖差一點點，直接換會跳）；換回來不淡
             .opacity(rigActive ? 0 : 1)
+            .animation(rigActive ? Animation.linear(duration: SlimeSqueeze.rigFade) : nil, value: rigActive)
             .background {
                 GeometryReader { geo in
                     Color.clear.onChange(of: geo.size, initial: true) { _, size in seat = size }
@@ -1205,6 +1258,7 @@ struct SlimeSqueeze: ViewModifier {
     private func rigWoke(_ on: Bool) {
         rigActive = on
         guard !on else { return }
+        rigHush = false
         // 回到原位了：笑一下，輪到的動作這時候才做
         smile()
         if moveDue {
@@ -1217,7 +1271,10 @@ struct SlimeSqueeze: ViewModifier {
     private func rigGrip(_ held: Bool) {
         gripping = held
         SlimeHold.shared.held = held
-        if !held, rigActive { moveDue = true }
+        if !held, rigActive {
+            moveDue = true
+            rigHush = true
+        }
     }
 
     /// 瞄準中手指在拉（nil：不拉了、被打斷）

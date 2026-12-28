@@ -1,6 +1,7 @@
 import SwiftUI
 import UIKit
 import UIKit.UIGestureRecognizerSubclass
+import VeggieKit
 
 // 窗台那隻接上捏捏史萊姆的物理（2026-12-27，多米真機：不能用兩隻手指掰開）。
 // 物理本體是整檔搬來的 SlimeRig.swift；這個檔是接的那一層，照捏捏史萊姆的 SlimeView.swift 寫：
@@ -9,6 +10,10 @@ import UIKit.UIGestureRecognizerSubclass
 //
 // 平常（沒人碰）畫面上是 SwiftUI 的 SlimeView，這一層是空的、也不算物理。手指一碰才換成這一層；
 // 放開、停穩之後滑回原位，再換回 SlimeView。分成兩隻的時候等牠們自己合回去，等太久就直接收掉，不存檔。
+//
+// 2026-12-28 多米真機說手感很爛，照小雲朵（情感安慰小雲朵 ios/NieNie）把接的這一層補齊：
+// 震動改用 Core Haptics（SlimeRigHaptics，每種事件各自的強度、放手連震、跟著拉力的連續震動）、拉絲和搓揉兩條循環音、
+// 按下去的凹有明暗、物理在畫的時候整塊都收手指、建好先空跑讓牠壓實、放手之後晚一點才收走。
 
 /// 兩塊畫面（畫的那一塊、收手指的那一塊）靠這個找到對方
 final class SlimeRigLink {
@@ -71,7 +76,7 @@ final class SlimeTouchRecognizer: UIGestureRecognizer {
     override func canBePrevented(by preventingGestureRecognizer: UIGestureRecognizer) -> Bool { false }
 }
 
-/// 收手指的那一塊：透明，只有牠身上（和分出去的那一隻）才算碰到
+/// 收手指的那一塊：透明。平常只有牠身上（和分出去的那一隻）才算碰到；物理那一層在畫的時候整塊都算（SlimeRigView.claims）
 final class SlimeRigPad: UIView {
     let link: SlimeRigLink
     private let recognizer = SlimeTouchRecognizer()
@@ -161,6 +166,8 @@ final class SlimeRigView: UIView {
     private var firstFrom: CGPoint = CGPoint.zero
     private var firstFar: Double = 0
     private var most: Int = 0
+    /// 第一根手指是不是落在牠身上（落在旁邊的只是推牠，不算點一下、也不拉彈弓）
+    private var firstOnBody: Bool = true
 
     private let gooLayer = CAShapeLayer()
     private let twinLayer = CAShapeLayer()
@@ -249,6 +256,9 @@ final class SlimeRigView: UIView {
         made.hostSill = (floor: floor, left: 2, right: Double(bounds.width) - 2)
         made.setup(width: Double(bounds.width), height: Double(bounds.height))
         guard made.N > 2, made.bnd.count > 2 else { return }
+        // 先空跑一下讓牠在窗台上壓實（小雲朵一打開就一直在跑，手碰到的時候早就站穩了）。這時候還沒接 onEvent，落地不會出聲、不會震
+        for _ in 0..<SlimeRigTune.settleSteps { made.update(SlimeRigTune.settleStep) }
+        guard made.N > 2, made.bnd.count > 2 else { return }
         rig = made
         remap(made)
         // 物理一開始站的地方，對到圖上牠原本的地方
@@ -266,7 +276,11 @@ final class SlimeRigView: UIView {
         }
         shiftX = n > 0 ? sx / n : 0
         shiftY = n > 0 ? sy / n : 0
-        made.onEvent = { [weak self] event in self?.fx.play(event) }
+        made.onEvent = { [weak self, weak made] event in
+            guard let self, let made else { return }
+            self.fx.play(event, rig: made)
+        }
+        fx.warm()
     }
 
     /// 物理的原形外框（補點、分裂之後粒子數會變，變了就重量）
@@ -298,14 +312,22 @@ final class SlimeRigView: UIView {
 
     // MARK: 碰不碰得到
 
-    /// 這一點算不算碰到牠（這一層的座標）
+    /// 這一點收不收（這一層的座標）。
+    /// 物理那一層正在畫、還沒開始滑回家：整塊都收，落在身體外面的手指物理會當成推牠（小雲朵 SlimeView 整個畫面都收、全部送進物理）。
+    /// 平常只收牠身上的：外面是左右翻頁的頁面，整塊都收的話頁面就翻不動了。瞄準中（彈弓）也只收身上的
     func claims(_ point: CGPoint) -> Bool {
+        if active, !homing, rig != nil, mode != Mode.sling { return bounds.contains(point) }
+        return onBody(point)
+    }
+
+    /// 這一點算不算碰到牠身上
+    private func onBody(_ point: CGPoint) -> Bool {
         let x: Double = Double(point.x)
         let y: Double = Double(point.y)
         guard let rig, active || physicsOn else { return bodyRect.contains(point) }
         let ring = outline(rig)
         if SlimeRigMath.inside(x, y, ring) { return true }
-        let slop: Double = SlimeRigTune.touchSlop
+        let slop: Double = SlimeRigTune.slop(radius: rig.R * rig.drawZ)
         for p in ring where abs(p.x - x) < slop && abs(p.y - y) < slop { return true }
         if let twin = rig.gooView.twin {
             let other: [(x: Double, y: Double)] = twin.outline.map { q in
@@ -345,8 +367,9 @@ final class SlimeRigView: UIView {
             firstAt = t.timestamp
             firstFrom = t.location(in: self)
             firstFar = 0
+            firstOnBody = !active || onBody(firstFrom)
             onGrip?(true)
-            if slingOn {
+            if slingOn, firstOnBody {
                 mode = Mode.sling
                 slingTouch = t
                 slingFrom = firstFrom
@@ -425,7 +448,7 @@ final class SlimeRigView: UIView {
             let p: CGPoint = lead.location(in: self)
             let pull = CGSize(width: p.x - slingFrom.x, height: p.y - slingFrom.y)
             slingTouch = nil
-            let tap: Bool = !cancelled && SlimeRigMath.isTap(seconds: stamp - firstAt, travel: firstFar, fingers: most)
+            let tap: Bool = !cancelled && firstOnBody && SlimeRigMath.isTap(seconds: stamp - firstAt, travel: firstFar, fingers: most)
             if cancelled || tap {
                 onSling?(nil)
             } else {
@@ -447,7 +470,7 @@ final class SlimeRigView: UIView {
         }
         down.subtract(touches)
         if down.isEmpty {
-            ended(tap: !cancelled && SlimeRigMath.isTap(seconds: stamp - firstAt, travel: firstFar, fingers: most))
+            ended(tap: !cancelled && firstOnBody && SlimeRigMath.isTap(seconds: stamp - firstAt, travel: firstFar, fingers: most))
         }
     }
 
@@ -467,6 +490,7 @@ final class SlimeRigView: UIView {
         slingTouch = nil
         rig?.cancelAllTouches()
         fed.removeAll()
+        fx.stop()
         if !down.isEmpty {
             down.removeAll()
             ended(tap: false)
@@ -478,6 +502,7 @@ final class SlimeRigView: UIView {
     /// 換成這一層：先畫一格再叫 SwiftUI 那隻藏起來，中間不會空一格
     private func wake() {
         guard !active, rig != nil, let skin else { return }
+        fx.wake()
         active = true
         k = 1
         homing = false
@@ -510,6 +535,8 @@ final class SlimeRigView: UIView {
         lastStamp = now
         guard dt > 0 else { return }
         rig.update(dt)
+        // 連續震動、拉絲和搓揉的循環音：每一格跟著物理走（小雲朵 SlimeController.frame）
+        fx.frame(dt: dt, rig: rig)
         // 停穩了沒：沒有手指、站在窗台上、幾乎不動
         let c = rig.centroid
         let speed: Double = hypot(c.x - lastX, c.y - lastY) / dt / max(1, rig.R)
@@ -540,6 +567,7 @@ final class SlimeRigView: UIView {
         k = 1
         rig?.cancelAllTouches()
         fed.removeAll()
+        fx.stop()
         onActive?(false)
         DispatchQueue.main.asyncAfter(deadline: DispatchTime.now() + 0.06) { [weak self] in
             guard let self, !self.active else { return }
@@ -569,6 +597,7 @@ final class SlimeRigView: UIView {
         down.removeAll()
         slingTouch = nil
         mode = Mode.none
+        fx.stop()
         hideAll()
         dirty = true
         if was { onActive?(false) }
@@ -651,9 +680,22 @@ final class SlimeRigView: UIView {
             }
         }
 
+        // 手指按下去的凹：位置、大小照小雲朵（SlimeView.drawJelly：半徑 R × dentSize × 深度 × 1.2），明暗在著色器裡畫。回家的路上跟著淡掉
+        var bowls: [SIMD4<Float>] = []
+        if k > 0.05 {
+            let z: Double = rig.drawZ
+            for dent in rig.dents {
+                let r: Double = rig.R * rig.params.dentSize * dent.d * z * SlimeRigTune.dentWide
+                guard r >= 0.5 else { continue }
+                let s = rig.toScreen(dent.x, dent.y)
+                bowls.append(SIMD4<Float>(Float(s.x + shiftX), Float(s.y + shiftY), Float(r), Float(min(1, dent.d) * k)))
+                if bowls.count >= SlimeRigTune.dentMost { break }
+            }
+        }
+
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        skin.draw(verts: verts, index: index, slot: down.isEmpty ? 0 : 1)
+        skin.draw(verts: verts, index: index, slot: down.isEmpty ? 0 : 1, dents: bowls)
         drawExtras(rig)
         CATransaction.commit()
     }
@@ -783,12 +825,26 @@ final class SlimeRigView: UIView {
 
 // MARK: - 聲音和震動
 
-/// 物理說「現在該出什麼」，這裡轉成習慣史萊姆的聲音和震動（對照捏捏史萊姆 SlimeController.handle）。
-/// 牠自己的叫聲（voice）、擺飾被撞（knock）習慣史萊姆沒有，不接
+/// 物理說「現在該出什麼」，這裡轉成聲音和震動。2026-12-28 照小雲朵的 SlimeController 重寫：
+/// play 是 handle（每種事件各自的強度和銳利度、放手一串連震），frame 是 frame（每一格的連續震動、拉絲和搓揉的循環音）。數字都是那邊的。
+/// 震動走 Core Haptics（SlimeRigHaptics），不再全部塞成同一種輕震、也不限流。
+/// 聲音還是習慣史萊姆自己那幾段錄音（SoundPlayer 只有一條播放軌，同一種太密會排隊，所以聲音留著間隔）。
+/// 牠自己的叫聲（voice）、擺飾被撞（knock）、搖晃沉澱（ding）習慣史萊姆沒有，不接
 final class SlimeRigFX {
+    /// 第一次用到才開震動引擎（整個 app 共用一顆）
+    private var haptics: SlimeRigHaptics { SlimeRigHaptics.shared }
     private var last: [String: CFTimeInterval] = [:]
+    // 連續震動要記的（SlimeController 同名的那幾個）
+    private var lastDeformation: Double = 0
+    private var pullFloor: Double = 0
+    private var rateSmoothed: Double = 0
+    private var purrClock: Double = 0.5
+    private var purrSecond: Double = 0
+    private var purrPhase: Double = 0
+    private var splitPhase: Double = 0
+    private var lastBreathBeat: Int = 0
 
-    /// 同一種多久內不再出一次
+    /// 同一種聲音多久內不再出一次
     private func due(_ key: String, every gap: Double) -> Bool {
         let now: CFTimeInterval = CACurrentMediaTime()
         if let before = last[key], now - before < gap { return false }
@@ -796,65 +852,176 @@ final class SlimeRigFX {
         return true
     }
 
-    func play(_ event: SlimeEvent) {
+    /// 物理建好了：先把震動引擎開起來，第一次碰才不會慢半拍。排到下一輪，不卡排版
+    func warm() {
+        DispatchQueue.main.async { _ = SlimeRigHaptics.shared }
+    }
+
+    /// 物理那一層開始畫：照 app 的震動開關
+    func wake() {
+        haptics.enabled = VeggieHaptics.isEnabled
+    }
+
+    /// 物理那一層收掉、手指被系統收走：連續震動和循環音馬上停
+    func stop() {
+        haptics.stopContinuous()
+        SoundPlayer.shared.rigLoopsStop()
+        lastDeformation = 0
+        pullFloor = 0
+        rateSmoothed = 0
+        purrClock = 0.5
+        purrSecond = 0
+        splitPhase = 0
+    }
+
+    /// 一個事件：聲音和震動同一格出（SlimeController.handle）
+    func play(_ event: SlimeEvent, rig: SlimeRig) {
+        let p: FeelParams = rig.params
         switch event {
-        case .press(let gain), .squish(let gain):
-            guard due("press", every: 0.12) else { return }
-            SoundPlayer.shared.squeeze()
-            Haptic.grain(0.35 + 0.4 * gain)
-        case .tap, .nudge:
-            guard due("press", every: 0.12) else { return }
-            SoundPlayer.shared.squeeze()
-            Haptic.grain(0.4)
-        case .pull(let gain, _), .splitTick(let gain, _):
-            guard due("pull", every: 0.09) else { return }
-            SoundPlayer.shared.stretch()
-            Haptic.grain(0.2 + 0.3 * gain)
-        case .release(let gain, _, _):
-            guard due("release", every: 0.15) else { return }
-            SoundPlayer.shared.unsqueeze()
-            Haptic.bump(gain)
-        case .tick(let gain), .grain(let gain):
-            guard due("tick", every: 0.04) else { return }
-            Haptic.grain(0.15 + 0.25 * gain)
-        case .hap(let intensity, _):
-            guard due("tick", every: 0.04) else { return }
-            Haptic.grain(intensity)
+        case .press(let gain):
+            if due("press", every: 0.12) { SoundPlayer.shared.squeeze() }
+            haptics.transient(intensity: 0.25 + 0.35 * gain, sharpness: p.pressSharp)
+        case .squish(let gain):
+            // 兩根手指往中間捏
+            if due("press", every: 0.12) { SoundPlayer.shared.squeeze() }
+            haptics.transient(intensity: 0.3 + 0.4 * gain, sharpness: 0.3)
+        case .pull(let gain, _):
+            if due("pull", every: 0.09) { SoundPlayer.shared.stretch() }
+            // 有顆粒震動的時候，拉長已經摸得到了
+            if p.tickSpacing <= 0 { haptics.transient(intensity: 0.15 + 0.2 * gain, sharpness: 0.5) }
+        case .release(let gain, _, let special):
+            // 剛縮過一下（0.3 秒前出過聲）就只震不出聲
+            if !rig.relQuiet, due("release", every: 0.15) { SoundPlayer.shared.unsqueeze() }
+            let s: Double = max(0, min(1, (gain - 0.35) / 0.65))
+            // 輕輕放一下、用力放一串；有慣性晃動的時候每一下跟著牠晃（半個週期）
+            let extra: Int = Int((max(0, p.popCount - 1) * s).rounded())
+            let popGap: Double = p.inertiaHz > 0 ? 1 / (2 * p.inertiaHz) : p.popGap
+            haptics.pop(strength: s, count: 1 + extra + (special ? 1 : 0), gap: popGap, decay: p.popDecay,
+                        sharpness: p.popSharp, minIntensity: p.popMin, maxIntensity: p.popMax, audioVolume: nil)
+        case .tick(let gain):
+            haptics.tick(intensity: p.tickMin + (p.tickMax - p.tickMin) * gain,
+                         sharpness: p.tickSharp + p.hapSharpStretch * rig.stretchLevel)
+        case .grain(let gain):
+            haptics.tick(intensity: p.grainMin + (p.grainMax - p.grainMin) * gain, sharpness: p.grainSharp)
+        case .tap:
+            if due("press", every: 0.12) { SoundPlayer.shared.squeeze() }
+            haptics.transient(intensity: 0.45, sharpness: 0.35)
         case .land(let gain):
-            guard due("land", every: 0.25) else { return }
-            SoundPlayer.shared.land()
-            Haptic.bump(gain)
-        case .wall(let gain, _):
-            guard due("land", every: 0.25) else { return }
-            SoundPlayer.shared.land()
-            Haptic.bump(gain * 0.6)
+            if due("land", every: 0.25) { SoundPlayer.shared.land() }
+            haptics.transient(intensity: 0.15 + 0.3 * gain, sharpness: 0.2)
         case .fx(let kind, let gain, _):
             if kind == "land" {
-                guard due("land", every: 0.25) else { return }
-                SoundPlayer.shared.land()
-                Haptic.bump(gain)
+                if due("land", every: 0.25) { SoundPlayer.shared.land() }
+                haptics.transient(intensity: 0.15 + 0.3 * gain, sharpness: 0.2)
             } else if kind == "unstick" {
-                guard due("unstick", every: 0.4) else { return }
-                SoundPlayer.shared.unstick()
-                Haptic.unstick()
+                if due("unstick", every: 0.4) { SoundPlayer.shared.unstick() }
             } else if kind == "cling" {
-                guard due("cling", every: 0.6) else { return }
-                SoundPlayer.shared.cling()
+                if due("cling", every: 0.6) { SoundPlayer.shared.cling() }
             }
+        case .beat:
+            haptics.transient(intensity: 0.3, sharpness: 0.2)
+        case .flinch(_, let hap):
+            // 碰到晚一拍縮一下：輕輕圓圓的一下（那邊還有一小聲，習慣史萊姆沒有那段錄音）
+            haptics.transient(intensity: hap, sharpness: 0.2)
+        case .splitTick(let gain, _):
+            if due("pull", every: 0.09) { SoundPlayer.shared.stretch() }
+            haptics.tick(intensity: p.tickMin + (p.tickMax - p.tickMin) * gain,
+                         sharpness: p.tickSharp + p.hapSharpStretch * rig.stretchLevel)
+        case .hap(let intensity, let sharpness):
+            haptics.transient(intensity: max(0, min(1, intensity)), sharpness: max(0, min(1, sharpness)))
         case .sfx(let kind, _, _):
+            // 只有聲音，不震
             guard due("sfx", every: 0.12) else { return }
             if kind == "release" {
                 SoundPlayer.shared.unsqueeze()
             } else {
                 SoundPlayer.shared.squeeze()
             }
-        case .flinch(_, let hap):
-            Haptic.grain(hap)
-        case .beat:
-            Haptic.grain(0.3)
+        case .wall:
+            // 撞到左右牆：只有聲音，不震
+            if due("land", every: 0.25) { SoundPlayer.shared.land() }
+        case .nudge:
+            if due("press", every: 0.12) { SoundPlayer.shared.squeeze() }
+            haptics.transient(intensity: 0.2, sharpness: 0.15)
         case .voice, .knock, .ding:
             break
         }
+    }
+
+    /// 每一格，物理算完之後叫（SlimeController.frame）：拉絲和搓揉的循環音、連續震動
+    func frame(dt: Double, rig: SlimeRig) {
+        let p: FeelParams = rig.params
+        SoundPlayer.shared.rigLoops(dt: dt, rub: rig.rubLevel() * p.rubMax, stretch: rig.pullStretch,
+                                    open: p.pullFx >= 0.5 ? rig.pullOpen : 0, grabbing: rig.isGrabbing,
+                                    pullMax: p.sndPullMax, rubMax: p.rubMax, share: p.sndGrain >= 0.5 ? 0.5 : 1)
+        // 連續震動：照變形多少、變得多快
+        let deformation: Double = (p.hapStatic > 0 || p.hapRate > 0) && rig.isTouched ? rig.deformation : 0
+        let rate: Double = abs(deformation - lastDeformation) / max(1e-4, dt)
+        lastDeformation = deformation
+        rateSmoothed += (rate - rateSmoothed) * (1 - exp(-dt / 0.04))
+        let level: Double = p.hapStatic * pow(deformation, 1.5) + p.hapRate * min(1, rateSmoothed / max(0.01, p.hapRateNorm))
+        // 拉長比較銳利，壓扁鈍一點
+        var contLevel: Double = min(1, level) * p.hapMax
+        var contSharp: Double = p.hapSharp + p.hapSharpStretch * rig.stretchLevel - p.hapSharpSquash * rig.squashLevel
+        // 震動跟著拉力走：拉得越緊越強、越銳利
+        if p.hapPull > 0 {
+            let tn: Double = rig.pullTension
+            if tn > 0.02 {
+                let lv: Double = p.hapPull * (0.18 + 0.82 * tn)
+                if lv > contLevel {
+                    contLevel = lv
+                    contSharp = 0.15 + 0.55 * tn
+                }
+            }
+        }
+        // 手指拉開新的地方：先有一層很輕的底，上面的算式夠大了再接手
+        if p.pullFx >= 0.5 {
+            let tg: Double = rig.isGrabbing && rig.pullOpen >= PullFxSet.v0 ? PullFxSet.hap : 0
+            pullFloor += (tg - pullFloor) * (1 - exp(-dt / (tg > pullFloor ? PullFxSet.ta : PullFxSet.tr)))
+            contLevel = max(contLevel, pullFloor)
+        } else {
+            pullFloor = 0
+        }
+        // 快撐不住了：越來越強、起伏越來越密（掰成兩隻關著的時候 splitP 一直是 0）
+        let spP: Double = rig.splitP
+        if spP > 0 && p.splitHold > 0 && rig.isGrabbing {
+            let e: Double = spP * spP
+            splitPhase = (splitPhase + dt * (2 + 10 * e)).truncatingRemainder(dividingBy: 1)
+            contLevel = max(contLevel, min(1, (0.15 + 0.55 * e) * (0.6 + 0.4 * sin(2 * Double.pi * splitPhase))))
+        } else {
+            splitPhase = 0
+        }
+        // 被輕輕摸得很舒服：低低的呼嚕，一秒起伏三次
+        let pk: Double = rig.purr * p.purr
+        let raBuzz: Double = rig.raHapLevel
+        if p.purrRoll >= 0.5 && (pk > 0.05 || raBuzz > 0) {
+            purrPhase = (purrPhase + dt * 3).truncatingRemainder(dividingBy: 1)
+            let am: Double = 0.65 + 0.35 * sin(2 * Double.pi * purrPhase)
+            contLevel = max(contLevel, max(pk > 0.05 ? 0.12 + 0.28 * min(1, pk) : 0, raBuzz) * am)
+            contSharp = 0.05
+        }
+        haptics.updateContinuous(level: contLevel, sharpness: contSharp)
+        if p.purrRoll < 0.5 && pk > 0.05 {
+            purrClock += dt
+            if purrClock >= 0.5 {
+                purrClock = 0
+                purrSecond = 0.09
+                haptics.transient(intensity: 0.12 + 0.25 * min(1, pk), sharpness: 0.05)
+            }
+            if purrSecond > 0 {
+                purrSecond -= dt
+                if purrSecond <= 0 { haptics.transient(intensity: 0.07 + 0.15 * min(1, pk), sharpness: 0.05) }
+            }
+        } else {
+            purrClock = 0.5
+            purrSecond = 0
+        }
+        // 按住不動 0.8 秒：每吸一口氣，手指上很輕的一下
+        if p.life2 >= 0.5 && p.lifeHeld >= 0.5 && pk <= 0.05 && rig.heldStill > 0.8 && rig.breathBeat != lastBreathBeat {
+            haptics.transient(intensity: 0.11, sharpness: 0.05)
+        }
+        lastBreathBeat = rig.breathBeat
+        haptics.flush()
     }
 }
 

@@ -20,15 +20,25 @@ enum SlimeRigTune {
     static let skirt: Double = 0.3
     static let skirtMin: Double = 14
     /// 放開之後，停穩多久就回家（秒）；沒停穩最久等多久；分成兩隻的時候最久等多久（等牠們自己合回去）
-    static let calmSeconds: Double = 0.7
+    /// 2026-12-28 多米真機：放手太快被收走，0.7 → 1.8，讓牠自己晃完
+    static let calmSeconds: Double = 1.8
     static let idleMost: Double = 6
     static let twinMost: Double = 14
     /// 每秒動不到這麼多個 R 才算停穩
     static let calmSpeed: Double = 0.25
-    /// 回家那一段多快（秒，時間常數）
-    static let homeEase: Double = 0.11
-    /// 手指碰到身體外面這麼近也算碰到（點）
+    /// 回家那一段多快（秒，時間常數，越大越慢）。2026-12-28：0.11 → 0.25，慢慢滑回去
+    static let homeEase: Double = 0.25
+    /// 手指碰到身體外面這麼近也算碰到（點）：最少這麼多，身體大的照半徑的 0.22（物理自己認「在身體旁邊」也是 0.22 個 R）
     static let touchSlop: Double = 12
+    static let touchSlopR: Double = 0.22
+    static func slop(radius: Double) -> Double { max(touchSlop, radius * touchSlopR) }
+    /// 一開始先空跑幾格、一格幾秒：讓牠在窗台上壓實，第一次碰才不會先往下沉一下
+    static let settleSteps: Int = 60
+    static let settleStep: Double = 1.0 / 120
+    /// 按下去的凹最多畫幾個。Rig/SlimeRigSkin.metal 的 RigSkinDents 寫死同一個數字，要改兩邊一起改
+    static let dentMost: Int = 8
+    /// 凹畫多大：物理的凹（R × dentSize × 深度）再乘這個（小雲朵 SlimeView.drawJelly 的 1.2）
+    static let dentWide: Double = 1.2
     /// 點一下：手指走不到這麼遠、按不到這麼久
     static let tapTravel: Double = 8
     static let tapSeconds: Double = 0.25
@@ -39,18 +49,25 @@ enum SlimeRigTune {
     /// 拉到極限要撐幾秒才斷（捏捏史萊姆是 12，等於幾乎不會斷）
     static let splitHold: Double = 1.2
 
-    /// 物理的數字：捏捏史萊姆的果凍，拿掉牠自己會做的事（走路、睡覺、張望、找你），只留手碰得到的
+    /// 物理的數字：跟小雲朵同一種材質（麻糬，SlimeController 的 material），拿掉牠自己會做的事（走路、睡覺、張望、找你），只留手碰得到的。
+    /// 2026-12-28 之前用果凍，多米真機說手感差
     static func params() -> FeelParams {
-        var p: FeelParams = SlimeMaterial.jelly.defaults
+        var p: FeelParams = SlimeMaterial.mochi.defaults
         // 窗台：有重力、有窗台線、有左右牆；沒有碗、沒有擺飾
         p.scene = 1; p.bowl = 0; p.props = 0; p.deco = 0
         p.decoReal = 0; p.decoBody = 0; p.decoPush = 0; p.decoReact = 0; p.decoCat = 0; p.decoScare = 0
         // 牠自己不走、不睡、不變形：平常的樣子是習慣史萊姆自己畫的
         p.wander = 0; p.envRoam = 0; p.walkShow = 0; p.intro = 0; p.introSwim = 0
         p.camFollow = 0; p.camGrip = 0
-        p.life2 = 0; p.sleep = 0; p.brain = 0; p.nap = 0; p.e4 = 0; p.echo = 0; p.imp = 0
+        // 生命感只開兩樣：握著的時候還在呼吸（lifeHeld）、碰到晚一拍縮一下和大力拉完放手甩一甩（lifeFlinch）。
+        // 其他的（自己休息張望、蠕動著走、喘、朝手指離開的地方探）照關；wander 是 0，開了 life2 牠也不會自己走
+        p.life2 = 1; p.lifeHeld = 1; p.lifeFlinch = 1
+        p.lifeRest = 0; p.lifeGait = 0; p.lifeBreath = 0; p.lifeAttend = 0
+        p.sleep = 0; p.brain = 0; p.nap = 0; p.e4 = 0; p.echo = 0; p.imp = 0
         p.flee = 0; p.signature = 0; p.greetLook = 0; p.catAsk = 0; p.lookTarget = 0; p.peekaboo = 0
         p.pods = 0; p.morph = 0; p.jelly = 0; p.moodColor = 0; p.shake = 0
+        // 不黏牆、不黏螢幕邊：放手就掉回窗台，不會掛在旁邊等很久才回家
+        p.cling = 0; p.edgeCling = 0
         // 掰開
         p.split = split; p.splitHold = splitHold
         return p

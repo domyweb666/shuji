@@ -134,8 +134,9 @@ final class SlimeRigSkin {
 
     var hasArt: Bool { textures[0] != nil }
 
-    /// 畫一格。verts 每個頂點是（x、y、u、v），x、y 已經是 -1 到 1；index 三個一組。空的就是清成透明
-    func draw(verts: [SIMD4<Float>], index: [UInt16], slot: Int) {
+    /// 畫一格。verts 每個頂點是（x、y、u、v），x、y 已經是 -1 到 1；index 三個一組。空的就是清成透明。
+    /// dents：手指按下去的凹，每個是（中心 x、y、半徑、深度 0 到 1），前三個是這一層的點（原點左上角）；最多畫 SlimeRigTune.dentMost 個
+    func draw(verts: [SIMD4<Float>], index: [UInt16], slot: Int, dents: [SIMD4<Float>] = []) {
         guard let drawable = layer.nextDrawable(), let cmd = queue.makeCommandBuffer() else { return }
         let picked: MTLTexture? = (slot >= 0 && slot < textures.count ? textures[slot] : nil) ?? textures[0]
         let rp = MTLRenderPassDescriptor()
@@ -154,9 +155,18 @@ final class SlimeRigSkin {
                 guard let base = raw.baseAddress, raw.count > 0 else { return nil }
                 return device.makeBuffer(bytes: base, length: raw.count, options: .storageModeShared)
             }
+            // 凹：固定 dentMost 個 float4（著色器的 RigSkinDents），點換成 pixel，沒用到的半徑是 0
+            let px: Float = Float(layer.contentsScale)
+            var bowl: [SIMD4<Float>] = [SIMD4<Float>](repeating: SIMD4<Float>(0, 0, 0, 0), count: SlimeRigTune.dentMost)
+            for (i, d) in dents.prefix(SlimeRigTune.dentMost).enumerated() {
+                bowl[i] = SIMD4<Float>(d.x * px, d.y * px, d.z * px, d.w)
+            }
             if let vb, let ib, let enc = cmd.makeRenderCommandEncoder(descriptor: rp) {
                 enc.setRenderPipelineState(pipeline)
                 enc.setVertexBuffer(vb, offset: 0, index: 0)
+                bowl.withUnsafeBytes { (raw: UnsafeRawBufferPointer) in
+                    if let base = raw.baseAddress { enc.setFragmentBytes(base, length: raw.count, index: 0) }
+                }
                 enc.setFragmentTexture(picked, index: 0)
                 enc.setFragmentSamplerState(sampler, index: 0)
                 enc.drawIndexedPrimitives(type: .triangle, indexCount: index.count, indexType: .uint16, indexBuffer: ib, indexBufferOffset: 0)
