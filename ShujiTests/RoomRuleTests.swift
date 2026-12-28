@@ -82,8 +82,8 @@ final class RoomRuleTests: XCTestCase {
 
     func testHatLine() {
         XCTAssertNil(RoomRule.hatLine(nil))
-        XCTAssertEqual(RoomRule.hatLine(0), "草帽剛起頭。")
-        XCTAssertEqual(RoomRule.hatLine(0.5), "草帽編到一半。")
+        XCTAssertEqual(RoomRule.hatLine(0), "牠長大那天要戴的草帽，剛起頭。")
+        XCTAssertEqual(RoomRule.hatLine(0.5), "牠長大那天要戴的草帽，編到一半。")
         XCTAssertEqual(RoomRule.hatLine(1), "草帽編好了。")
     }
 

@@ -117,7 +117,7 @@ enum RoomRule {
     static func hatLine(_ done: Double?) -> String? {
         guard let done else { return nil }
         if done >= 1 { return "草帽編好了。" }
-        return done >= 0.5 ? "草帽編到一半。" : "草帽剛起頭。"
+        return done >= 0.5 ? "牠長大那天要戴的草帽，編到一半。" : "牠長大那天要戴的草帽，剛起頭。"
     }
 
     // MARK: 草帽

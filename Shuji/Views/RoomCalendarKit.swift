@@ -180,7 +180,7 @@ struct LetterStack: View {
 
 // MARK: 草帽
 
-/// 草帽：帽頂永遠在，帽簷從左邊編到 done（0…1）那裡，沒編到的是一圈虛線加三根散開的草；done 是 1 就是整頂。
+/// 草帽：帽頂永遠在，帽簷從左邊編到 done（0…1）那裡，沒編到的那一段顏色淡、線細（整圈都在）；done 是 1 就是整頂。
 /// 寬 width，高是寬的 70/120。純裝飾。用法：`StrawHat(done: 0.5, width: 132)`
 struct StrawHat: View {
     var done: Double
@@ -198,23 +198,14 @@ struct StrawHat: View {
 
             if part < 1 {
                 let cut: CGFloat = 4 + 112 * part
-                ctx.stroke(brim, with: .color(Theme.roomStrawGhost.opacity(0.6)),
-                           style: StrokeStyle(lineWidth: 2 * s, dash: [4 * s, 5 * s]))
+                // 還沒編到的那一段：整圈帽簷都在，只是顏色淡、線細。整頂看起來是完整的帽子，不是缺一塊
+                ctx.fill(brim, with: .color(Theme.roomStraw.opacity(0.35)))
+                ctx.stroke(brim, with: .color(Theme.roomStrawGhost.opacity(0.6)), lineWidth: 2 * s)
                 var woven = ctx
                 woven.clip(to: Path(CGRect(x: 0, y: 0, width: cut * s, height: size.height)))
                 woven.fill(brim, with: .color(Theme.roomStraw))
                 woven.stroke(brim, with: .color(Theme.roomLine), style: edge)
                 woven.stroke(inner, with: .color(Theme.roomStrawWeave), lineWidth: 1.5 * s)
-                // 三根還沒編進去的草
-                let loose: [(CGFloat, CGFloat)] = [(20, -12), (26, 3), (18, 14)]
-                for (dx, dy) in loose {
-                    let from = CGPoint(x: cut - 2, y: 50 + dy / 2)
-                    var straw = Path()
-                    straw.move(to: p(from.x, from.y))
-                    straw.addQuadCurve(to: p(from.x + dx, from.y + dy), control: p(from.x + dx / 2, from.y + dy))
-                    ctx.stroke(straw, with: .color(Theme.roomStrawCrown),
-                               style: StrokeStyle(lineWidth: 3 * s, lineCap: .round))
-                }
             } else {
                 ctx.fill(brim, with: .color(Theme.roomStraw))
                 ctx.stroke(brim, with: .color(Theme.roomLine), style: edge)
