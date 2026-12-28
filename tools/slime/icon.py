@@ -2,9 +2,9 @@ import sys
 from PIL import Image, ImageDraw, ImageFilter
 body_path, out = sys.argv[1], sys.argv[2]
 S=2; N=1024*S
-# 胡桃底，上亮下暗（2026-12-28 多米嫌太黯淡，底、芽、身體都調亮調飽和）
+# 墨藍底，上亮下暗（多米 2026-12-28 從六版選 C；2026-12-28 多米嫌太黯淡，底、芽、身體都調亮調飽和）
 bg=Image.new("RGB",(N,N))
-top=(0x7A,0x52,0x36); bot=(0x4A,0x30,0x20)
+top=(0x24,0x30,0x44); bot=(0x12,0x18,0x26)
 px=bg.load()
 for y in range(N):
     t=y/(N-1); c=tuple(int(top[i]+(bot[i]-top[i])*t) for i in range(3))
