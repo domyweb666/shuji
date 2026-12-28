@@ -2,17 +2,17 @@ import sys
 from PIL import Image, ImageDraw, ImageFilter
 body_path, out = sys.argv[1], sys.argv[2]
 S=2; N=1024*S
-# 深胡桃底，上亮下暗
+# 胡桃底，上亮下暗（2026-12-28 多米嫌太黯淡，底、芽、身體都調亮調飽和）
 bg=Image.new("RGB",(N,N))
-top=(0x4E,0x3D,0x32); bot=(0x2B,0x22,0x1C)
+top=(0x7A,0x52,0x36); bot=(0x4A,0x30,0x20)
 px=bg.load()
 for y in range(N):
     t=y/(N-1); c=tuple(int(top[i]+(bot[i]-top[i])*t) for i in range(3))
     for x in range(N): px[x,y]=c
 bg=bg.convert("RGBA")
 d=ImageDraw.Draw(bg)
-# 芽：降彩的綠
-stem=(0x6E,0x86,0x5C,255); l1=(0x8F,0xA8,0x78,255); l2=(0x74,0x8F,0x62,255)
+# 芽：鮮一點的綠
+stem=(0x5E,0xA2,0x4C,255); l1=(0x92,0xD0,0x62,255); l2=(0x6C,0xB4,0x4E,255)
 cx=512*S
 d.rounded_rectangle([cx-17*S,185*S,cx+17*S,340*S],radius=17*S,fill=stem)
 from PIL import ImageChops, ImageEnhance
@@ -29,7 +29,7 @@ bg.alpha_composite(leaf([cx,65*S,cx+265*S,235*S],l2,18,(cx,205*S)))
 b=Image.open(body_path).convert("RGBA")
 w=int(1330*S); h=int(b.height*w/b.width)
 b=b.resize((w,h),Image.LANCZOS)
-al=b.getchannel("A"); rgb=ImageEnhance.Brightness(ImageEnhance.Color(b.convert("RGB")).enhance(1.25)).enhance(1.08); b=rgb.convert("RGBA"); b.putalpha(al)
+al=b.getchannel("A"); rgb=ImageEnhance.Brightness(ImageEnhance.Color(b.convert("RGB")).enhance(2.3)).enhance(1.16); b=rgb.convert("RGBA"); b.putalpha(al)
 bg.alpha_composite(b,(int((N-w)/2+30*S),int(250*S)))
 # 圖下緣不夠長就用身體色補滿
 d=ImageDraw.Draw(bg)
