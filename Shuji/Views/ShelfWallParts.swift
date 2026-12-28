@@ -39,9 +39,9 @@ enum ShelfWallSize {
 // MARK: 矮櫃
 
 /// 架子牆地板上的矮櫃（2026-12-27 排法 A：窗台的木櫃縮成一條，抽屜與貼紙搬到這裡）。
-/// 一塊木頭（跟木櫃、地板同一張圖），左邊抽屜面板（開抽屜，就是設定）、右邊一扇貼紙小櫃門（看全部成就）。
+/// 一塊木頭（跟木櫃、地板同一張圖），左邊抽屜面板（寫著「設定」，推進整頁設定 Route.settings，2026-12-28）、右邊一扇貼紙小櫃門（看全部成就）。
 /// 高 60（兩片各 52，上下各 4），底貼地板線。寬 212；位子不夠（iPhone SE）貼紙從 3 張改成 2 張，寬 176。
-/// 兩顆按鈕都高 52，讀屏名字「抽屜」「成就貼紙」（CabinetDrawer、StickerDoor 自帶）
+/// 兩顆按鈕都高 52，讀屏名字「設定」「成就貼紙」（CabinetDrawer、StickerDoor 自帶）
 struct ShelfLowCabinet: View {
     @Environment(Store.self) private var store
 
@@ -57,7 +57,7 @@ struct ShelfLowCabinet: View {
         let ids: [String] = RoomRule.doorStickers(unlocked: unlocked, limit: slots)
         let shape = UnevenRoundedRectangle(topLeadingRadius: Rd.sm, topTrailingRadius: Rd.sm, style: .continuous)
         return HStack(spacing: Sp.s2) {
-            CabinetDrawer { openDrawer() }
+            CabinetDrawer { openSettings() }
                 .frame(width: RoomSize.lowDrawer)
             StickerDoor(ids: ids, slots: slots) { store.route = [.achievements] }
         }
@@ -72,9 +72,9 @@ struct ShelfLowCabinet: View {
         .fixedSize()
     }
 
-    private func openDrawer() {
+    private func openSettings() {
         Haptic.select()
-        RoomState.shared.drawerOpen = true
+        store.route = [.settings]
     }
 }
 

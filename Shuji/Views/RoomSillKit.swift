@@ -2,7 +2,7 @@ import SwiftUI
 
 // 「房間三面牆」窗台那面牆的元件（docs/房間三面牆-規格.md 第六節；實際簽名在第十節）：
 // 地瓜罐 JellyJar、蠟燭 SillCandle、窗把手 WindowLatch、抽屜面板 CabinetDrawer、貼紙小櫃門 StickerDoor。
-// 都只有外觀；CabinetDrawer、StickerDoor 是按鈕，自帶名字「抽屜」「成就貼紙」。
+// 都只有外觀；CabinetDrawer、StickerDoor 是按鈕，自帶名字「設定」「成就貼紙」。
 // 2026-12-27 排法 A：抽屜面板與櫃門不在窗台的木櫃上了，搬到架子牆地板上的矮櫃（ShelfWallParts.swift 的 ShelfLowCabinet）。
 
 /// 銅件：窗把手、抽屜把手、櫃門把手共用的一段銅條（深棕描邊，底下可以有一道硬影）
@@ -170,8 +170,8 @@ struct WindowLatch: View {
 
 // MARK: 抽屜面板
 
-/// 抽屜面板：一格細框、正中間一支銅把手，畫在木頭上。高 52，寬度撐滿給的位子（架子牆的矮櫃給 `RoomSize.lowDrawer`）。
-/// 自己是按鈕，讀屏名字「抽屜」。用法：`CabinetDrawer { RoomState.shared.drawerOpen = true }`
+/// 抽屜面板：一格細框、一支銅把手，下面寫「設定」，畫在木頭上。高 52，寬度撐滿給的位子（架子牆的矮櫃給 `RoomSize.lowDrawer`）。
+/// 自己是按鈕，讀屏名字「設定」。用法：`CabinetDrawer { store.route = [.settings] }`
 struct CabinetDrawer: View {
     var action: () -> Void
 
@@ -182,15 +182,24 @@ struct CabinetDrawer: View {
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: Rd.sm, style: .continuous)
         Button(action: action) {
-            RoomBrassBar(size: RoomSize.drawerPull, edge: true)
-                .frame(maxWidth: .infinity)
-                .frame(height: RoomSize.drawer)
-                .background(Theme.cream.opacity(0.07), in: shape)
-                .overlay(shape.strokeBorder(Theme.roomEdge.opacity(0.5), lineWidth: RoomSize.cabinetLine))
-                .contentShape(shape)
+            VStack(spacing: Sp.s1) {
+                RoomBrassBar(size: RoomSize.drawerPull, edge: true)
+                Text("設定")
+                    .font(Ty.caption.font.weight(.semibold))
+                    .foregroundStyle(Theme.cream)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                    // 面板高度固定，字級封頂
+                    .dynamicTypeSize(...DynamicTypeSize.xLarge)
+            }
+            .frame(maxWidth: .infinity)
+            .frame(height: RoomSize.drawer)
+            .background(Theme.cream.opacity(0.07), in: shape)
+            .overlay(shape.strokeBorder(Theme.roomEdge.opacity(0.5), lineWidth: RoomSize.cabinetLine))
+            .contentShape(shape)
         }
         .buttonStyle(DomyPressStyle())
-        .accessibilityLabel("抽屜")
+        .accessibilityLabel("設定")
     }
 }
 

@@ -2,8 +2,9 @@ import SwiftUI
 import UIKit
 import VeggieKit
 
-/// 舊的設定頁。2026-12-25 房間三面牆之後，平常從木櫃的抽屜進（DrawerTray.swift、DrawerPages.swift）；
-/// 這一頁留著當保險，Route.settings 還開得到，列跟抽屜那四張頁用同一批小 View（DrawerPages.swift）。
+/// 設定頁。從架子牆矮櫃那格寫著「設定」的抽屜面板進（ShelfLowCabinet）。
+/// 2026-12-25 房間三面牆時拆成抽屜裡五張紙卡，2026-12-28 多米要回整頁（照豆鍵：成就在最上面，往下一路捲完）。
+/// 列的元件在 DrawerPages.swift。
 /// 設定（2026-11-25 多米選 A）：四張卡都不放標題，成就（紙卡，2026-12-23 從深色卡改）→ app 專屬 → 一般 → 資料與購買 → 支援與關於 → 頁尾。
 /// 列一律是「圖示＋名稱＋右邊的狀態或箭頭」（VeggieKit），不放常駐說明（3-4）。
 /// 開關句要打字的欄位收進 SentenceView。
