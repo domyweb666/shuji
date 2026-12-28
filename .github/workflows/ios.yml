@@ -5,6 +5,11 @@ on:
     branches: [main, ios-app]
   pull_request:
   workflow_dispatch:
+    inputs:
+      only:
+        description: "只跑這幾條測試，空白隔開（例：ShujiTests/SlimeRigTests）。留空跑全部"
+        required: false
+        default: ""
 
 jobs:
   server:
@@ -90,15 +95,20 @@ jobs:
             | tee build/xcodebuild-watch.log | tail -n 80
 
       - name: 建置並跑單元測試
+        env:
+          ONLY: ${{ inputs.only }}
         run: |
           set -o pipefail
           mkdir -p build/shots
+          PICK=()
+          for t in $ONLY; do PICK+=("-only-testing:$t"); done
           # ScreenshotTests 讀 SHOT_DIR 才拍改版截圖（xcodebuild 把 TEST_RUNNER_ 前綴的變數去掉前綴傳給測試）
           TEST_RUNNER_SHOT_DIR="$PWD/build/shots" xcodebuild test \
             -project Shuji.xcodeproj \
             -scheme Shuji \
             -destination "platform=iOS Simulator,id=${{ steps.sim.outputs.id }}" \
             -resultBundlePath build/Tests.xcresult \
+            ${PICK[@]+"${PICK[@]}"} \
             CODE_SIGNING_ALLOWED=NO \
             | tee build/xcodebuild-test.log | tail -n 200
 
